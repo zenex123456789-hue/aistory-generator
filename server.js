@@ -258,6 +258,20 @@ function elevenBudgetLeft() {
   return CFG.elevenCharsPerHour - elevenSpend.reduce((a, e) => a + e.n, 0);
 }
 
+// Turns an ElevenLabs failure into a message that says what to do. The free plan is the usual cause.
+function elevenError(status, raw) {
+  let detail = {};
+  try { detail = (JSON.parse(raw).detail) || {}; } catch { /* not JSON */ }
+  const code = String((detail && detail.status) || '').toLowerCase(), msg = String((detail && detail.message) || raw || '').toLowerCase();
+  if (code === 'detected_unusual_activity' || /unusual activity/.test(msg)) return new HttpError(502, 'ElevenLabs blocks free accounts when they are used from a server. A paid ElevenLabs plan (the cheapest is about US$5 a month) fixes it.', 'eleven_free_blocked');
+  if (code === 'quota_exceeded' || /quota/.test(msg)) return new HttpError(502, 'The ElevenLabs credits for this month are used up.', 'eleven_quota');
+  if (code === 'paid_plan_required' || status === 402 || /not available for free|paid plan|library voice/.test(msg)) return new HttpError(502, 'That ElevenLabs voice needs a paid ElevenLabs plan. Pick another voice or upgrade.', 'eleven_paid_voice');
+  if (status === 404 || code === 'voice_not_found' || /voice.*not found/.test(msg)) return new HttpError(502, 'That voice is not available on this ElevenLabs account.', 'eleven_voice_missing');
+  if (status === 401 || status === 403) return new HttpError(502, 'ElevenLabs rejected the server’s key. Check ELEVENLABS_API_KEY.', 'eleven_key');
+  if (status === 429) return new HttpError(502, 'ElevenLabs is busy right now. Try again in a moment.', 'eleven_busy');
+  return new HttpError(502, `ElevenLabs voice failed (HTTP ${status}).`, 'eleven_error');
+}
+
 async function elevenSpeak(text, voice) {
   const ckey = crypto.createHash('sha1').update(`${CFG.elevenModel}|${voice}|${text}`).digest('hex');
   if (elevenCache.has(ckey)) { const v = elevenCache.get(ckey); elevenCache.delete(ckey); elevenCache.set(ckey, v); return v; }
@@ -275,8 +289,9 @@ async function elevenSpeak(text, voice) {
     throw new HttpError(502, 'ElevenLabs voice unreachable.', 'eleven_unreachable');
   }
   if (!r.ok) {
-    console.error('[eleven] upstream', r.status, redact(await r.text().catch(() => '')).slice(0, 300));
-    throw new HttpError(502, 'ElevenLabs voice failed.', 'eleven_error');
+    const raw = redact(await r.text().catch(() => '')).slice(0, 400);
+    console.error('[eleven] upstream', r.status, raw.slice(0, 300));
+    throw elevenError(r.status, raw);
   }
   const pcm = Buffer.from(await r.arrayBuffer());
   if (pcm.length < 2000) throw new HttpError(502, 'ElevenLabs voice returned no audio.', 'eleven_empty');
@@ -370,7 +385,9 @@ async function handleApi(req, res, pathname) {
     }
     if (!r.ok) {
       console.error('[tts] upstream', r.status, redact(await r.text().catch(() => '')).slice(0, 300));
-      throw new HttpError(502, 'AI voice failed.', 'tts_error');
+      if (r.status === 429) throw new HttpError(502, 'The Gemini voice is rate-limited right now (free Google keys allow only a few voice requests per minute). Try again in a minute.', 'tts_rate');
+      if (r.status === 403 || r.status === 401) throw new HttpError(502, 'The Google key is not allowed to use the voice model.', 'tts_key');
+      throw new HttpError(502, `AI voice failed (HTTP ${r.status}).`, 'tts_error');
     }
     const data = await r.json();
     const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;

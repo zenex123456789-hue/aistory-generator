@@ -185,6 +185,46 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   await pg.click('#playBtn');
   await fetch(MOCK + '/__eleven_fail?code=0');
 
+  // ElevenLabs / Gemini voice failures explain themselves
+  {
+    const tts = (text, provider = 'eleven') => pg.evaluate(async ([t, pr]) => { const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, provider: pr, voice: 'TX3LPaxmHKxFdv7VOQHJ' }) }); return { status: r.status, ...(await r.json()) }; }, [text, provider]);
+    const cases = [
+      ['401&status=detected_unusual_activity', /paid ElevenLabs plan/, 'free plan blocked from a server'],
+      ['401&status=invalid_api_key', /rejected the server.s key/, 'wrong ElevenLabs key'],
+      ['401&status=quota_exceeded', /credits for this month are used up/, 'ElevenLabs credits used up'],
+      ['402&status=paid_plan_required', /needs a paid ElevenLabs plan/, 'voice needs a paid plan'],
+      ['404&status=voice_not_found', /not available on this ElevenLabs account/, 'voice missing'],
+    ];
+    for (const [q, re, label] of cases) {
+      await fetch(MOCK + '/__eleven_fail?code=' + q);
+      const r = await tts('Reason test ' + label);
+      note(r.status === 502 && re.test(r.error), `ElevenLabs "${label}" is explained: ${(r.error || '').slice(0, 60)}…`);
+    }
+    await fetch(MOCK + '/__eleven_fail?code=0');
+    await fetch(MOCK + '/__fail?code=429');
+    const g = await tts('Gemini reason test', 'gemini');
+    note(g.status === 502 && /rate-limited/.test(g.error), 'Gemini voice rate limit is explained: ' + (g.error || '').slice(0, 60) + '…');
+    await fetch(MOCK + '/__fail?code=0');
+    const okAgain = await tts('Works again after the failures');
+    note(okAgain.status === 200 && okAgain.pcm, 'voices work again once the problem is gone');
+  }
+
+  // Settings -> Test the voices tells you which voice works and why one doesn't
+  {
+    await pg.click('#settingsBtn');
+    await pg.click('#voiceTestBtn');
+    await pg.waitForFunction(() => /works/.test(document.getElementById('voiceTestOut').textContent) && !document.getElementById('voiceTestBtn').disabled, null, { timeout: 20000 });
+    const ok1 = await pg.textContent('#voiceTestOut');
+    note(/✅ ElevenLabs voice works/.test(ok1) && /✅ Gemini voice works/.test(ok1), 'Test the voices: both voices report OK');
+    await fetch(MOCK + '/__eleven_fail?code=401&status=detected_unusual_activity');
+    await pg.click('#voiceTestBtn');
+    await pg.waitForFunction(() => /❌/.test(document.getElementById('voiceTestOut').textContent) && !document.getElementById('voiceTestBtn').disabled, null, { timeout: 20000 });
+    const bad = await pg.textContent('#voiceTestOut');
+    note(/❌ ElevenLabs voice: ElevenLabs blocks free accounts/.test(bad) && /✅ Gemini voice works/.test(bad), 'Test the voices: shows exactly what is wrong with ElevenLabs while Gemini still works');
+    await fetch(MOCK + '/__eleven_fail?code=0');
+    await pg.click('#closeSettings');
+  }
+
   // PWA
   const sw = await pg.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
   note(sw, 'service worker active');

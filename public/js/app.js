@@ -2,7 +2,7 @@
 import { AudioEngine } from './audio.js';
 import { Studio } from './studio.js';
 import { Renderer2D } from './render2d.js';
-import { health, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
+import { health, fetchTts, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
 import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
 import { initInstall } from './install.js';
 
@@ -562,6 +562,17 @@ async function init() {
   $('settingsDlg').addEventListener('click', (e) => { if (e.target === $('settingsDlg')) $('settingsDlg').close(); });
   $('themeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.theme = b.dataset.v; saveSettings(); applyTheme(); });
   $('resetBtn').onclick = () => { if (confirm('Delete your saved story and settings on this device?')) { localStorage.removeItem(KEY_S); localStorage.removeItem(KEY_P); location.reload(); } };
+  $('voiceTestBtn').onclick = async () => {
+    const out = $('voiceTestOut'), btn = $('voiceTestBtn'); btn.disabled = true; out.innerHTML = '<li>Testing…</li>';
+    const lines = [];
+    const run = async (label, available, provider, voice) => {
+      if (!available) { lines.push(`${label}: not set up on this server.`); return; }
+      try { await fetchTts(`Test ${100 + Math.floor(Math.random() * 900)}.`, voice, provider); /* a new phrase each time, so a saved answer can't hide a problem */ lines.push(`✅ ${label} works.`); } catch (e) { lines.push(`❌ ${label}: ${e.message}`); }
+    };
+    await run('ElevenLabs voice', info.eleven, 'eleven', settings.elevenVoice);
+    await run('Gemini voice', info.tts, 'gemini', settings.voiceId);
+    out.innerHTML = lines.map((l) => `<li>${esc(l)}</li>`).join(''); btn.disabled = false;
+  };
   initInstall({ toast });
   document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName) && project) { e.preventDefault(); togglePlay(); } });
 

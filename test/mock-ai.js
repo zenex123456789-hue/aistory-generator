@@ -77,11 +77,11 @@ const server = http.createServer((req, res) => {
     if (req.url === '/__eleven_stats') return json(200, elevenStats);
     { const fm2 = /^\/__fail\?code=(\d+)$/.exec(req.url); if (fm2) { failCode = Number(fm2[1]); return json(200, { failCode }); } }
     if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise });
-    const fm = /^\/__eleven_fail\?code=(\d+)$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); return json(200, elevenStats); }
+    const fm = /^\/__eleven_fail\?code=(\d+)(?:&status=(\w+))?$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); elevenStats.status = fm[2] || ''; return json(200, elevenStats); }
     const em = /^\/v1\/text-to-speech\/([^/?]+)\?(.*)$/.exec(req.url);
     if (em) {
       if (req.headers['xi-api-key'] !== (process.env.MOCK_ELEVEN_KEY || 'eleven-test-key')) return json(401, { detail: { status: 'invalid_api_key' } });
-      if (elevenStats.fail || process.env.MOCK_ELEVEN_FAIL) return json(elevenStats.fail || Number(process.env.MOCK_ELEVEN_FAIL), { detail: { status: 'mock_failure' } });
+      if (elevenStats.fail || process.env.MOCK_ELEVEN_FAIL) return json(elevenStats.fail || Number(process.env.MOCK_ELEVEN_FAIL), { detail: { status: elevenStats.status || 'mock_failure', message: elevenStats.status ? 'mock ' + elevenStats.status : 'mock' } });
       let b; try { b = JSON.parse(data); } catch { return json(400, {}); }
       elevenStats.calls++; elevenStats.chars += (b.text || '').length; elevenStats.last = { voice: decodeURIComponent(em[1]), query: em[2], model: b.model_id, text: b.text };
       const n = 36000, buf = Buffer.alloc(n * 2); // 1.5s tone
@@ -89,6 +89,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); return res.end(buf);
     }
     if (/:generateContent$/.test(req.url)) {
+      if (failCode) return json(failCode, { error: { message: 'mock failure' } });
       if (req.headers['x-goog-api-key'] !== (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });
       // 1.2s of a soft tone as 16-bit PCM @24kHz
       const n = 28800, buf = Buffer.alloc(n * 2);

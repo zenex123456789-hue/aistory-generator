@@ -79,6 +79,14 @@ The same description is drawn by both the 3D and the 2D renderer (`public/js/sce
 3. **Scenes** – edit narration, places, camera, characters, props, crowds, counters by hand.
 4. **Preview** – play it, scrub, then **Export video**.
 
+## Voice troubleshooting
+
+Open **Settings → Test the voices**. It tries each voice once and says what is wrong in plain words. Common causes:
+
+- **ElevenLabs free plan:** ElevenLabs can block free accounts when requests come from a server (the error is "detected unusual activity"). [Their help page](https://elevenlabs.io/docs/help-center/account/general/what-does-unusual-activity-detected-free-tier-usage-disabled-if-you-are-using-proxy-vpn-you-might-need-to-purchase-a-paid-plan-to-not-trigger-our-abuse-detectors-mean) says paid plans are not affected; the cheapest is about US$5 a month. Voice Library voices also need a paid plan through the API.
+- **Gemini voice:** free Google keys allow only a few voice requests per minute, so a long video can hit the limit. Wait a minute and press play again.
+- If both voices fail, the app falls back to your device voice, which plays in the preview but **cannot be recorded into the exported video**. Fix a cloud voice (or choose *No voice* for captions only) before you export.
+
 ## Limitations (please read)
 
 - Export records the video **in real time** in your browser, so a 40-second story takes about 40 seconds and the tab must stay open. Output is MP4 where the browser supports it (Safari, recent Chrome), otherwise WebM. Some WebM files show no length in a few players.
