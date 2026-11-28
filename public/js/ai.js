@@ -98,7 +98,7 @@ export function sanitizeScript(raw, lib) {
     const hud = s.hud && typeof s.hud === 'object' && (s.hud.label || s.hud.value) ? { label: txt(s.hud.label, 14), value: txt(s.hud.value, 18), progress: Math.max(0, Math.min(1, Number(s.hud.progress) || 0)) } : null;
     const scenery = (typeof s.place === 'string' && places[s.place] ? JSON.parse(JSON.stringify(places[s.place])) : null) || sanitizeScenery(s.scenery, lib);
     const out = {
-      id: rid(), text: txt(s.text, 400), setting: pick(s.setting, lib.settings, 'street'), time: pick(s.time, lib.times, 'day'), shot: pick(s.shot, lib.shots, 'medium'),
+      id: rid(), text: txt(s.text, 600), setting: pick(s.setting, lib.settings, 'street'), time: pick(s.time, lib.times, 'day'), shot: pick(s.shot, lib.shots, 'medium'),
       camera: pick(s.camera, lib.cameras, 'static'), chars, props: (Array.isArray(s.props) ? s.props : []).filter(p => lib.props.includes(p)).slice(0, 2),
       crowd: s.crowd === true, hud, sfx: pick(s.sfx, lib.sfx, 'none'), shadowTwin: s.shadowTwin === true,
     };

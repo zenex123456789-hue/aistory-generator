@@ -31,7 +31,7 @@ const STORY = {
 };
 
 const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
-let lastRevise = '', lastPrompt = '', failCode = 0, ttsRate = { n: 0, delay: 1 }, ttsCalls = 0;
+let lastRevise = '', lastPrompt = '', lastUser = '', failCode = 0, ttsRate = { n: 0, delay: 1 }, ttsCalls = 0;
 
 function reply(body) {
   return { id: 'mock', object: 'chat.completion', model: 'mock', choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(body) }, finish_reason: 'stop' }] };
@@ -59,7 +59,7 @@ const server = http.createServer((req, res) => {
       if (req.headers.authorization !== 'Bearer ' + (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });
       const sys = (b.messages[0] && b.messages[0].content) || '';
       const usr = (b.messages[b.messages.length - 1] && b.messages[b.messages.length - 1].content) || '';
-      if (/script|creative director/.test(sys)) lastPrompt = sys;
+      if (/script|creative director/.test(sys)) { lastPrompt = sys; lastUser = usr; }
       if (/suggest prompts for short vertical video/.test(sys)) return json(200, reply({ ideas: ['A kid trains in secret to beat the school champion.', 'Two rivals get stuck in an elevator.', 'A robot learns to dance for the talent show.', 'The last bus home leaves in 60 seconds.', 'A shy cat café owner finds a mysterious customer.', 'A boy races a train to save his dog.'] }));
       if (/EDITING an existing script/.test(sys)) {
         const m = /Current script:\n([\s\S]*)\n\nInstruction:/.exec(usr);
@@ -78,7 +78,7 @@ const server = http.createServer((req, res) => {
     { const fm2 = /^\/__fail\?code=(\d+)$/.exec(req.url); if (fm2) { failCode = Number(fm2[1]); return json(200, { failCode }); } }
     { const tr = /^\/__tts_rate\?n=(\d+)&delay=(\d+)$/.exec(req.url); if (tr) { ttsRate = { n: Number(tr[1]), delay: Number(tr[2]) }; ttsCalls = 0; return json(200, ttsRate); } }
     if (req.url === '/__tts_calls') return json(200, { calls: ttsCalls });
-    if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise });
+    if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise, user: lastUser });
     const fm = /^\/__eleven_fail\?code=(\d+)(?:&status=(\w+))?$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); elevenStats.status = fm[2] || ''; return json(200, elevenStats); }
     const em = /^\/v1\/text-to-speech\/([^/?]+)\?(.*)$/.exec(req.url);
     if (em) {

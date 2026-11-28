@@ -2,6 +2,8 @@
 
 Describe any idea, like you would to an assistant, and get a vertical (9:16) narrated video with captions, music and sound effects, then download it for TikTok / Reels / Shorts. Then keep chatting to change it.
 
+**Your message is the whole brief.** The AI is told to do what you ask, the way you ask it: a particular narrator ("a sarcastic pirate", "a nature-documentary host", rhyming, first person), characters speaking their own lines, your exact quoted lines, any language, any length from 3 to 24 scenes, up to 6 characters (3 on screen at once), and briefs up to 4,000 characters. It does not ask questions back; it decides and tells you what it chose. Limits that remain: the video is built from the app's own animated characters and generated scenery (no real photos or footage), and the AI model itself (Google Gemini) applies its own safety filtering, which this app does not and cannot switch off.
+
 - **Prompt anything**: a story, an explainer ("how do black holes work?"), a how-to, an ad, a skit, a motivational clip. The AI picks the format, follows any details you give (characters, place, mood, language, length) and writes the scenes to match.
 - **Chat to change it**: under the video (beside it on wide screens) ask for changes in plain words ("make it funnier", "set it at night", "add a dragon"). The AI rewrites the video and replies, and **Undo** steps back up to five changes.
 - **8 designs**: 3D low-poly (day, golden hour, night, AI picks) and 2D stick figure (same four looks).

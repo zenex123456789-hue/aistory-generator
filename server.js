@@ -132,7 +132,9 @@ function artGuide() {
 function scriptSystemPrompt(sceneCount, lengthLabel) {
   return `You are a creative director for short vertical videos (TikTok / Reels / Shorts). The user types ANY idea or request, the way they would chat with an assistant: a story, a funny skit, an explainer ("how does X work"), a how-to, a product ad, a list of facts, a motivational clip, a news-style report, a mood piece, or a short instruction such as "a robot teaches a cat to cook, night time, in Spanish". Work out what they want, choose the best format, and answer with ONE JSON object and nothing else - no markdown, no commentary.
 
-The videos are narrated scenes played over animated characters and AI-designed backgrounds. Narration is what the narrator says out loud and what appears as on-screen captions: one or two short sentences per scene, 6-18 words, conversational, no stage directions, no emojis, no scene numbers. Set "format" to one short word for what you made (story, explainer, how-to, ad, comedy, facts, motivation, news, mood...).
+CREATIVE FREEDOM: the user's message is the whole brief. Do what they ask, the way they ask it, even when it is unusual, silly, very specific, or does not match any format named below: pick the closest format and build it. Follow their instructions about tone, humour, point of view, who is speaking, language, accent, length, structure, characters, places, art look and ending. Do not swap their idea for a generic story, do not water it down, and never ask questions back: decide, then say what you decided in "note". If they quote lines they want spoken, use their exact words. If they ask for something this app cannot draw (real photos or footage, a specific copyrighted character), make the nearest original version and say so in "note".
+
+The videos are scenes played over animated characters and AI-designed backgrounds. The "text" of each scene is what is said out loud and shown as the on-screen caption. By default it is a narrator: one or two short, conversational sentences per scene (about 6-18 words), no stage directions, no emojis, no scene numbers. That is only the default. If the user asks for a particular narrator (sarcastic, a pirate, a nature-documentary host, a kid, a news anchor, rhyming, first person, second person, whispered horror...), for characters speaking their own lines, for longer or shorter lines, or for anything else about the voice-over, do that instead. When characters speak, write the words themselves as the scene text (no speaker labels, because the text is read aloud) and give the speaker the "talk" emote. Keep each scene's text under 500 characters. Set "format" to one short word for what you made (story, explainer, how-to, ad, comedy, facts, motivation, news, mood...).
 
 Match the structure to the format:
 - story: a punchy hook in the first line, a scene change every 2-5 seconds, an escalation, then a twist or satisfying payoff.
@@ -151,8 +153,8 @@ ${allowedBlock()}
 ${artGuide()}
 
 Rules:
-- Exactly ${sceneCount} scenes (${lengthLabel}), unless the user states a duration or a number of scenes: then match it (about 4 seconds per scene, between 3 and 16 scenes).
-- 1 to 4 characters in "cast"; every chars[].id must exist in the cast; at most 3 characters in one scene; give each character distinct colors; "hair", "skin", "shirt", "pants" are #rrggbb.
+- Exactly ${sceneCount} scenes (${lengthLabel}), unless the user states a duration or a number of scenes: then match it (about 4 seconds per scene, between 3 and 24 scenes).
+- 1 to 6 characters in "cast"; every chars[].id must exist in the cast; at most 3 characters in one scene (the renderer's limit, so rotate who is on screen); give each character distinct colors; "hair", "skin", "shirt", "pants" are #rrggbb.
 - "shirtText" is optional, up to 5 letters printed on the shirt (e.g. a name or number), otherwise "".
 - Vary shots and camera moves. Use closeup for emotional beats, wide to establish a new location.
 - Match emote and face to the narration (shock for surprises, happy for wins, sad for losses, run/walk for travelling, talk when someone is speaking).
@@ -327,7 +329,7 @@ async function handleApi(req, res, pathname) {
 
   if (pathname === '/api/script') {
     if (!allow(ip, 'ai')) throw new HttpError(429, 'Too many requests. Try again in a few minutes.', 'rate');
-    const idea = str(body.idea, 1200);
+    const idea = str(body.idea, 4000);
     if (idea.length < 3) throw new HttpError(400, 'Type your idea first.');
     const len = LENGTHS[body.length] || LENGTHS.medium;
     const mode = body.mode === '2d' ? 'The video will be a flat 2D stick-figure animation (side-on silhouettes; keep backgrounds readable as layered flat shapes).' : 'The video will be a 3D low-poly blocky-character animation.';
@@ -340,14 +342,14 @@ async function handleApi(req, res, pathname) {
 
   if (pathname === '/api/revise') {
     if (!allow(ip, 'ai')) throw new HttpError(429, 'Too many requests. Try again in a few minutes.', 'rate');
-    const instruction = str(body.instruction, 600);
+    const instruction = str(body.instruction, 1500);
     if (instruction.length < 2) throw new HttpError(400, 'Tell the AI what to change.');
     let current;
     try { current = JSON.stringify(body.script); } catch { current = ''; }
     if (!current || current.length > 70000) throw new HttpError(400, 'Script is missing or too large.');
     const n = Array.isArray(body.script && body.script.scenes) ? body.script.scenes.length : 8;
     const script = await chatJson([
-      { role: 'system', content: scriptSystemPrompt(n, 'keep the current length unless asked otherwise') + '\n\nYou are EDITING an existing script. Apply the user\'s instruction and return the FULL updated script in the same JSON shape. Keep everything the instruction does not mention, including the "format". The scene count may change only if the instruction asks for it. Set "note" to one short, friendly sentence saying what you changed.' },
+      { role: 'system', content: scriptSystemPrompt(n, 'keep the current length unless asked otherwise') + '\n\nYou are EDITING an existing script. Apply the user\'s instruction and return the FULL updated script in the same JSON shape. Keep everything the instruction does not mention, including the "format". The scene count may change only if the instruction asks for it. Anything the user asks for is allowed: a different narrator or tone, language, characters, places, art look, length or ending, up to rewriting every line. Do not refuse or water it down. Set "note" to one short, friendly sentence saying what you changed.' },
       { role: 'user', content: `Current script:\n${current}\n\nInstruction: ${instruction}` },
     ], { temperature: 0.7, maxTokens: 12000 });
     return send(res, 200, { script });

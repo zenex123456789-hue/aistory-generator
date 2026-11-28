@@ -44,7 +44,7 @@
         </div>
         <div class="card">
           <label class="lbl" for="idea">What do you want to make?</label>
-          <textarea id="idea" maxlength="1200" placeholder="Describe anything, like you would to an assistant. e.g. “Explain how black holes work, taught by a funny robot”, “A tiny kid trains in secret and shocks the whole town”, or “An ad for a lemonade stand, sunny day, upbeat”."></textarea>
+          <textarea id="idea" maxlength="4000" placeholder="Describe anything, like you would to an assistant. e.g. “Explain how black holes work, taught by a funny robot”, “A tiny kid trains in secret and shocks the whole town”, or “An ad for a lemonade stand, sunny day, upbeat”."></textarea>
           <p class="hint" style="margin:8px 0 0">A story, an explainer, a how-to, an ad, a joke… add details like characters, place, mood or language and the AI follows them. After it makes the video you can chat to change anything.</p>
           <div class="row between" style="margin-top:10px">
             <button class="btn ghost small" id="surpriseBtn" type="button">🎲 Surprise me</button>
@@ -108,7 +108,7 @@
             <input type="text" id="titleInput" maxlength="80">
             <label class="lbl" for="reviseInput">Ask the AI to change something</label>
             <div class="row" style="flex-wrap:nowrap">
-              <input type="text" id="reviseInput" maxlength="600" placeholder="e.g. make it funnier">
+              <input type="text" id="reviseInput" maxlength="1500" placeholder="e.g. make it funnier">
               <button class="btn" id="reviseBtn" type="button">Apply</button>
             </div>
           </div>
@@ -137,7 +137,7 @@
           <div class="chat-log" id="chatLog" aria-live="polite"></div>
           <div class="chips chat-chips" id="chatChips"></div>
           <form class="chat-form" id="chatForm" autocomplete="off">
-            <textarea id="chatInput" rows="1" maxlength="600" placeholder="Ask for a change: make it funnier, add a dragon, set it at night…" aria-label="Ask the AI to change the video"></textarea>
+            <textarea id="chatInput" rows="1" maxlength="1500" placeholder="Ask for a change: make it funnier, add a dragon, set it at night…" aria-label="Ask the AI to change the video"></textarea>
             <button class="btn primary" id="chatSend" type="submit" aria-label="Send">➤</button>
           </form>
           <div class="row between chat-tools"><button class="btn ghost small" id="chatUndo" type="button" disabled>↩ Undo last change</button><span class="hint" style="margin:0">Enter to send</span></div>

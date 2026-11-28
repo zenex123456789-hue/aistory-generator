@@ -350,11 +350,11 @@ function wireScenes() {
 // ---------- chat: describe the video, then keep asking for changes ----------
 const CHAT_MAX = 30;
 const CHAT_IDEAS = ['Make it funnier', 'Make it shorter', 'Add a twist at the end', 'Change it to night', 'Give everyone new looks', 'Make the first line a stronger hook'];
-const chatClean = (a) => (Array.isArray(a) ? a : []).filter((m) => m && (m.role === 'user' || m.role === 'ai') && typeof m.text === 'string' && m.text.trim()).map((m) => ({ role: m.role, text: m.text.slice(0, 400) })).slice(-CHAT_MAX);
+const chatClean = (a) => (Array.isArray(a) ? a : []).filter((m) => m && (m.role === 'user' || m.role === 'ai') && typeof m.text === 'string' && m.text.trim()).map((m) => ({ role: m.role, text: m.text.slice(0, 1500) })).slice(-CHAT_MAX);
 let undoStack = [], chatBusy = false;
 
 function addChat(role, text) {
-  project.chat = [...(project.chat || []), { role, text: String(text).slice(0, 400) }].slice(-CHAT_MAX);
+  project.chat = [...(project.chat || []), { role, text: String(text).slice(0, 1500) }].slice(-CHAT_MAX);
   renderChat(); saveProject();
 }
 function renderChat(thinking) {

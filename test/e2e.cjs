@@ -244,6 +244,19 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await fetch(MOCK + '/__tts_rate?n=0&delay=1');
   }
 
+  // The AI is not boxed in: the message is the whole brief, long briefs are accepted, narrator is a default
+  {
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/CREATIVE FREEDOM/.test(pr.prompt) && /whole brief/.test(pr.prompt) && /never ask questions back/.test(pr.prompt), 'the AI is told the message is the whole brief and not to water it down or ask questions back');
+    note(/That is only the default/.test(pr.prompt) && /pirate/.test(pr.prompt) && /between 3 and 24 scenes/.test(pr.prompt) && /1 to 6 characters/.test(pr.prompt), 'narrator style, line length, up to 24 scenes and 6 characters are all open to the user');
+    const long = 'Make a spooky nature documentary narrated by a dramatic pirate. ' + 'The pirate keeps getting distracted by snacks. '.repeat(70) + 'END-OF-BRIEF-MARKER';
+    note(long.length > 3000, `test brief is long (${long.length} chars)`);
+    const r = await pg.evaluate(async (idea) => { const x = await fetch('/api/script', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idea, length: 'short', mode: '3d' }) }); return { status: x.status }; }, long);
+    const got = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(r.status === 200 && /END-OF-BRIEF-MARKER/.test(got.user), 'a 3,000+ character brief reaches the AI in full (was cut at 1,200 before)');
+    note(await pg.evaluate(() => document.getElementById('idea').maxLength >= 4000 && document.getElementById('chatInput').maxLength >= 1500), 'the idea box and the change box accept long messages');
+  }
+
   // PWA
   const sw = await pg.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
   note(sw, 'service worker active');
