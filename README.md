@@ -47,6 +47,15 @@ No key handy? Try everything against a built-in fake AI: `npm run dev:mock`.
 - **Android / Chrome / Edge / desktop:** open the site, then use the Install button in Settings (or the browser's install icon).
 - **iPhone / iPad:** open the site in Safari → Share → **Add to Home Screen**.
 
+## AI-designed characters and backgrounds
+
+The AI does not just pick from the built-in places. For every story it also writes an art direction (in the same JSON as the script):
+
+- **Characters** can get a custom body (height, build, head size), an outfit (tee, hoodie, dress, suit, armor, robe, overalls, shorts) and extra pieces such as horns, wings, tails, antennas, capes or a glowing sword.
+- **Places** are built from scratch: sky colours, ground (plain or checker), lighting (day / sunset / night), optional indoor room, and scenery objects (trees, mountains, castles, crystals, signs, lamps, cars, boats, stars, the moon and a free-form "block" for anything else).
+
+The same description is drawn by both the 3D and the 2D renderer (`public/js/scenery3d.js`, `scenery2d.js`, `design.js`). Everything the AI sends is validated and clamped before drawing, so odd answers can't crash the app. In the **Scenes** tab you can tweak the body sliders and outfit, remove the AI's extra parts, or switch a scene back to a built-in place. Choose the **3D · AI designs** or **2D · AI designs** style to let the AI also choose each scene's time of day and sky; the fixed day / sunset / night styles keep the AI's objects but use their own lighting.
+
 ## Making a video
 
 1. **Create** – write an idea (or tap *Surprise me*), choose length, design, caption style, voice.

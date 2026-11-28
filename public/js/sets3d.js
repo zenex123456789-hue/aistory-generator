@@ -26,6 +26,9 @@ const TEX = {
   }, true),
   windowsDay: g => g.texture('windowsDay', 256, 256, (c, w, h) => winTex(c, w, h, false)),
   windowsLit: g => g.texture('windowsLit', 256, 256, (c, w, h) => winTex(c, w, h, true)),
+  checker: (g, c1, c2) => g.texture(`checker:${c1}:${c2}`, 128, 128, (c, w, h) => {
+    c.fillStyle = c1; c.fillRect(0, 0, w, h); c.fillStyle = c2; c.fillRect(0, 0, w / 2, h / 2); c.fillRect(w / 2, h / 2, w / 2, h / 2);
+  }, true),
   sign: (g, text, bg, fg) => g.texture(`sign:${text}:${bg}:${fg}`, 512, 128, (c, w, h) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     c.strokeStyle = fg; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
@@ -46,7 +49,7 @@ function winTex(c, w, h, lit) {
 }
 
 // ---------- builder helpers ----------
-function mk() {
+export function mk() {
   const items = [];
   const add = (k, x, y, z, sx, sy, sz, c, o = {}) => { items.push({ k, x, y, z, sx, sy, sz, c, ...o }); return items[items.length - 1]; };
   const box = (x, y, z, sx, sy, sz, c, o) => add('box', x, y, z, sx, sy, sz, c, o);
@@ -58,26 +61,26 @@ function mk() {
   return { items, add, box, cyl, sph, cone, prism, quad };
 }
 
-function tree(b, x, z, s = 1, col = '#4aa84a', shadow = false) {
+export function tree(b, x, z, s = 1, col = '#4aa84a', shadow = false) {
   b.cyl(x, 0.6 * s, z, 0.28 * s, 1.2 * s, 0.28 * s, '#7a5230', { shadow });
   b.sph(x, 1.9 * s, z, 1.7 * s, 1.5 * s, 1.7 * s, col, { shadow });
   b.sph(x + 0.15 * s, 2.7 * s, z - 0.1 * s, 1.1 * s, 1.0 * s, 1.1 * s, col, { shadow });
 }
-function pineTree(b, x, z, s = 1, col = '#2f7a4a') {
+export function pineTree(b, x, z, s = 1, col = '#2f7a4a') {
   b.cyl(x, 0.4 * s, z, 0.22 * s, 0.8 * s, 0.22 * s, '#6b4a2c');
   b.cone(x, 1.5 * s, z, 1.6 * s, 1.6 * s, 1.6 * s, col);
   b.cone(x, 2.4 * s, z, 1.2 * s, 1.4 * s, 1.2 * s, col);
 }
-function lamp(b, x, z, h = 4.2, night = false) {
+export function lamp(b, x, z, h = 4.2, night = false) {
   b.cyl(x, h / 2, z, 0.12, h, 0.12, '#3b3d46', { shadow: true });
   b.box(x, h + 0.1, z, 0.5, 0.14, 0.5, '#3b3d46');
   b.box(x, h - 0.05, z, 0.34, 0.1, 0.34, night ? '#ffe9a8' : '#e9e6dc', { em: night ? 1 : 0 });
 }
-function cloud(b, x, y, z, s, drift = 0.5) {
+export function cloud(b, x, y, z, s, drift = 0.5) {
   const parts = [[0, 0, 1.6, 1], [1.4, -0.1, 1.2, 0.85], [-1.4, -0.15, 1.3, 0.8], [0.6, 0.5, 1.1, 0.8], [-0.5, 0.45, 1.0, 0.75]];
   for (const [dx, dy, r, sy] of parts) b.sph(x + dx * s, y + dy * s, z, r * 2 * s, r * 1.4 * s * sy, r * 1.5 * s, '#ffffff', { drift, em: 0.35, ox: x + dx * s });
 }
-function house(b, x, z, facing, w, d, h, wall, roof, night) {
+export function house(b, x, z, facing, w, d, h, wall, roof, night) {
   b.box(x, h / 2, z, w, h, d, wall);
   b.prism(x, h + 0.9, z, w + 0.5, 1.8, d + 0.5, roof);
   const dx = facing * (w / 2 + 0.02);
@@ -85,7 +88,7 @@ function house(b, x, z, facing, w, d, h, wall, roof, night) {
   for (const wz of [-d * 0.3, d * 0.3]) b.box(x + dx, h * 0.62, z + wz, 0.06, 1.0, 0.9, night ? '#ffd57a' : '#8ec5ea', { em: night ? 1 : 0 });
   b.box(x + dx * 1.12, 0.12, z, 0.5, 0.24, 1.6, '#cfcfd6');
 }
-function fenceRow(b, x0, x1, z, h = 1.0, col = '#a1744b') {
+export function fenceRow(b, x0, x1, z, h = 1.0, col = '#a1744b') {
   const n = Math.round(Math.abs(x1 - x0) / 0.55);
   for (let i = 0; i <= n; i++) b.box(x0 + (x1 - x0) * i / n, h / 2, z, 0.22, h, 0.08, col);
   b.box((x0 + x1) / 2, h * 0.75, z - 0.06, Math.abs(x1 - x0), 0.1, 0.05, col);
@@ -310,6 +313,7 @@ export function drawSet(g, set, t) {
       S.translate(it.x, it.y, it.z); S.rotY(it.ry || 0); S.rotX(it.rx || 0);
       let tex;
       if (it.tex === 'sign') tex = TEX.sign(g, it.text, it.bg, it.fg);
+      else if (it.tex === 'checker') tex = TEX.checker(g, it.c1, it.c2);
       else tex = TEX[it.tex](g);
       g.quad(S.m, it.w, it.h, tex, { u: it.u, v: it.v, em: it.em, tint: it.tint });
       continue;

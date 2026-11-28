@@ -50,6 +50,11 @@ export class Stack {
     m[12] += m[0] * x + m[4] * y + m[8] * z; m[13] += m[1] * x + m[5] * y + m[9] * z; m[14] += m[2] * x + m[6] * y + m[10] * z;
     return this;
   }
+  scale(x, y, z) {
+    const m = this.m;
+    for (let r = 0; r < 3; r++) { m[r] *= x; m[4 + r] *= y; m[8 + r] *= z; }
+    return this;
+  }
   rotX(a) {
     if (!a) return this;
     const m = this.m, c = Math.cos(a), s = Math.sin(a);

@@ -1,5 +1,7 @@
 // Client for the built-in AI (served by this app's own server; the key never reaches the browser)
 // plus strict validation of whatever the AI returns, and an offline fallback writer.
+import { sanitizeDesign, sanitizeScenery, sceneryKey } from './design.js';
+
 let LIB = null;
 export async function loadLibrary() {
   if (!LIB) LIB = await (await fetch('/data/library.json', { cache: 'no-cache' })).json();
@@ -24,11 +26,25 @@ export async function health() {
   try { const r = await fetch('/api/health', { cache: 'no-store' }); return await r.json(); } catch { return { ok: false, ai: false, tts: false }; }
 }
 export const fetchIdeas = (topic) => post('/api/ideas', { topic }).then(d => d.ideas);
-export async function writeScript(idea, length, mode) { const d = await post('/api/script', { idea, length, mode }); return sanitizeScript(d.script, await loadLibrary()); }
-export async function reviseScript(script, instruction) { const d = await post('/api/revise', { script: stripForAI(script), instruction }); return sanitizeScript(d.script, await loadLibrary()); }
+export async function writeScript(idea, length, mode) { const d = await post('/api/script', { idea, length, mode }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
+export async function reviseScript(script, instruction) { const d = await post('/api/revise', { script: stripForAI(script), instruction }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
 export const fetchTts = (text, voice, provider = 'gemini') => post('/api/tts', { text, voice, provider }, 60000);
 
-function stripForAI(s) { return { title: s.title, cast: s.cast, scenes: s.scenes.map(({ id, ...r }) => r) }; }
+// The AI sees each distinct background once (as "places") instead of repeating it in every scene.
+function stripForAI(s) {
+  const places = {}, keys = new Map();
+  const scenes = s.scenes.map(({ id, scenery, ...r }) => {
+    if (scenery) {
+      const k = sceneryKey(scenery);
+      if (!keys.has(k)) { const pid = 'p' + (keys.size + 1); keys.set(k, pid); places[pid] = scenery; }
+      r.place = keys.get(k);
+    }
+    return r;
+  });
+  const out = { title: s.title, cast: s.cast, scenes };
+  if (keys.size) out.places = places;
+  return out;
+}
 
 // ---------- validation ----------
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -63,9 +79,12 @@ export function sanitizeScript(raw, lib) {
       hairStyle: pick(c.hairStyle, lib.hairStyles, 'short'), shirt: col(c.shirt, SHIRT_DEFAULTS[i % 6]), pants: col(c.pants, PANTS_DEFAULTS[i % 6]),
       accessory: pick(c.accessory, lib.accessories, 'none'), shirtText: txt(c.shirtText, 5),
     });
+    const design = sanitizeDesign(c.design, lib); if (design) cast[cast.length - 1].design = design;
   });
   if (!cast.length) cast.push(newCastMember(lib, 0, 'Hero'));
   const ids = cast.map(c => c.id);
+  const places = {};
+  if (raw.places && typeof raw.places === 'object') for (const [k, v] of Object.entries(raw.places).slice(0, 12)) { const sc = sanitizeScenery(v, lib); if (sc) places[k] = sc; }
   const scenes = (Array.isArray(raw.scenes) ? raw.scenes : []).slice(0, 24).map((s) => {
     s = s && typeof s === 'object' ? s : {};
     const used = new Set();
@@ -77,11 +96,14 @@ export function sanitizeScript(raw, lib) {
       return { id, emote: pick(c.emote, lib.emotes, 'talk'), face: pick(c.face, lib.faces, 'neutral'), pos: pick(c.pos, lib.positions, 'center'), move: pick(c.move, lib.moves, 'none') };
     });
     const hud = s.hud && typeof s.hud === 'object' && (s.hud.label || s.hud.value) ? { label: txt(s.hud.label, 14), value: txt(s.hud.value, 18), progress: Math.max(0, Math.min(1, Number(s.hud.progress) || 0)) } : null;
-    return {
+    const scenery = (typeof s.place === 'string' && places[s.place] ? JSON.parse(JSON.stringify(places[s.place])) : null) || sanitizeScenery(s.scenery, lib);
+    const out = {
       id: rid(), text: txt(s.text, 400), setting: pick(s.setting, lib.settings, 'street'), time: pick(s.time, lib.times, 'day'), shot: pick(s.shot, lib.shots, 'medium'),
       camera: pick(s.camera, lib.cameras, 'static'), chars, props: (Array.isArray(s.props) ? s.props : []).filter(p => lib.props.includes(p)).slice(0, 2),
       crowd: s.crowd === true, hud, sfx: pick(s.sfx, lib.sfx, 'none'), shadowTwin: s.shadowTwin === true,
     };
+    if (scenery) out.scenery = scenery;
+    return out;
   }).filter(s => s.text);
   if (!scenes.length) throw new Error('The AI did not return any scenes. Try again.');
   return { title: txt(raw.title, 80, 'My story'), cast, scenes };

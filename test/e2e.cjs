@@ -54,6 +54,26 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   const nScenes = await pg.$$eval('#sceneList .scene', (e) => e.length);
   note(nScenes >= 6, `scenes rendered (${nScenes})`);
   await pg.screenshot({ path: path.join(out, '04-scenes.png') });
+  // AI-designed characters and backgrounds
+  {
+    const MOCKB = 'http://localhost:4010';
+    const proj0 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    note(proj0.scenes.filter((s) => s.scenery).length >= 3 && proj0.scenes[0].scenery.name === 'Sunny gym yard' && proj0.scenes[0].scenery.objects.length >= 4, 'AI backgrounds ("places") arrive on the scenes that use them');
+    note(!!proj0.cast[0].design && Math.abs(proj0.cast[0].design.height - 0.72) < 0.01 && proj0.cast[0].design.parts.length === 1 && proj0.cast[2].design.outfit === 'suit', 'AI character designs arrive (height, outfit, extra parts)');
+    const lp = await (await fetch(MOCKB + '/__last_prompt')).json();
+    note(/ART DIRECTION/.test(lp.prompt) && !/\$\{LIB_/.test(lp.prompt) && /castle/.test(lp.prompt) && /armor/.test(lp.prompt), 'story prompt carries the art-direction guide with the full vocabulary');
+    note(await pg.isVisible('#sceneList .scene:nth-child(1) [data-act="clearscenery"]'), 'scene card shows the AI background with a switch back to presets');
+    await pg.click('#sceneList .scene:nth-child(3) [data-act="clearscenery"]');
+    await pg.waitForTimeout(1100);
+    note(await pg.evaluate(() => !JSON.parse(localStorage.getItem('ass.project.v1')).scenes[2].scenery), '"Use preset place" removes the AI background');
+    await pg.evaluate(() => { const el = document.querySelector('#castList .cast-item:nth-child(1) input[data-df="height"]'); el.value = 130; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await pg.waitForTimeout(1100);
+    note(await pg.evaluate(() => Math.abs(JSON.parse(localStorage.getItem('ass.project.v1')).cast[0].design.height - 1.3) < 0.001), 'height slider edits the character design');
+    await pg.click('#castList .cast-item:nth-child(1) [data-act="clearparts"]');
+    await pg.waitForTimeout(1100);
+    note(await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).cast[0].design.parts.length === 0), '"Remove extras" clears the AI parts');
+    await pg.screenshot({ path: path.join(out, '04b-design-editor.png') });
+  }
   await pg.fill('#sceneList .scene:nth-child(2) textarea', 'Edited narration test line for the second scene.');
   await pg.waitForTimeout(1100);
   note(await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).scenes[1].text.startsWith('Edited narration')), 'scene text edit saved');

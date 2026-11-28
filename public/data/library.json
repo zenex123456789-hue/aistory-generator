@@ -162,5 +162,71 @@
       "id": "FGY2WhTYpPnrIDTdsKH5",
       "label": "Laura · sunny"
     }
-  ]
+  ],
+  "design": {
+    "outfits": [
+      "tee",
+      "hoodie",
+      "dress",
+      "suit",
+      "armor",
+      "robe",
+      "overalls"
+    ],
+    "bottoms": [
+      "pants",
+      "shorts"
+    ],
+    "partShapes": [
+      "box",
+      "sph",
+      "cone",
+      "cyl",
+      "prism"
+    ],
+    "partAnchors": [
+      "head",
+      "torso",
+      "hips",
+      "handL",
+      "handR"
+    ],
+    "groundKinds": [
+      "plain",
+      "checker"
+    ],
+    "lights": [
+      "day",
+      "sunset",
+      "night"
+    ],
+    "sceneryTypes": [
+      "tree",
+      "pine",
+      "palm",
+      "bush",
+      "rock",
+      "mountain",
+      "cloud",
+      "house",
+      "building",
+      "tower",
+      "castle",
+      "tent",
+      "fence",
+      "lamp",
+      "crate",
+      "column",
+      "arch",
+      "flag",
+      "car",
+      "boat",
+      "crystal",
+      "sign",
+      "moon",
+      "sun",
+      "star",
+      "block"
+    ]
+  }
 }

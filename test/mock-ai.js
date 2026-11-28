@@ -7,14 +7,23 @@ const PORT = Number(process.env.MOCK_PORT) || 4010;
 const STORY = {
   title: 'The Smallest Player',
   cast: [
-    { id: 'a', name: 'Huss', skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#3d5bd9', pants: '#2a3a9c', accessory: 'beanie', shirtText: 'HUSS' },
+    { id: 'a', name: 'Huss', skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#3d5bd9', pants: '#2a3a9c', accessory: 'beanie', shirtText: 'HUSS',
+      design: { height: 0.72, build: 0.9, headSize: 1.35, outfit: 'hoodie', bottoms: 'shorts', accent: '#ffd23f', shoes: '#e8453c', parts: [{ on: 'torso', shape: 'box', size: [0.5, 0.6, 0.25], pos: [0, 0, -0.34], color: '#2f9e6e' }] } },
     { id: 'b', name: 'Mia', skin: '#d9a073', hair: '#2b1a12', hairStyle: 'long', shirt: '#e86fa4', pants: '#4b3a5c', accessory: 'none', shirtText: '' },
-    { id: 'c', name: 'Coach', skin: '#8a5a3c', hair: '#1a1a1a', hairStyle: 'bald', shirt: '#e8453c', pants: '#f4f4f4', accessory: 'glasses', shirtText: '21' },
+    { id: 'c', name: 'Coach', skin: '#8a5a3c', hair: '#1a1a1a', hairStyle: 'bald', shirt: '#e8453c', pants: '#f4f4f4', accessory: 'glasses', shirtText: '21',
+      design: { height: 1.15, build: 1.3, outfit: 'suit', accent: '#ffd23f', parts: [{ on: 'handR', shape: 'cyl', size: [0.06, 0.5, 0.06], pos: [0, 0.2, 0.1], color: '#ffffff' }] } },
   ],
+  places: {
+    p1: { name: 'Sunny gym yard', light: 'day', sky: ['#3b8be0', '#cfeaff'], ground: { color: '#6fbf5a', kind: 'plain' }, objects: [
+      { type: 'mountain', x: -30, z: -95, s: 4, color: '#7f8fb0', color2: '#ffffff' }, { type: 'tree', count: 8, xr: [-22, 22], zr: [-6, -35], sr: [0.9, 1.6], seed: 3 },
+      { type: 'fence', x: 0, z: -9, count: 3, xr: [-10, 10], color: '#a1744b' }, { type: 'cloud', count: 3, xr: [-40, 40], yr: [20, 32], z: -60, seed: 4 } ] },
+    p2: { name: 'Golden hour field', light: 'sunset', sky: ['#7a3a8c', '#ffb36b'], glow: '#ff9a4a', ground: { color: '#c9a45a' }, objects: [
+      { type: 'sun', x: 25, y: 10, z: -110, s: 2.4 }, { type: 'palm', count: 5, xr: [-20, 20], zr: [-6, -26], sr: [1, 1.6], seed: 6 }, { type: 'rock', count: 5, xr: [-18, 18], zr: [-4, -20], seed: 9 } ] },
+  },
   scenes: [
-    { text: 'Everyone said Huss was too small to play basketball.', setting: 'court', time: 'day', shot: 'wide', camera: 'push', chars: [{ id: 'a', emote: 'dribble', face: 'neutral', pos: 'center', move: 'none' }], props: ['ball'], crowd: false, hud: null, sfx: 'none' },
-    { text: 'But every single morning, he showed up before the sun.', setting: 'street', time: 'sunset', shot: 'medium', camera: 'pan', chars: [{ id: 'a', emote: 'run', face: 'smile', pos: 'center', move: 'toward' }], props: [], crowd: false, hud: { label: 'DAY 1', value: '4 km/h', progress: 0.1 }, sfx: 'whoosh' },
-    { text: 'Mia watched from the fence and could not believe it.', setting: 'court', time: 'day', shot: 'closeup', camera: 'static', chars: [{ id: 'b', emote: 'think', face: 'shock', pos: 'center', move: 'none' }], props: [], crowd: false, hud: null, sfx: 'pop' },
+    { text: 'Everyone said Huss was too small to play basketball.', place: 'p1', setting: 'court', time: 'day', shot: 'wide', camera: 'push', chars: [{ id: 'a', emote: 'dribble', face: 'neutral', pos: 'center', move: 'none' }], props: ['ball'], crowd: false, hud: null, sfx: 'none' },
+    { text: 'But every single morning, he showed up before the sun.', place: 'p2', setting: 'street', time: 'sunset', shot: 'medium', camera: 'pan', chars: [{ id: 'a', emote: 'run', face: 'smile', pos: 'center', move: 'toward' }], props: [], crowd: false, hud: { label: 'DAY 1', value: '4 km/h', progress: 0.1 }, sfx: 'whoosh' },
+    { text: 'Mia watched from the fence and could not believe it.', place: 'p1', setting: 'court', time: 'day', shot: 'closeup', camera: 'static', chars: [{ id: 'b', emote: 'think', face: 'shock', pos: 'center', move: 'none' }], props: [], crowd: false, hud: null, sfx: 'pop' },
     { text: 'Then came the big game, and the whole town showed up!', setting: 'court', time: 'day', shot: 'low', camera: 'orbit', chars: [{ id: 'a', emote: 'wave', face: 'laugh', pos: 'left', move: 'none' }, { id: 'c', emote: 'point', face: 'angry', pos: 'right', move: 'none' }], props: [], crowd: true, hud: { label: 'DAY 30', value: '38 km/h', progress: 0.8 }, sfx: 'crowd' },
     { text: 'Three seconds left. He took the shot...', setting: 'court', time: 'sunset', shot: 'closeup', camera: 'push', chars: [{ id: 'a', emote: 'dribble', face: 'shock', pos: 'center', move: 'none' }], props: ['ball'], crowd: true, hud: null, sfx: 'boom' },
     { text: 'And the smallest player in town changed everything.', setting: 'cafe', time: 'sunset', shot: 'wide', camera: 'pull', chars: [{ id: 'a', emote: 'happy', face: 'laugh', pos: 'center', move: 'none' }, { id: 'b', emote: 'dance', face: 'smile', pos: 'right', move: 'none' }], props: ['trophy'], crowd: false, hud: null, sfx: 'ding' },
@@ -22,6 +31,7 @@ const STORY = {
 };
 
 const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
+let lastPrompt = '';
 
 function reply(body) {
   return { id: 'mock', object: 'chat.completion', model: 'mock', choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(body) }, finish_reason: 'stop' }] };
@@ -38,6 +48,7 @@ const server = http.createServer((req, res) => {
       if (req.headers.authorization !== 'Bearer ' + (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });
       const sys = (b.messages[0] && b.messages[0].content) || '';
       const usr = (b.messages[b.messages.length - 1] && b.messages[b.messages.length - 1].content) || '';
+      if (/script/.test(sys)) lastPrompt = sys;
       if (/invent viral/.test(sys)) return json(200, reply({ ideas: ['A kid trains in secret to beat the school champion.', 'Two rivals get stuck in an elevator.', 'A robot learns to dance for the talent show.', 'The last bus home leaves in 60 seconds.', 'A shy cat café owner finds a mysterious customer.', 'A boy races a train to save his dog.'] }));
       if (/EDITING an existing script/.test(sys)) {
         const m = /Current script:\n([\s\S]*)\n\nInstruction:/.exec(usr);
@@ -51,6 +62,7 @@ const server = http.createServer((req, res) => {
     }
     // ElevenLabs text-to-speech stand-in: POST /v1/text-to-speech/<voice>?output_format=pcm_24000 -> raw 16-bit PCM
     if (req.url === '/__eleven_stats') return json(200, elevenStats);
+    if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt });
     const fm = /^\/__eleven_fail\?code=(\d+)$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); return json(200, elevenStats); }
     const em = /^\/v1\/text-to-speech\/([^/?]+)\?(.*)$/.exec(req.url);
     if (em) {

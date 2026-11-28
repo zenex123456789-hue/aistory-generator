@@ -1,6 +1,7 @@
 // 2D stick-figure renderer (flat layered scenery, black round-head figures with a rim light).
 import { pose, MOVE_SPEED, defaultFace, clamp, ease } from './anim.js';
 import { rng } from './sets3d.js';
+import { drawCustomScenery, shade2 } from './scenery2d.js';
 
 const PAL = {
   day: { top: '#8fb8e3', bot: '#e8f1f4', far: '#b6c6d8', mid: '#9db0c6', near: '#8497b0', ground: '#c8c3b6', road: '#6c7079', grass: '#86b872', ink: '#14141a', rim: 'rgba(255,236,200,0.55)', warm: '#f6d79a', glass: '#7fa6cf', wall: '#e9dcc4' },
@@ -14,6 +15,7 @@ const DIRV = { toward: 0, away: 0, right: 1, left: -1 };
 
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 function circle(ctx, x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+function poly2(ctx, pts, fill) { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
 function cap(ctx, x1, y1, x2, y2, w, color) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.stroke(); }
 
 export class Renderer2D {
@@ -22,7 +24,9 @@ export class Renderer2D {
 
   render(scene, cast, t, dur, style) {
     const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height;
-    const time = (style && style.look && style.look !== 'auto') ? style.look : (scene.time || 'day');
+    const fixedLook = !!(style && style.look && style.look !== 'auto');
+    const sc = scene.scenery || null;
+    const time = fixedLook ? style.look : (sc ? sc.light : (scene.time || 'day'));
     const pal = PAL[time] || PAL.day;
     const shot = SHOT[scene.shot] || SHOT.medium;
     const u = clamp(t / Math.max(0.1, dur), 0, 1), e = ease(u);
@@ -49,7 +53,9 @@ export class Renderer2D {
     if (scene.shot === 'closeup' && placed[0]) cx = placed[0].x;
     const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.x - cx)), 0) + 1.0;
     const unit = (W / 3.6);
-    zoom = Math.min(zoom, (W / 2 / (half * unit)) * 0.95);
+    // AI-designed bodies can be tall, wide or big-headed: frame the biggest one like a normal-sized character
+    const fit = clamp(placed.reduce((m, p) => { const D = p.ch.design; return Math.max(m, D ? Math.max(D.height, D.height * D.build, D.height * D.headSize * 0.9) : 1); }, 0.01) || 1, 0.65, 1.8);
+    zoom = Math.min(zoom / fit, (W / 2 / (half * fit * unit)) * 0.95);
     if (scene.camera === 'push') zoom *= 0.9 + 0.2 * e; else if (scene.camera === 'pull') zoom *= 1.1 - 0.2 * e;
     if (scene.camera === 'pan') cx += (e - 0.5) * 2.2;
     camX = cx;
@@ -57,14 +63,14 @@ export class Renderer2D {
     const gy = H * shot.gy + (scene.shot === 'closeup' ? ppu * 0.2 : 0);
     const cam = { W, H, ppu, gy, x: camX, t, pal, time };
 
-    this.sky(ctx, cam);
-    this.scenery(ctx, cam, scene.setting || 'street');
+    if (sc) drawCustomScenery(ctx, cam, sc, fixedLook);
+    else { this.sky(ctx, cam); this.scenery(ctx, cam, scene.setting || 'street'); }
     if (scene.crowd) this.crowd(ctx, cam, scene.setting || 'street');
     // characters back-to-front
     placed.sort((a, b) => b.depth - a.depth);
     const props = scene.props || [];
     placed.forEach((p, i) => this.figure(ctx, cam, p, t + p.ph, props[i] || null, scene));
-    this.foreground(ctx, cam, scene.setting || 'street');
+    if (!sc) this.foreground(ctx, cam, scene.setting || 'street');
     // soft vignette
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.78);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, time === 'night' ? 'rgba(0,0,10,0.35)' : 'rgba(40,20,0,0.18)');
@@ -201,34 +207,87 @@ export class Renderer2D {
     }
   }
 
+  // AI-designed extras (horns, wings, tails, swords...). Drawn in a frame whose origin is the anchor point.
+  parts2d(ctx, D, anchor, ox, oy, u, dir, pass, k = 1, rot = 0) {
+    for (const q of D.parts) {
+      if (q.on !== anchor) continue;
+      const back = q.pos[2] < -0.05;
+      if ((pass === 'back') !== back) continue;
+      const w = Math.max(q.size[0], q.size[2] * 0.7) * u * k, h = q.size[1] * u * k;
+      ctx.save(); ctx.translate(ox + (q.pos[0] * 0.9 + dir * q.pos[2] * 0.6) * u * k, oy - q.pos[1] * u * k);
+      if (rot) ctx.rotate(rot);
+      ctx.rotate(-q.rot[2] + dir * q.rot[0] * 0.8);
+      if (q.glow) { ctx.shadowColor = q.color; ctx.shadowBlur = u * 0.35; }
+      ctx.fillStyle = q.color; ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = Math.max(1, u * 0.02);
+      ctx.beginPath();
+      if (q.shape === 'sph') ctx.ellipse(0, 0, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+      else if (q.shape === 'cone' || q.shape === 'prism') { ctx.moveTo(-w / 2, h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(0, -h / 2); ctx.closePath(); }
+      else if (q.shape === 'cyl') { if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * 0.3); else ctx.rect(-w / 2, -h / 2, w, h); }
+      else ctx.rect(-w / 2, -h / 2, w, h);
+      ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // clothing on top of the torso (origin = hip, torso spans y -0.82u .. 0.04u)
+  outfit2d(ctx, D, ch, u, dir, layer) {
+    const sh = ch.shirt, ac = D.accent;
+    if (layer === 'under') {
+      if (D.outfit === 'dress') { ctx.beginPath(); ctx.moveTo(-0.3 * u, -0.12 * u); ctx.lineTo(0.3 * u, -0.12 * u); ctx.lineTo(0.55 * u, 0.44 * u); ctx.lineTo(-0.55 * u, 0.44 * u); ctx.closePath(); ctx.fillStyle = sh; ctx.fill(); }
+      else if (D.outfit === 'robe') { ctx.beginPath(); ctx.moveTo(-0.32 * u, -0.1 * u); ctx.lineTo(0.32 * u, -0.1 * u); ctx.lineTo(0.58 * u, 0.74 * u); ctx.lineTo(-0.58 * u, 0.74 * u); ctx.closePath(); ctx.fillStyle = shade2(sh, 0.92); ctx.fill(); }
+      return;
+    }
+    switch (D.outfit) {
+      case 'hoodie': rr(ctx, -0.24 * u, -0.95 * u, 0.48 * u, 0.2 * u, 0.09 * u); ctx.fillStyle = shade2(sh, 0.8); ctx.fill(); rr(ctx, -0.22 * u, -0.34 * u, 0.44 * u, 0.2 * u, 0.04 * u); ctx.fillStyle = shade2(sh, 0.82); ctx.fill(); break;
+      case 'dress': case 'robe': ctx.fillStyle = ac; ctx.fillRect(-0.3 * u, -0.3 * u, 0.6 * u, 0.09 * u); break;
+      case 'suit': poly2(ctx, [[-0.11 * u, -0.82 * u], [0.11 * u, -0.82 * u], [0, -0.42 * u]], '#f4f4f4'); poly2(ctx, [[-0.035 * u, -0.78 * u], [0.035 * u, -0.78 * u], [0.05 * u, -0.42 * u], [0, -0.36 * u], [-0.05 * u, -0.42 * u]], ac); break;
+      case 'armor': rr(ctx, -0.3 * u, -0.76 * u, 0.6 * u, 0.56 * u, 0.1 * u); ctx.fillStyle = '#9aa3b2'; ctx.fill(); circle(ctx, 0, -0.5 * u, 0.1 * u, ac); ctx.fillStyle = shade2('#9aa3b2', 0.85); ctx.fillRect(-0.3 * u, -0.2 * u, 0.6 * u, 0.1 * u); for (const sx of [-1, 1]) circle(ctx, sx * 0.3 * u, -0.78 * u, 0.15 * u, '#8892a3'); break;
+      case 'overalls': rr(ctx, -0.2 * u, -0.52 * u, 0.4 * u, 0.5 * u, 0.04 * u); ctx.fillStyle = ch.pants; ctx.fill(); for (const sx of [-1, 1]) { ctx.fillStyle = ch.pants; ctx.fillRect(sx * 0.17 * u - 0.04 * u, -0.8 * u, 0.08 * u, 0.3 * u); circle(ctx, sx * 0.17 * u, -0.52 * u, 0.035 * u, ac); } break;
+      default: break;
+    }
+  }
+
   figure(ctx, c, p, t, prop, scene) {
     const { ch, st, dir } = p, P = pose(st.emote, t);
+    const D = ch.design || null;
     const u = c.ppu * p.scale;
     const gx = c.W / 2 + (p.x - c.x) * c.ppu, gyy = c.gy - p.depth * c.ppu * 0.1;
     const ink = c.pal.ink, rim = c.pal.rim, shirt = ch.shirt, pants = ch.pants;
     const a = (A, k) => (A.sw + A.sp * 0.95) * 1;           // planar arm/leg angle from straight down (forward positive)
     const Y = P.y * u;
+    const kh = D ? D.height : 1, kw = D ? D.height * D.build : 1;
+    const covered = !!D && (D.outfit === 'dress' || D.outfit === 'robe'), shorts = !!D && D.bottoms === 'shorts' && !covered;
+    const shoeCol = (D && D.shoes) || '#f2f2f2';
     // ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(gx, gyy + u * 0.02, u * 0.55, u * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(gx, gyy + u * 0.02, u * 0.55 * kw, u * 0.09, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(gx, gyy - Y);
     if (P.pitch) ctx.rotate(P.pitch * dir);
+    if (D) ctx.scale(kw, kh);
+    const hasParts = !!D && D.parts.length > 0;
     const body = (stroke, extra) => {
       const hipY = -u * 0.8, shY = -u * 1.6;
       // legs
       for (const [A, s] of [[P.lR, 1], [P.lL, -1]]) {
         const ang = A.sw * dir + s * A.sp * 0.4;
         const ex = Math.sin(ang) * u * 0.8, ey = Math.cos(ang) * u * 0.8;
-        const w = u * (stroke ? 0.2 : 0.17);
-        cap(ctx, s * u * 0.08, hipY, s * u * 0.08 + ex, hipY + ey, w, stroke ? rim : pants);
-        if (!stroke) { ctx.save(); ctx.translate(s * u * 0.08 + ex, hipY + ey); circle(ctx, dir * u * 0.07, -u * 0.02, u * 0.1, '#f2f2f2'); ctx.restore(); }
+        const w = u * (stroke ? 0.2 : 0.17), x0 = s * u * 0.08;
+        if (stroke) cap(ctx, x0, hipY, x0 + ex, hipY + ey, w, rim);
+        else if (covered) cap(ctx, x0, hipY, x0 + ex, hipY + ey, w, ch.skin);
+        else if (shorts) { cap(ctx, x0, hipY, x0 + ex * 0.4, hipY + ey * 0.4, w, pants); cap(ctx, x0 + ex * 0.4, hipY + ey * 0.4, x0 + ex, hipY + ey, w * 0.88, ch.skin); }
+        else cap(ctx, x0, hipY, x0 + ex, hipY + ey, w, pants);
+        if (!stroke) { ctx.save(); ctx.translate(x0 + ex, hipY + ey); circle(ctx, dir * u * 0.07, -u * 0.02, u * 0.1, shoeCol); ctx.restore(); }
       }
       // torso
       ctx.save(); ctx.translate(0, hipY); ctx.rotate(P.lean * dir + P.roll);
+      if (!stroke && D) this.outfit2d(ctx, D, ch, u, dir, 'under');
+      if (!stroke && hasParts) { this.parts2d(ctx, D, 'hips', 0, 0, u, dir, 'back'); this.parts2d(ctx, D, 'torso', 0, -0.39 * u, u, dir, 'back'); }
       if (stroke) { rr(ctx, -u * 0.33, -u * 0.86, u * 0.66, u * 0.92, u * 0.18); ctx.lineWidth = u * 0.06; ctx.strokeStyle = rim; ctx.stroke(); }
       else {
         rr(ctx, -u * 0.3, -u * 0.82, u * 0.6, u * 0.86, u * 0.16); ctx.fillStyle = shirt; ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(-u * 0.3, -u * 0.46, u * 0.6, u * 0.07);
-        if (ch.shirtText) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `${Math.round(u * 0.17)}px "Archivo Black", Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(ch.shirtText).slice(0, 5).toUpperCase(), 0, -u * 0.64); }
+        if (D) this.outfit2d(ctx, D, ch, u, dir, 'over');
+        if (ch.shirtText && !(D && (D.outfit === 'armor' || D.outfit === 'suit' || D.outfit === 'overalls'))) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `${Math.round(u * 0.17)}px "Archivo Black", Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(ch.shirtText).slice(0, 5).toUpperCase(), 0, -u * 0.64); }
+        if (hasParts) { this.parts2d(ctx, D, 'hips', 0, 0, u, dir, 'front'); this.parts2d(ctx, D, 'torso', 0, -0.39 * u, u, dir, 'front'); }
       }
       // arms (from shoulders)
       for (const [A, s] of [[P.aR, 1], [P.aL, -1]]) {
@@ -239,16 +298,19 @@ export class Renderer2D {
         if (!stroke) {
           circle(ctx, sx + ex, sy + ey, u * 0.09, ink);
           if (prop && s === 1) this.prop(ctx, prop, sx + ex, sy + ey, u, dir, st.emote, t);
+          if (hasParts) { const an = s > 0 ? 'handR' : 'handL'; this.parts2d(ctx, D, an, sx + ex, sy + ey, u, dir, 'back', 1, -ang); this.parts2d(ctx, D, an, sx + ex, sy + ey, u, dir, 'front', 1, -ang); }
         }
       }
       // head
       ctx.save(); ctx.translate(0, -u * 0.98); ctx.rotate(P.hx * dir * 0.6);
-      const hr = u * 0.36;
+      const hs = D ? D.headSize : 1, hr = u * 0.36 * hs;
       if (stroke) { ctx.beginPath(); ctx.arc(0, -hr, hr + u * 0.03, 0, Math.PI * 2); ctx.lineWidth = u * 0.05; ctx.strokeStyle = rim; ctx.stroke(); }
       else {
+        if (hasParts) this.parts2d(ctx, D, 'head', 0, -hr, u, dir, 'back', hs);
         circle(ctx, 0, -hr, hr, ink);
         this.face(ctx, st.face, u, dir, hr, t, ch);
         this.hair(ctx, ch, u, dir, hr);
+        if (hasParts) this.parts2d(ctx, D, 'head', 0, -hr, u, dir, 'front', hs);
       }
       ctx.restore(); ctx.restore();
     };

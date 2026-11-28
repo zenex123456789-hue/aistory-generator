@@ -2,6 +2,7 @@
 import { GL3D } from './gl3d.js';
 import { drawCharacter, drawBench } from './chars3d.js';
 import { getSet, drawSet, drawCrowd } from './sets3d.js';
+import { getCustomSet } from './scenery3d.js';
 import { MOVE_SPEED, defaultFace, clamp, ease } from './anim.js';
 
 const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
@@ -16,6 +17,10 @@ const SUN_OVERRIDE = {
   cafe: { day: norm([0.7, -0.5, -0.6]), sunset: norm([0.8, -0.24, -0.55]), night: norm([-0.5, -0.5, -0.7]) },
   room: { day: norm([-0.55, -0.5, -0.7]), sunset: norm([-0.7, -0.35, -0.65]), night: norm([-0.4, -0.5, -0.75]) },
 };
+const designOf = (p) => p.ch.design || null;
+// overall size factor of the cast on screen (AI-designed characters can be tiny or huge)
+const heightK = (placed) => clamp(placed.reduce((m, p) => Math.max(m, (designOf(p)?.height || 1) * (1 + ((designOf(p)?.headSize || 1) - 1) * 0.12)), 0.01) || 1, 0.6, 1.7);
+const widthK = (placed) => clamp(placed.reduce((m, p) => Math.max(m, designOf(p)?.build || 1), 1), 1, 1.5);
 const GROUND_Y = { court: 0.09, park: 0.06, street: 0.04, city: 0.04, cafe: 0.02, desert: 0.0, room: 0.0 };
 const CHAR_Z = { cafe: -1.7, room: -0.8 };
 const SLOT = { center: [0, 0], left: [-1.2, 0.15], right: [1.2, 0.15], 'back-left': [-2.3, -2.4], 'back-right': [2.3, -2.4] };
@@ -36,13 +41,15 @@ export class Renderer3D {
   resize(w, h) { this.g.resize(w, h); }
 
   layout(scene, cast, t, dur, set) {
-    const gy = GROUND_Y[set.name] || 0, cz = CHAR_Z[set.name] || 0;
+    const gy = set.groundY !== undefined ? set.groundY : (GROUND_Y[set.name] || 0), cz = set.charZ !== undefined ? set.charZ : (CHAR_Z[set.name] || 0);
     const list = (scene.chars || []).slice(0, 4);
+    const ws = widthK(list.map(c => ({ ch: cast.get(c.id) || DEFAULT_CHAR })));
     const u = clamp(t / Math.max(0.1, dur), 0, 1);
     const n = list.length;
     return list.map((c, i) => {
       const ch = cast.get(c.id) || DEFAULT_CHAR;
-      const slot = SLOT[c.pos] || (n === 1 ? SLOT.center : [(i - (n - 1) / 2) * 2.2, 0]);
+      const base = SLOT[c.pos] || (n === 1 ? SLOT.center : [(i - (n - 1) / 2) * 2.2, 0]);
+      const slot = [base[0] * ws, base[1]];
       const emote = c.emote || 'idle';
       let x = slot[0], z = slot[1] + cz, yaw = 0;
       const mv = (emote === 'walk' || emote === 'run') ? (c.move && c.move !== 'none' ? c.move : null) : null;
@@ -56,14 +63,15 @@ export class Renderer3D {
   }
 
   camera(scene, placed, t, dur, set, aspect) {
-    const S = SHOT[scene.shot] || SHOT.medium;
+    const S0 = SHOT[scene.shot] || SHOT.medium, hk = heightK(placed);
+    const S = { dist: S0.dist * hk, h: S0.h * (0.5 + 0.5 * hk), ty: S0.ty * hk };
     const u = clamp(t / Math.max(0.1, dur), 0, 1), e = ease(u);
-    let cx = 0, cz = CHAR_Z[set.name] || 0;
+    let cx = 0, cz = set.charZ !== undefined ? set.charZ : (CHAR_Z[set.name] || 0);
     if (placed.length) { cx = placed.reduce((a, p) => a + p.slot[0], 0) / placed.length; cz = placed.reduce((a, p) => a + p.slot[1], 0) / placed.length; }
     let dist = S.dist, az = 0, tx = cx, ty = S.ty, camH = S.h;
     if (scene.shot === 'closeup' && placed[0]) { tx = placed[0].slot[0]; cz = placed[0].slot[1]; }
     // auto-fit so groups of characters stay in frame
-    const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.slot[0] - tx)), 0) + 1.15;
+    const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.slot[0] - tx)), 0) + 1.15 * hk * widthK(placed);
     const fitDist = half / (Math.tan(FOV / 2) * aspect);
     if (scene.shot !== 'closeup') dist = Math.max(dist, fitDist * 1.05);
     switch (scene.camera) {
@@ -82,10 +90,16 @@ export class Renderer3D {
   render(scene, cast, t, dur, style) {
     const g = this.g, [w, h] = g.size;
     const setName = scene.setting || 'street';
-    const time = (style && style.look && style.look !== 'auto') ? style.look : (scene.time || 'day');
-    const set = getSet(setName, time);
+    const fixedLook = style && style.look && style.look !== 'auto';
+    const sc = scene.scenery || null;
+    const time = fixedLook ? style.look : (sc ? sc.light : (scene.time || 'day'));
+    const set = sc ? getCustomSet(sc, time) : getSet(setName, time);
     const look = { ...(LOOKS[time] || LOOKS.day) };
-    const ov = SUN_OVERRIDE[setName]; if (ov) look.sunDir = ov[time] || ov.day;
+    if (sc && !fixedLook) {
+      look.skyTop = sc.sky[0]; look.skyBot = sc.sky[1]; look.fogCol = sc.fog || sc.sky[1];
+      look.glow = sc.glow || '#000000';
+    }
+    const ov = sc ? (set.indoor ? SUN_OVERRIDE.room : null) : SUN_OVERRIDE[setName]; if (ov) look.sunDir = ov[time] || ov.day;
     const placed = this.layout(scene, cast, t, dur, set);
     const cam = this.camera(scene, placed, t, dur, set, w / h);
     g.begin(look, cam);

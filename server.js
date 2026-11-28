@@ -66,14 +66,43 @@ const LENGTHS = {
 
 const SHAPE = `{
   "title": "short catchy title",
-  "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "" } ],
+  "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "",
+    "design": { "height": 1, "build": 1, "headSize": 1, "outfit": "hoodie", "bottoms": "pants", "accent": "#ffd23f", "shoes": "#ffffff", "parts": [] } } ],
+  "places": { "p1": { "name": "Mossy valley", "light": "day", "sky": ["#3b8be0", "#cfeaff"], "ground": { "color": "#6fbf5a", "kind": "plain" },
+    "objects": [ { "type": "mountain", "x": -30, "z": -95, "s": 4, "color": "#7f8fb0", "color2": "#ffffff" }, { "type": "tree", "count": 8, "xr": [-22, 22], "zr": [-6, -35], "sr": [0.9, 1.6], "seed": 3 } ] } },
   "scenes": [ {
     "text": "narration for this scene (also shown as captions)",
-    "setting": "street", "time": "day", "shot": "medium", "camera": "push",
+    "place": "p1", "setting": "park", "time": "day", "shot": "medium", "camera": "push",
     "chars": [ { "id": "a", "emote": "talk", "face": "smile", "pos": "center", "move": "none" } ],
     "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none"
   } ]
 }`;
+
+// How the AI designs its own characters and backgrounds (instead of using fixed presets).
+const ART_GUIDE = `ART DIRECTION - you design how everything looks. Do not rely on the presets: invent a look that fits THIS story.
+
+1) Characters: give every cast member a "design" that suits who they are (a robot, a dragon, a tiny kid, a knight, a chef, a giant, an alien, a ghost...). All fields are optional.
+   "height" 0.55-1.6 (1 = normal, kid 0.7, giant 1.5), "build" 0.65-1.7 (1 = normal, bulky 1.4), "headSize" 0.7-1.8,
+   "outfit": \${LIB_OUTFITS} , "bottoms": pants | shorts, "accent": "#hex" (belt, tie, trim, gem), "shoes": "#hex",
+   "parts": up to 8 extra pieces: { "on": head | torso | hips | handL | handR, "shape": box | sph | cone | cyl | prism, "size": [w,h,d], "pos": [x,y,z], "rot": [rx,ry,rz] (radians), "color": "#hex", "glow": true|false }.
+   Body space: the character is about 2.2 tall, +y up, +z forward (the face), -z behind, +x to the side. The origin of each anchor is:
+   - head: centre of the head (a 0.64 cube). Horns: cone [0.14,0.45,0.14] at [-0.2,0.5,0] rot [0,0,0.3] and [0.2,0.5,0] rot [0,0,-0.3]. Antenna: cyl [0.06,0.4,0.06] at [0,0.5,0] plus a glowing sph [0.16,0.16,0.16] at [0,0.74,0]. Crown, hat, ears, mask, visor: boxes/cones around it.
+   - torso: centre of the chest (0.78 wide, 0.8 tall, 0.42 deep). Wings: prism [1.4,1.1,0.06] at [-0.95,0.35,-0.3] rot [0,0.4,0.5] and [0.95,0.35,-0.3] rot [0,-0.4,-0.5]. Backpack or cape: box [0.6,0.7,0.28] at [0,0,-0.36]. Badge or belt buckle on the front at z 0.22.
+   - hips: the waist. Tail: cone [0.3,1.3,0.3] at [0,-0.2,-0.7] rot [-1.2,0,0].
+   - handR / handL: the hand; +y points up along the arm. A glowing sword in the right hand: box [0.08,1.1,0.12] at [0,0.4,0.15]. A staff: cyl [0.07,1.8,0.07] at [0,0.5,0.1].
+   Keep skin/hair/shirt/pants colours meaningful too (a green alien has green skin, a robot has grey skin and a bald head).
+
+2) Backgrounds: define each distinct location once in "places" and point scenes at it with "place": "<id>" (several scenes can share one place; make a separate place when the location or time of day changes). Keep "setting" as the nearest preset name; it is only a fallback.
+   A place: { "name", "light": day | sunset | night, "sky": ["#top","#horizon"], "glow": "#hex" (optional sun/moon haze), "fog": "#hex" (optional), "ground": { "color": "#hex", "color2": "#hex" (checker only), "kind": plain | checker }, "room": { "wall": "#hex" } (ONLY for indoor places), "objects": [...] }.
+   Object: { "type", "x", "z", "y", "s", "color", "color2", "ry", "text", "count", "xr", "zr", "sr", "yr", "seed" }.
+   - x = left/right (0 = centre). z = depth: 0 is where the characters stand, negative is farther away. y = height above the ground (only for floating things). s = scale.
+   - "count" 2-24 scatters copies at random inside xr [min,max], zr [min,max] (and sizes sr [min,max], heights yr [min,max]); "seed" makes the pattern different. fence, lamp, column and flag are spaced in a straight line along xr instead.
+   - types (size at s = 1): \${LIB_TYPES}.
+     tree 3.4 tall; pine 3.5; palm 5.5; bush and rock about 1; mountain 10 wide x 7 tall (use s 3-6 at z -80..-110, color2 = snow cap); cloud 4 wide (s 2-4, y 18-35, z about -60); house 5 wide; building 6 x 14 with windows (s 1-2.5); tower 12 tall; castle 10 wide x 14 (s 1-2); tent 4 wide; fence 5 long; lamp 4.2 tall (glows at night); crate 1.2; column 6 tall; arch 6 wide; flag 4 tall; car 4 long; boat 6 long; crystal 3.4 tall (glows); sign (set "text", up to 16 characters, color = board, color2 = letters); moon and sun (s 1.5-3, z about -110, y 30-40); star is tiny (count 24, xr [-80,80], yr [20,70], z -130).
+     block is any primitive: { "type": "block", "shape": box | sph | cyl | cone | prism, "size": [w,h,d], "color", "glow" } - use it for anything else (a table, a wall, a bed, a stage, a pond, a rocket). It sits on the ground; give "y" as its centre height to raise it.
+   - Layout: characters stand at x -3..3 around z 0, so keep that area clear. Big far things (mountains, skyline, sun, moon) at z -60..-120, mid things (trees, houses, towers) at z -8..-45, a few small props close by at z -3..-8 with |x| > 3. Add depth with several layers.
+   - Indoor: use "room" with a wall colour and put furniture (block, crate, sign...) against the back wall at z about -4.5, x between -12 and 12. Pick a floor colour or a checker floor.
+   - Use at most 18 object entries per place. Choose colours that suit the mood (night = dark blues and purples with stars, moon and glowing things; sunset = oranges and pinks).`;
 
 function allowedBlock() {
   const L = LIB;
@@ -93,6 +122,11 @@ function allowedBlock() {
   ].join('\n');
 }
 
+function artGuide() {
+  const D = LIB.design || {};
+  return ART_GUIDE.split('${LIB_OUTFITS}').join((D.outfits || []).join(' | ')).split('${LIB_TYPES}').join((D.sceneryTypes || []).join(', '));
+}
+
 function scriptSystemPrompt(sceneCount, lengthLabel) {
   return `You are a viral short-form video director. Turn the user's idea into a vertical story video script (TikTok / Reels / Shorts) as ONE JSON object and nothing else - no markdown, no commentary.
 
@@ -103,6 +137,8 @@ ${SHAPE}
 
 Allowed values (use ONLY these):
 ${allowedBlock()}
+
+${artGuide()}
 
 Rules:
 - Exactly ${sceneCount} scenes (${lengthLabel}).
@@ -149,7 +185,7 @@ async function chat(messages, { json = true, temperature = 0.9, maxTokens = 4096
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + CFG.key },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(75000),
+        signal: AbortSignal.timeout(maxTokens > 3000 ? 150000 : 60000),
       });
     } catch (e) {
       console.error('[ai] network error:', redact(e && e.message));
@@ -269,11 +305,11 @@ async function handleApi(req, res, pathname) {
     const idea = str(body.idea, 1200);
     if (idea.length < 3) throw new HttpError(400, 'Type your story idea first.');
     const len = LENGTHS[body.length] || LENGTHS.medium;
-    const mode = body.mode === '2d' ? 'The video will be a flat 2D stick-figure animation.' : 'The video will be a 3D low-poly blocky-character animation.';
+    const mode = body.mode === '2d' ? 'The video will be a flat 2D stick-figure animation (side-on silhouettes; keep backgrounds readable as layered flat shapes).' : 'The video will be a 3D low-poly blocky-character animation.';
     const script = await chatJson([
       { role: 'system', content: scriptSystemPrompt(len.scenes, len.label) },
       { role: 'user', content: `${mode}\nStory idea: ${idea}` },
-    ], { temperature: 0.95, maxTokens: 6000 });
+    ], { temperature: 0.95, maxTokens: 12000 });
     return send(res, 200, { script });
   }
 
@@ -283,12 +319,12 @@ async function handleApi(req, res, pathname) {
     if (instruction.length < 2) throw new HttpError(400, 'Tell the AI what to change.');
     let current;
     try { current = JSON.stringify(body.script); } catch { current = ''; }
-    if (!current || current.length > 40000) throw new HttpError(400, 'Script is missing or too large.');
+    if (!current || current.length > 70000) throw new HttpError(400, 'Script is missing or too large.');
     const n = Array.isArray(body.script && body.script.scenes) ? body.script.scenes.length : 8;
     const script = await chatJson([
       { role: 'system', content: scriptSystemPrompt(n, 'keep the current length unless asked otherwise') + '\n\nYou are EDITING an existing script. Apply the user\'s instruction and return the FULL updated script in the same JSON shape. Keep everything the instruction does not mention. The scene count may change only if the instruction asks for it.' },
       { role: 'user', content: `Current script:\n${current}\n\nInstruction: ${instruction}` },
-    ], { temperature: 0.7, maxTokens: 6000 });
+    ], { temperature: 0.7, maxTokens: 12000 });
     return send(res, 200, { script });
   }
 

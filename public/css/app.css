@@ -165,3 +165,9 @@ dialog h2 { font-size: 18px; margin-bottom: 4px; }
 .empty { text-align: center; padding: 28px 12px; color: var(--muted); }
 .empty b { display: block; color: var(--text); margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: .01ms !important; } }
+
+/* AI-designed body & outfit controls */
+details.design { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+details.design > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted, inherit); list-style-position: inside; padding: 2px 0; }
+details.design[open] > summary { margin-bottom: 4px; }
+details.design input[type="range"] { width: 100%; }

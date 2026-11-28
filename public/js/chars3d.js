@@ -104,6 +104,66 @@ function hairAndHat(g, ch) {
   }
 }
 
+
+// multi-segment limb: segs = [[fraction, color], ...] from the pivot downwards
+function limbSegs(g, w, h, d, segs) {
+  let y = 0;
+  segs.forEach(([f, col], i) => {
+    const sh = h * f, k = 1 - i * 0.01;
+    S.push(); S.translate(0, -y - sh / 2, 0); g.box(S.m, w * k, sh, d * k, col); S.pop();
+    y += sh;
+  });
+}
+
+// AI-designed extra parts (horns, wings, tails, swords...) attached to an anchor of the body
+function drawParts(g, parts, anchor) {
+  if (!parts) return;
+  for (const p of parts) {
+    if (p.on !== anchor) continue;
+    S.push(); S.translate(p.pos[0], p.pos[1], p.pos[2]); S.rotY(p.rot[1]); S.rotX(p.rot[0]); S.rotZ(p.rot[2]);
+    g.prim(p.shape, S.m, p.size[0], p.size[1], p.size[2], p.color, p.glow ? { em: 0.9 } : undefined);
+    S.pop();
+  }
+}
+
+// clothing extras, drawn in torso-local space (centre of the 0.78 x 0.8 x 0.42 torso box)
+function outfitExtras(g, D, ch) {
+  const shirt = ch.shirt, acc = D.accent;
+  switch (D.outfit) {
+    case 'hoodie':
+      S.push(); S.translate(0, 0.46, -0.2); g.box(S.m, 0.56, 0.24, 0.24, shade(shirt, 0.82)); S.pop();
+      S.push(); S.translate(0, -0.08, 0.215); g.box(S.m, 0.5, 0.18, 0.03, shade(shirt, 0.8)); S.pop();
+      for (const sx of [-1, 1]) { S.push(); S.translate(sx * 0.08, 0.3, 0.215); g.box(S.m, 0.025, 0.2, 0.03, '#f4f1e8'); S.pop(); }
+      break;
+    case 'dress':
+      S.push(); S.translate(0, -0.52, 0); g.box(S.m, 0.9, 0.24, 0.5, shirt); S.pop();
+      S.push(); S.translate(0, -0.7, 0); g.box(S.m, 1.06, 0.2, 0.62, shade(shirt, 1.06)); S.pop();
+      S.push(); S.translate(0, -0.26, 0); g.box(S.m, 0.8, 0.09, 0.46, acc); S.pop();
+      break;
+    case 'suit':
+      S.push(); S.translate(0, 0.14, 0.214); g.box(S.m, 0.2, 0.52, 0.03, '#f4f4f4'); S.pop();
+      S.push(); S.translate(0, 0.1, 0.23); g.box(S.m, 0.075, 0.42, 0.03, acc); S.pop();
+      for (const sx of [-1, 1]) { S.push(); S.translate(sx * 0.17, 0.2, 0.222); S.rotZ(sx * -0.28); g.box(S.m, 0.1, 0.46, 0.03, shade(shirt, 0.75)); S.pop(); }
+      break;
+    case 'armor':
+      S.push(); S.translate(0, 0.05, 0.02); g.box(S.m, 0.84, 0.52, 0.48, '#9aa3b2'); S.pop();
+      S.push(); S.translate(0, 0.0, 0.255); g.box(S.m, 0.3, 0.3, 0.03, acc, { em: 0.35 }); S.pop();
+      S.push(); S.translate(0, -0.33, 0.0); g.box(S.m, 0.8, 0.12, 0.46, shade(acc, 0.85)); S.pop();
+      for (const sx of [-1, 1]) { S.push(); S.translate(sx * 0.5, 0.4, 0); g.box(S.m, 0.36, 0.17, 0.46, '#8892a3'); S.pop(); }
+      break;
+    case 'robe':
+      S.push(); S.translate(0, -0.74, 0); g.box(S.m, 0.98, 0.72, 0.58, shade(shirt, 0.92)); S.pop();
+      S.push(); S.translate(0, -0.28, 0); g.box(S.m, 0.82, 0.1, 0.46, acc); S.pop();
+      S.push(); S.translate(0, 0.46, -0.04); g.box(S.m, 0.86, 0.1, 0.5, shade(shirt, 0.8)); S.pop();
+      break;
+    case 'overalls':
+      S.push(); S.translate(0, -0.1, 0.214); g.box(S.m, 0.54, 0.46, 0.03, ch.pants); S.pop();
+      for (const sx of [-1, 1]) { S.push(); S.translate(sx * 0.2, 0.26, 0.214); g.box(S.m, 0.1, 0.4, 0.03, ch.pants); S.pop(); S.push(); S.translate(sx * 0.2, 0.0, 0.232); g.box(S.m, 0.07, 0.07, 0.02, acc); S.pop(); }
+      break;
+    default: break;
+  }
+}
+
 function heldProp(g, kind) {
   // origin = hand (bottom of arm), arm hangs along -y
   S.push();
@@ -126,22 +186,29 @@ function heldProp(g, kind) {
 export function drawCharacter(g, ch, st, at, t, prop) {
   const emote = st.emote || 'idle';
   const P = pose(emote, t);
+  const D = ch.design || null;
   const skin = ch.skin, shirt = ch.shirt, pants = ch.pants;
-  const shoe = luminance(pants) > 0.55 ? '#2a2a30' : '#f2f2f2';
+  const shoe = (D && D.shoes) || (luminance(pants) > 0.55 ? '#2a2a30' : '#f2f2f2');
+  const covered = D && (D.outfit === 'dress' || D.outfit === 'robe');
+  const legSegs = D && D.bottoms === 'shorts' && !covered ? [[0.34, pants], [0.5, skin], [0.16, shoe]] : (covered ? [[0.84, skin], [0.16, shoe]] : [[0.84, pants], [0.16, shoe]]);
   S.reset(); S.translate(at.x, at.y + P.y, at.z); S.rotY((at.yaw || 0) + P.yaw); S.rotX(P.pitch); S.rotZ(P.roll);
+  if (D) { const bw = D.build; S.scale(D.height * bw, D.height, D.height * (0.55 + 0.45 * bw)); }
 
   // legs
   for (const sx of [-1, 1]) {
     const L = sx < 0 ? P.lL : P.lR;
     S.push(); S.translate(sx * 0.19, 0.8, 0); S.rotZ(sx * L.sp); S.rotX(-L.sw);
-    limb(g, 0.35, 0.8, 0.36, pants, shoe, 0.84);
+    limbSegs(g, 0.35, 0.8, 0.36, legSegs);
     S.pop();
   }
   // upper body pivots at the hips
   S.push(); S.translate(0, 0.8, 0); S.rotX(P.lean);
+  if (D && D.parts.length) drawParts(g, D.parts, 'hips');
   S.push(); S.translate(0, 0.4, 0); g.box(S.m, 0.78, 0.8, 0.42, shirt);
+  if (D) outfitExtras(g, D, ch);
+  if (D && D.parts.length) drawParts(g, D.parts, 'torso');
   const t1 = ch.shirtText && ch.shirtText.trim();
-  if (t1) {
+  if (t1 && !(D && (D.outfit === 'armor' || D.outfit === 'suit' || D.outfit === 'overalls'))) {
     S.translate(0, 0.08, 0.214);
     g.quad(S.m, 0.66, 0.33, decal(g, t1.toUpperCase().slice(0, 6), luminance(shirt) > 0.55 ? '#1b1b1f' : '#ffd23f'));
   }
@@ -151,14 +218,19 @@ export function drawCharacter(g, ch, st, at, t, prop) {
     const A = sx < 0 ? P.aL : P.aR;
     S.push(); S.translate(sx * 0.545, 0.8, 0); S.rotZ(sx * A.sp); S.rotX(-A.sw);
     limb(g, 0.3, 0.8, 0.32, shirt, skin, 0.78);
-    if (sx > 0 && prop && !(emote === 'dribble' && prop === 'ball')) { S.translate(0, -0.8, 0); heldProp(g, prop); }
+    S.push(); S.translate(0, -0.8, 0);
+    if (D && D.parts.length) drawParts(g, D.parts, sx > 0 ? 'handR' : 'handL');
+    if (sx > 0 && prop && !(emote === 'dribble' && prop === 'ball')) heldProp(g, prop);
+    S.pop();
     S.pop();
   }
   // head
-  S.push(); S.translate(0, 0.8, 0); S.rotX(P.hx); S.rotY(P.hy); S.translate(0, 0.33, 0);
+  S.push(); S.translate(0, 0.8, 0); S.rotX(P.hx); S.rotY(P.hy); S.translate(0, 0.33 + (D ? 0.32 * (D.headSize - 1) : 0), 0);
+  if (D && D.headSize !== 1) S.scale(D.headSize, D.headSize, D.headSize);
   g.box(S.m, 0.64, 0.64, 0.64, skin);
   face(g, st.face || 'neutral', t, (ch.id || 'a').charCodeAt(0) * 0.37);
   hairAndHat(g, ch);
+  if (D && D.parts.length) drawParts(g, D.parts, 'head');
   S.pop();
   S.pop();
 

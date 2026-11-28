@@ -13,18 +13,18 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // ---------- constants ----------
 const STYLES = [
-  { id: '3d-day', mode: '3d', look: 'day', label: '3D Sunny', hint: '3D low-poly, bright daytime: blocky characters, clouds, crowds.' },
+  { id: '3d-day', mode: '3d', look: 'day', label: '3D Sunny', hint: '3D low-poly, bright daytime. If the AI designed backgrounds, they keep their own colours but get daytime lighting.' },
   { id: '3d-sunset', mode: '3d', look: 'sunset', label: '3D Golden hour', hint: '3D low-poly with warm light and long shadows. Turn on “Dancing shadow” on a café or room scene for the wall-shadow effect.' },
   { id: '3d-night', mode: '3d', look: 'night', label: '3D Night', hint: '3D low-poly at night with glowing windows and street lamps.' },
-  { id: '3d-auto', mode: '3d', look: 'auto', label: '3D · AI picks', hint: '3D low-poly where the AI chooses day, sunset or night for each scene.' },
+  { id: '3d-auto', mode: '3d', look: 'auto', label: '3D · AI designs', hint: '3D low-poly where the AI designs the characters, backgrounds and lighting for your story. Best for new ideas.' },
   { id: '2d-day', mode: '2d', look: 'day', label: '2D Stick', hint: 'Flat 2D stick-figure animation with layered scenery and a glowing rim light.' },
   { id: '2d-sunset', mode: '2d', look: 'sunset', label: '2D Warm', hint: '2D stick figures in a warm sunset palette.' },
   { id: '2d-night', mode: '2d', look: 'night', label: '2D Night', hint: '2D stick figures at night.' },
-  { id: '2d-auto', mode: '2d', look: 'auto', label: '2D · AI picks', hint: '2D stick figures where the AI chooses the time of day per scene.' },
+  { id: '2d-auto', mode: '2d', look: 'auto', label: '2D · AI designs', hint: '2D stick figures where the AI designs the characters, backgrounds and time of day for your story.' },
 ];
 const STYLE_BY_ID = Object.fromEntries(STYLES.map((s) => [s.id, s]));
 const ACCENTS = ['#ffd23f', '#ffffff', '#7be7ff', '#ff7ab8', '#9dff7a', '#ff9a3d'];
-const DEFAULTS = { theme: 'system', length: 'medium', styleId: '3d-day', captionStyle: 'word', accent: '#ffd23f', voiceMode: 'ai', voiceId: 'Kore', elevenVoice: 'TX3LPaxmHKxFdv7VOQHJ', voiceChosen: false, deviceVoice: '', rate: 1, music: true, sfx: true, quality: '720' };
+const DEFAULTS = { theme: 'system', length: 'medium', styleId: '3d-auto', captionStyle: 'word', accent: '#ffd23f', voiceMode: 'ai', voiceId: 'Kore', elevenVoice: 'TX3LPaxmHKxFdv7VOQHJ', voiceChosen: false, deviceVoice: '', rate: 1, music: true, sfx: true, quality: '720' };
 const KEY_S = 'ass.settings.v1', KEY_P = 'ass.project.v1';
 
 // ---------- state ----------
@@ -205,7 +205,8 @@ function sceneHtml(s, i) {
     <div class="scene-head"><b>Scene ${i + 1} <span class="mini" style="display:inline" data-dur>· ${dur.toFixed(1)}s</span></b>
       <div class="tools"><button class="btn small" data-act="play" type="button" aria-label="Preview scene">▶</button><button class="btn small" data-act="up" type="button" aria-label="Move up">↑</button><button class="btn small" data-act="down" type="button" aria-label="Move down">↓</button><button class="btn small" data-act="dup" type="button" aria-label="Duplicate">⧉</button><button class="btn small danger" data-act="del" type="button" aria-label="Delete scene">🗑</button></div></div>
     <textarea data-f="text" rows="2" maxlength="400" aria-label="Narration for scene ${i + 1}">${esc(s.text)}</textarea>
-    <div class="fields">${field('Place', 'setting', lib.settings, s.setting)}${field('Time', 'time', lib.times, s.time)}${field('Shot', 'shot', lib.shots, s.shot)}${field('Camera', 'camera', lib.cameras, s.camera)}</div>
+    ${s.scenery ? `<div class="toggle-line" style="margin:2px 0 8px"><span class="mini" style="display:inline-flex;align-items:center;gap:6px;margin:0">🎨 AI background: <b>${esc(s.scenery.name || 'custom')}</b></span><button type="button" class="tgl" data-act="clearscenery" title="Go back to the built-in place chosen below">Use preset place</button></div>` : ''}
+    <div class="fields">${field('Place', 'setting', lib.settings, s.setting)}${field('Time', 'time', lib.times, s.scenery ? s.scenery.light : s.time)}${field('Shot', 'shot', lib.shots, s.shot)}${field('Camera', 'camera', lib.cameras, s.camera)}</div>
     ${chars}
     <div class="toggle-line">${s.chars.length < 3 ? '<button type="button" class="tgl" data-act="addchar">＋ Character</button>' : ''}${props}</div>
     <div class="toggle-line">
@@ -223,7 +224,20 @@ function castHtml(c) {
     <div class="grid2"><div><label class="mini">Hair style</label><select data-cf2="hairStyle">${opt(lib.hairStyles, c.hairStyle)}</select></div><div><label class="mini">Accessory</label><select data-cf2="accessory">${opt(lib.accessories, c.accessory)}</select></div></div>
     <div class="colors"><label>Shirt <input type="color" data-cf2="shirt" value="${esc(c.shirt)}"></label><label>Pants <input type="color" data-cf2="pants" value="${esc(c.pants)}"></label><label>Hair <input type="color" data-cf2="hair" value="${esc(c.hair)}"></label><label>Skin <input type="color" data-cf2="skin" value="${esc(c.skin)}"></label></div>
     <div style="margin-top:8px"><label class="mini">Text on shirt (up to 5 letters)</label><input type="text" data-cf2="shirtText" maxlength="5" value="${esc(c.shirtText)}"></div>
+    ${designHtml(c)}
   </div>`;
+}
+
+function designHtml(c) {
+  const D = c.design || {}, pct = (v) => Math.round((v || 1) * 100), n = D.parts ? D.parts.length : 0, L = lib.design || { outfits: ['tee'], bottoms: ['pants'] };
+  const slider = (label, k, min, max) => `<div><label class="mini">${label} ${pct(D[k])}%</label><input type="range" min="${min}" max="${max}" data-df="${k}" value="${pct(D[k])}"></div>`;
+  return `<details class="design"${c.design ? ' open' : ''}><summary>Body &amp; outfit${c.design ? ' · AI designed' : ''}</summary>
+    <div class="grid2">${slider('Height', 'height', 55, 160)}${slider('Build', 'build', 65, 170)}${slider('Head size', 'headSize', 70, 180)}
+      <div><label class="mini">Trim colour</label><input type="color" data-df="accent" value="${esc(D.accent || '#ffd23f')}"></div>
+      <div><label class="mini">Outfit</label><select data-df="outfit">${opt(L.outfits, D.outfit || 'tee')}</select></div>
+      <div><label class="mini">Bottoms</label><select data-df="bottoms">${opt(L.bottoms, D.bottoms || 'pants')}</select></div></div>
+    ${n ? `<div class="toggle-line"><span class="mini" style="margin:0;display:inline-flex;align-items:center">✨ AI extras: ${n} part${n > 1 ? 's' : ''} (horns, wings, tails…)</span><button type="button" class="tgl" data-act="clearparts">Remove extras</button></div>` : ''}
+  </details>`;
 }
 
 function renderScenes() {
@@ -263,7 +277,9 @@ function wireScenes() {
   list.addEventListener('change', (e) => {
     const card = e.target.closest('.scene'); if (!card) return; const s = sceneById(card.dataset.sid); if (!s) return;
     const i = sceneIndex(s.id);
-    if (e.target.dataset.f && e.target.dataset.f !== 'text') s[e.target.dataset.f] = e.target.value;
+    if (e.target.dataset.f === 'time' && s.scenery) { s.scenery.light = e.target.value; s.time = e.target.value; }
+    else if (e.target.dataset.f === 'setting' && s.scenery) { delete s.scenery; s.setting = e.target.value; toast('Switched to the built-in place.'); renderScenes(); }
+    else if (e.target.dataset.f && e.target.dataset.f !== 'text') s[e.target.dataset.f] = e.target.value;
     else if (e.target.dataset.cf) { const row = e.target.closest('.charrow'); s.chars[Number(row.dataset.ci)][e.target.dataset.cf] = e.target.value; }
     refresh(); seekScene(i);
   });
@@ -281,11 +297,21 @@ function wireScenes() {
     else if (act === 'delchar') s.chars.splice(Number(b.dataset.ci), 1);
     else if (act === 'prop') { const p = b.dataset.p; s.props = s.props.includes(p) ? s.props.filter((x) => x !== p) : [...s.props, p].slice(-2); }
     else if (act === 'crowd') s.crowd = !s.crowd;
+    else if (act === 'clearscenery') { delete s.scenery; toast('Using the built-in place “' + pretty(s.setting) + '”.'); }
     else if (act === 'twin') { s.shadowTwin = !s.shadowTwin; if (s.shadowTwin && !['cafe', 'room'].includes(s.setting)) { s.setting = 'cafe'; toast('Dancing shadows need a wall, so the place was set to Café.'); } if (s.shadowTwin && settings.styleId.startsWith('2d')) toast('Dancing shadows only show in the 3D designs.'); }
     else if (act === 'hud') s.hud = s.hud ? null : { label: 'DAY 1', value: '10 km/h', progress: 0.1 };
     renderScenes(); refresh(); seekScene(Math.min(activeScene, project.scenes.length - 1));
   });
   $('castList').addEventListener('input', (e) => {
+    const el0 = e.target.closest('[data-cid]');
+    if (el0 && e.target.dataset.df) {
+      const c = project.cast.find((x) => x.id === el0.dataset.cid); if (!c) return;
+      c.design = c.design || { height: 1, build: 1, headSize: 1, outfit: 'tee', bottoms: 'pants', accent: '#ffd23f', shoes: null, parts: [] };
+      const k = e.target.dataset.df, v = e.target.value;
+      c.design[k] = e.target.type === 'range' ? Number(v) / 100 : v;
+      if (e.target.type === 'range') e.target.previousElementSibling.textContent = `${{ height: 'Height', build: 'Build', headSize: 'Head size' }[k]} ${v}%`;
+      refresh(); return;
+    }
     const el = e.target.closest('[data-cid]'); if (!el || !e.target.dataset.cf2) return;
     const c = project.cast.find((x) => x.id === el.dataset.cid); if (!c) return;
     c[e.target.dataset.cf2] = e.target.value; refresh();
@@ -293,6 +319,8 @@ function wireScenes() {
   });
   $('castList').addEventListener('change', (e) => { if (e.target.dataset.cf2 === 'name') { const sc = $('sceneList').scrollTop; renderScenes(); } });
   $('castList').addEventListener('click', (e) => {
+    const cp = e.target.closest('[data-act="clearparts"]');
+    if (cp) { const c = project.cast.find((x) => x.id === cp.closest('[data-cid]').dataset.cid); if (c && c.design) { c.design.parts = []; renderScenes(); refresh(); } return; }
     const b = e.target.closest('[data-act="delcast"]'); if (!b) return;
     if (project.cast.length <= 1) return toast('Keep at least one character.', 'err');
     const id = b.closest('[data-cid]').dataset.cid;
