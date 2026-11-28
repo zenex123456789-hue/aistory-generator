@@ -240,6 +240,18 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await fetch(MOCK + '/__fail?code=0');
   }
 
+  // A new deploy shows up on the next load (no stale copy first)
+  {
+    const f = path.join(__dirname, '..', 'public', '__swtest.json');
+    try {
+      fs.writeFileSync(f, 'version one');
+      const get = () => pg.evaluate(async () => (await fetch('/__swtest.json', { cache: 'no-store' })).text());
+      const a = await get(); fs.writeFileSync(f, 'version two'); const b2 = await get();
+      note(a === 'version one' && b2 === 'version two', `service worker serves the new version straight after a deploy (${a} -> ${b2})`);
+    } catch (e) { note(false, 'service worker freshness test failed: ' + e.message); }
+    finally { try { fs.unlinkSync(f); } catch { /* already gone */ } }
+  }
+
   // Install / download experience
   {
     const man2 = await pg.evaluate(async () => {
@@ -249,7 +261,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v2'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v3'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {
