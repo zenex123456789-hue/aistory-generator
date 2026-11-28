@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>harness</title>
+<style>@font-face{font-family:"Archivo Black";src:url(/fonts/ArchivoBlack-Regular.ttf)}body{margin:0;background:#222}</style>
+<canvas id="c" width="540" height="960"></canvas><canvas id="d" width="540" height="960"></canvas>
+<script type="module">
+import { Renderer3D } from '/js/render3d.js';
+import { Renderer2D } from '/js/render2d.js';
+await document.fonts.load('900 40px "Archivo Black"');
+const cv = document.getElementById('c');
+let R; try { R = new Renderer3D(cv); window.glOk = true; } catch (e) { window.glOk = false; window.glErr = String(e); }
+const cv2 = document.getElementById('d'); const R2 = new Renderer2D(cv2);
+window.renderScene = (scene, cast, t, dur, style, w=540, h=960) => {
+  const m = new Map(cast.map(c => [c.id, c]));
+  if (style && style.mode === '2d') { R2.resize(w, h); R2.render(scene, m, t, dur, style); return cv2.toDataURL('image/png'); }
+  R.resize(w, h); R.render(scene, m, t, dur, style); return cv.toDataURL('image/png');
+};
+window.ready = true;
+</script>

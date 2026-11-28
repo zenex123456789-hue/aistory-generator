@@ -1,0 +1,24 @@
+{
+  "settings": ["street", "court", "cafe", "park", "desert", "city", "room"],
+  "times": ["day", "sunset", "night"],
+  "emotes": ["idle", "talk", "walk", "run", "wave", "dance", "sit", "shock", "happy", "sad", "point", "dribble", "think", "fall"],
+  "faces": ["smile", "neutral", "shock", "sad", "angry", "laugh"],
+  "shots": ["wide", "medium", "closeup", "low", "high"],
+  "cameras": ["static", "push", "pull", "pan", "orbit"],
+  "positions": ["center", "left", "right", "back-left", "back-right"],
+  "moves": ["none", "toward", "away", "left", "right"],
+  "accessories": ["none", "glasses", "cap", "beanie", "headphones"],
+  "hairStyles": ["short", "spiky", "long", "bald"],
+  "props": ["ball", "book", "box", "trophy", "phone", "bag"],
+  "sfx": ["none", "whoosh", "pop", "boom", "ding", "crowd", "sad"],
+  "voices": [
+    { "id": "Kore", "label": "Kore (calm, female)" },
+    { "id": "Puck", "label": "Puck (upbeat)" },
+    { "id": "Charon", "label": "Charon (deep, informative)" },
+    { "id": "Fenrir", "label": "Fenrir (excitable)" },
+    { "id": "Aoede", "label": "Aoede (breezy)" },
+    { "id": "Zephyr", "label": "Zephyr (bright)" },
+    { "id": "Orus", "label": "Orus (firm)" },
+    { "id": "Leda", "label": "Leda (youthful)" }
+  ]
+}

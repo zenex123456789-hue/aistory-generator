@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AI Story Studio - turn ideas into story videos</title>
+  <meta name="description" content="Type a story idea and the built-in AI writes it, then turns it into a vertical video with 2D stick-figure or 3D low-poly scenes, captions and music.">
+  <meta name="theme-color" content="#0e0f17">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Story Studio">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true">🎬</span><span>AI Story Studio</span></div>
+    <div class="top-actions">
+      <span class="pill" id="aiStatus" title="Built-in AI status"><i class="dot"></i><span>AI…</span></span>
+      <button class="icon-btn" id="themeBtn" aria-label="Switch between dark and light mode" title="Dark / light mode">🌙</button>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <main class="layout" id="layout" data-view="create">
+    <nav class="bottom-nav" id="nav" role="tablist" aria-label="Sections">
+      <button role="tab" data-view="create" aria-selected="true"><span>✨</span>Create</button>
+      <button role="tab" data-view="scenes" aria-selected="false"><span>🎞️</span>Scenes</button>
+      <button role="tab" data-view="preview" aria-selected="false"><span>▶️</span>Preview</button>
+    </nav>
+
+    <section class="panel" id="panel">
+      <!-- ============ CREATE ============ -->
+      <div id="tab-create">
+        <div class="card">
+          <label class="lbl" for="idea">Your story idea</label>
+          <textarea id="idea" maxlength="1200" placeholder="e.g. A tiny kid trains in secret every morning and shocks the whole town at the school basketball final…"></textarea>
+          <div class="row between" style="margin-top:10px">
+            <button class="btn ghost small" id="surpriseBtn" type="button">🎲 Surprise me</button>
+            <span class="hint" id="ideaCount" style="margin:0">0 / 1200</span>
+          </div>
+          <div class="chips" id="ideaChips" aria-live="polite"></div>
+        </div>
+
+        <div class="card">
+          <span class="lbl">Video length</span>
+          <div class="seg" id="lengthSeg">
+            <button type="button" data-v="short">Short · ~20s</button>
+            <button type="button" data-v="medium">Medium · ~40s</button>
+            <button type="button" data-v="long">Long · ~60s</button>
+          </div>
+          <span class="lbl">Design</span>
+          <div class="styles" id="styleGrid"></div>
+          <p class="hint" id="styleHint"></p>
+        </div>
+
+        <div class="card">
+          <span class="lbl">Captions</span>
+          <div class="seg" id="capSeg">
+            <button type="button" data-v="word">Big word</button>
+            <button type="button" data-v="phrase">Phrase</button>
+            <button type="button" data-v="off">Off</button>
+          </div>
+          <span class="lbl">Highlight colour</span>
+          <div class="swatches" id="accentRow"></div>
+          <span class="lbl">Narration</span>
+          <div class="grid2">
+            <div><label class="mini" for="voiceMode">Voice</label>
+              <select id="voiceMode">
+                <option value="ai">AI voice (included in video)</option>
+                <option value="device">Device voice (preview only)</option>
+                <option value="none">No voice (captions only)</option>
+              </select></div>
+            <div id="voiceIdWrap"><label class="mini" for="voiceId">AI voice</label><select id="voiceId"></select></div>
+            <div id="deviceVoiceWrap" hidden><label class="mini" for="deviceVoice">Device voice</label><select id="deviceVoice"></select></div>
+          </div>
+          <label class="mini" for="rate" style="margin-top:10px">Speed <b id="rateVal">1.0×</b> <small>(device voice &amp; timing)</small></label>
+          <input type="range" id="rate" min="0.7" max="1.4" step="0.05" value="1">
+          <label class="switch"><span>🎵 Background music</span><input type="checkbox" id="musicChk"></label>
+          <label class="switch"><span>💥 Sound effects</span><input type="checkbox" id="sfxChk"></label>
+        </div>
+
+        <button class="btn primary big" id="generateBtn" type="button">✨ Write my story with AI</button>
+        <div id="genError" class="banner err" hidden></div>
+      </div>
+
+      <!-- ============ SCENES ============ -->
+      <div id="tab-scenes">
+        <div class="card empty" id="scenesEmpty"><b>No story yet</b>Write one on the Create tab, then fine-tune every scene here.</div>
+        <div id="scenesWrap" hidden>
+          <div class="card">
+            <label class="lbl" for="titleInput">Title</label>
+            <input type="text" id="titleInput" maxlength="80">
+            <label class="lbl" for="reviseInput">Ask the AI to change something</label>
+            <div class="row" style="flex-wrap:nowrap">
+              <input type="text" id="reviseInput" maxlength="600" placeholder="e.g. make it funnier">
+              <button class="btn" id="reviseBtn" type="button">Apply</button>
+            </div>
+          </div>
+          <div class="card"><div class="row between"><h3>Characters</h3><button class="btn small" id="addCastBtn" type="button">＋ Add</button></div><div id="castList" style="margin-top:10px"></div></div>
+          <div id="sceneList"></div>
+          <button class="btn" id="addSceneBtn" type="button" style="width:100%">＋ Add scene</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PREVIEW / EXPORT ============ -->
+    <aside class="stage" id="stage">
+      <div class="stage-card">
+        <div class="phone" id="phone">
+          <canvas id="screen" width="540" height="960" aria-label="Video preview"></canvas>
+          <div class="stage-msg" id="stageMsg" hidden></div>
+        </div>
+        <div class="transport">
+          <button class="play" id="playBtn" type="button" aria-label="Play">▶</button>
+          <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Seek">
+          <span class="time" id="timeLabel">0:00 / 0:00</span>
+        </div>
+        <div class="row between" style="margin-top:12px">
+          <select id="qualitySel" aria-label="Export quality" style="width:auto">
+            <option value="540">540p · fast</option>
+            <option value="720" selected>720p · recommended</option>
+            <option value="1080">1080p · large</option>
+          </select>
+          <button class="btn primary" id="exportBtn" type="button">⬇ Export video</button>
+        </div>
+        <div class="progress" id="expProg" hidden><i></i></div>
+        <p class="hint" id="expHint" hidden></p>
+        <div class="result" id="result" hidden>
+          <video id="resultVideo" controls playsinline></video>
+          <div class="row" style="margin-top:10px">
+            <a class="btn primary" id="dlBtn" download>Download</a>
+            <button class="btn" id="shareBtn" type="button" hidden>Share…</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <canvas id="gl" class="offgl" width="540" height="960"></canvas>
+
+  <dialog id="settingsDlg">
+    <h2>Settings</h2>
+    <span class="lbl">Appearance</span>
+    <div class="seg" id="themeSeg">
+      <button type="button" data-v="system">System</button><button type="button" data-v="light">☀️ Light</button><button type="button" data-v="dark">🌙 Dark</button>
+    </div>
+    <span class="lbl">Built-in AI</span>
+    <p class="hint" id="aiInfo" style="margin-top:0"></p>
+    <div id="installBox" hidden><span class="lbl">Install</span><button class="btn" id="installBtn" type="button">📲 Install the app</button></div>
+    <p class="hint" id="iosHint" hidden>On iPhone/iPad: tap the Share button in Safari, then “Add to Home Screen”.</p>
+    <div class="row between" style="margin-top:18px">
+      <button class="btn danger small" id="resetBtn" type="button">Reset app data</button>
+      <button class="btn primary" id="closeSettings" type="button">Done</button>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

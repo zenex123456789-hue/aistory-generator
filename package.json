@@ -1,0 +1,14 @@
+{
+  "name": "ai-story-studio",
+  "version": "1.0.0",
+  "description": "Turn a story idea into a vertical (9:16) video with 2D stick-figure or 3D low-poly scenes, AI-written scripts, captions and music. Works on phones and PCs.",
+  "private": true,
+  "license": "MIT",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "mock": "node test/mock-ai.js",
+    "dev:mock": "node test/dev-with-mock.js"
+  }
+}

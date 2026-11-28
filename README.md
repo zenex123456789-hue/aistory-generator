@@ -1,1 +1,72 @@
-# aistory-generator
+# AI Story Studio
+
+Type a story idea, get a vertical (9:16) narrated video with captions, music and sound effects, then download it for TikTok / Reels / Shorts.
+
+- **8 designs**: 3D low-poly (day, golden hour, night, AI picks) and 2D stick figure (same four looks).
+- **3D low-poly scenes** with blocky characters, crowds, long sunset shadows and a "dancing wall shadow" effect for café and room scenes.
+- **Built-in AI**: the story writer and the narrator voice run on this app's server, so everyone who opens the app can use them without typing a key.
+- **Dark / light / system** theme.
+- **Installable app (PWA)** on Android, iPhone and desktop. Works in any modern browser.
+- No npm dependencies. The server is one Node file; the video engine is plain WebGL + Canvas.
+
+## Deploy it (so the built-in AI works for everyone)
+
+**The API key is never in this repo** (the repo is public). You give it to your host as an environment variable and it stays on the server.
+
+Set these three variables on your host:
+
+| Variable | Value |
+| --- | --- |
+| `OPENAI_COMPAT_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `OPENAI_COMPAT_MODEL` | `gemini-3.5-flash-lite` |
+| `OPENAI_COMPAT_API_KEY` | your key |
+
+**Render (free plan):** New + → Blueprint → select this repo. `render.yaml` and the `Dockerfile` do the rest; Render asks you for the three values. Any host that runs Node 18+ or Docker works too (Railway, Fly.io, a VPS): start command `node server.js`, port from `PORT`.
+
+Open the URL it gives you on a phone or PC. That URL is what you share.
+
+Optional tuning: `AI_RATE_PER_IP_10MIN` (default 25) and `AI_GLOBAL_PER_HOUR` (default 400) cap how much of your key the public can use. `TTS_MODEL` can override the voice model (default `gemini-2.5-flash-preview-tts`).
+
+### Why the server sits in the middle
+The browser only talks to `/api/ideas`, `/api/script`, `/api/revise` and `/api/tts`. These are fixed-purpose endpoints with their own prompts, size limits and rate limits, not a generic chat proxy, so the shared key can't be used as a free general chatbot.
+
+## Run locally
+
+```bash
+cp .env.example .env     # then put your key in .env (it is gitignored)
+node server.js           # http://localhost:3000
+```
+
+No key handy? Try everything against a built-in fake AI: `npm run dev:mock`.
+
+## Install on your device
+
+- **Android / Chrome / Edge / desktop:** open the site, then use the Install button in Settings (or the browser's install icon).
+- **iPhone / iPad:** open the site in Safari → Share → **Add to Home Screen**.
+
+## Making a video
+
+1. **Create** – write an idea (or tap *Surprise me*), choose length, design, caption style, voice.
+2. **Scenes** – edit narration, places, camera, characters, props, crowds, counters. Or ask the AI to change the story.
+3. **Preview** – play it, scrub, then **Export video**.
+
+## Limitations (please read)
+
+- Export records the video **in real time** in your browser, so a 40-second story takes about 40 seconds and the tab must stay open. Output is MP4 where the browser supports it (Safari, recent Chrome), otherwise WebM. Some WebM files show no length in a few players.
+- The **AI voice** is recorded into the video. The **device voice** (your phone's built-in voice) can be heard in the preview but browsers can't record it, so a video exported with the device voice has music and effects only. If the AI voice is unavailable the app switches to the device voice and tells you.
+- 3D needs WebGL. If a device has no WebGL the app falls back to the 2D designs.
+- Rate limits are kept in memory, so they reset when the server restarts, and are per server instance.
+
+## Tests
+
+```bash
+npm run dev:mock                       # terminal 1 (use PORT=3100 to match the default below)
+node test/e2e.cjs http://localhost:3100 /tmp/e2e   # terminal 2: headless-Chrome smoke test + screenshots
+```
+
+`test/e2e.cjs` needs Playwright and Chrome installed; they are not project dependencies.
+
+## Licences
+
+- Fonts in `public/fonts/`: Archivo Black and Poppins, both under the SIL Open Font License 1.1 (licence texts are included next to the fonts).
+- Everything else: MIT.

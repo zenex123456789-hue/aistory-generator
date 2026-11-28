@@ -1,0 +1,464 @@
+// AI Story Studio - UI wiring.
+import { AudioEngine } from './audio.js';
+import { Studio } from './studio.js';
+import { Renderer2D } from './render2d.js';
+import { health, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
+import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pretty = (s) => String(s).replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const fmt = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+// ---------- constants ----------
+const STYLES = [
+  { id: '3d-day', mode: '3d', look: 'day', label: '3D Sunny', hint: '3D low-poly, bright daytime: blocky characters, clouds, crowds.' },
+  { id: '3d-sunset', mode: '3d', look: 'sunset', label: '3D Golden hour', hint: '3D low-poly with warm light and long shadows. Turn on “Dancing shadow” on a café or room scene for the wall-shadow effect.' },
+  { id: '3d-night', mode: '3d', look: 'night', label: '3D Night', hint: '3D low-poly at night with glowing windows and street lamps.' },
+  { id: '3d-auto', mode: '3d', look: 'auto', label: '3D · AI picks', hint: '3D low-poly where the AI chooses day, sunset or night for each scene.' },
+  { id: '2d-day', mode: '2d', look: 'day', label: '2D Stick', hint: 'Flat 2D stick-figure animation with layered scenery and a glowing rim light.' },
+  { id: '2d-sunset', mode: '2d', look: 'sunset', label: '2D Warm', hint: '2D stick figures in a warm sunset palette.' },
+  { id: '2d-night', mode: '2d', look: 'night', label: '2D Night', hint: '2D stick figures at night.' },
+  { id: '2d-auto', mode: '2d', look: 'auto', label: '2D · AI picks', hint: '2D stick figures where the AI chooses the time of day per scene.' },
+];
+const STYLE_BY_ID = Object.fromEntries(STYLES.map((s) => [s.id, s]));
+const ACCENTS = ['#ffd23f', '#ffffff', '#7be7ff', '#ff7ab8', '#9dff7a', '#ff9a3d'];
+const DEFAULTS = { theme: 'system', length: 'medium', styleId: '3d-day', captionStyle: 'word', accent: '#ffd23f', voiceMode: 'ai', voiceId: 'Kore', deviceVoice: '', rate: 1, music: true, sfx: true, quality: '720' };
+const KEY_S = 'ass.settings.v1', KEY_P = 'ass.project.v1';
+
+// ---------- state ----------
+const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
+let settings = { ...DEFAULTS, ...(load(KEY_S) || {}) };
+if (!STYLE_BY_ID[settings.styleId]) settings.styleId = DEFAULTS.styleId;
+let project = null, lib = null, info = { ok: false, ai: false, tts: false };
+let activeScene = 0, deferredInstall = null;
+const saveSettings = () => store(KEY_S, settings);
+let saveTimer = null;
+const saveProject = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store(KEY_P, project), 250); };
+const S = () => ({ ...settings, style: STYLE_BY_ID[settings.styleId] });
+
+// ---------- toast ----------
+let toastTimer = null;
+function toast(msg, kind = '') {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = 'toast'; }, kind === 'err' ? 6000 : 3200);
+}
+
+// ---------- theme ----------
+const mqDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const effectiveDark = () => settings.theme === 'dark' || (settings.theme === 'system' && !!(mqDark && mqDark.matches));
+function applyTheme() {
+  const dark = effectiveDark();
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0e0f17' : '#f4f3fa');
+  $('themeBtn').textContent = dark ? '☀️' : '🌙';
+  document.querySelectorAll('#themeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === settings.theme)));
+}
+if (mqDark && mqDark.addEventListener) mqDark.addEventListener('change', () => { if (settings.theme === 'system') applyTheme(); });
+
+// ---------- engine ----------
+const audio = new AudioEngine();
+let studio;
+function sizeFor(q) { return q === '1080' ? [1080, 1920] : q === '540' ? [540, 960] : [720, 1280]; }
+
+function refresh() {
+  if (!project) return;
+  studio.load(project, S());
+  updateTimeUI(studio.time, studio.total);
+  studio.renderAt(studio.time);
+  saveProject();
+}
+function updateTimeUI(time, total) {
+  $('timeLabel').textContent = `${fmt(time)} / ${fmt(total)}`;
+  if (!scrubbing) $('scrub').value = total ? String(Math.round((time / total) * 1000)) : '0';
+}
+let scrubbing = false;
+
+function showStageMsg(html) { const m = $('stageMsg'); m.innerHTML = html; m.hidden = false; }
+function hideStageMsg() { $('stageMsg').hidden = true; }
+
+// ---------- navigation ----------
+const desktop = window.matchMedia('(min-width: 960px)');
+function setView(v) {
+  if (desktop.matches && v === 'preview') v = 'create';
+  $('layout').dataset.view = v;
+  document.querySelectorAll('#nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  if (v === 'preview') requestAnimationFrame(() => studio && studio.renderAt(studio.time));
+  window.scrollTo({ top: 0 });
+}
+desktop.addEventListener && desktop.addEventListener('change', () => setView($('layout').dataset.view));
+
+// ---------- Create tab ----------
+function segSync(id, value) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === value))); }
+function bindSeg(id, key, after) {
+  $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings[key] = b.dataset.v; segSync(id, settings[key]); saveSettings(); after && after(); });
+}
+
+function renderAccent() {
+  $('accentRow').innerHTML = ACCENTS.map((c) => `<button type="button" class="swatch" data-c="${c}" style="background:${c}" aria-label="Highlight colour ${c}" aria-pressed="${settings.accent === c}"></button>`).join('');
+}
+
+function syncVoiceUI() {
+  $('voiceMode').value = settings.voiceMode;
+  $('voiceIdWrap').hidden = settings.voiceMode !== 'ai';
+  $('deviceVoiceWrap').hidden = settings.voiceMode !== 'device';
+  $('rateVal').textContent = Number(settings.rate).toFixed(2).replace(/0$/, '') + '×';
+  $('rate').value = settings.rate;
+}
+
+function fillDeviceVoices() {
+  const vs = audio.voices();
+  const sel = $('deviceVoice');
+  if (!vs.length) { sel.innerHTML = '<option value="">Default device voice</option>'; return; }
+  const lang = (navigator.language || 'en').slice(0, 2);
+  const sorted = [...vs].sort((a, b) => (b.lang.startsWith(lang) - a.lang.startsWith(lang)) || a.name.localeCompare(b.name));
+  sel.innerHTML = sorted.map((v) => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+  if (!settings.deviceVoice || !vs.some((v) => v.name === settings.deviceVoice)) settings.deviceVoice = sorted[0].name;
+  sel.value = settings.deviceVoice;
+}
+
+let chipIdeas = [];
+function renderChips() {
+  $('ideaChips').innerHTML = chipIdeas.map((t, i) => `<button type="button" class="chip" data-i="${i}">${esc(t)}</button>`).join('');
+}
+
+async function surprise() {
+  const btn = $('surpriseBtn'); btn.disabled = true; btn.textContent = '🎲 Thinking…';
+  try {
+    const topic = $('idea').value.trim();
+    chipIdeas = await fetchIdeas(topic.length > 3 && topic.length < 120 ? topic : '');
+  } catch {
+    chipIdeas = [...IDEA_FALLBACKS].sort(() => Math.random() - 0.5).slice(0, 6);
+  }
+  btn.disabled = false; btn.textContent = '🎲 Surprise me';
+  renderChips();
+}
+
+async function generate() {
+  const idea = $('idea').value.trim();
+  const err = $('genError'); err.hidden = true;
+  if (idea.length < 3) { toast('Type your story idea first.', 'err'); $('idea').focus(); return; }
+  const btn = $('generateBtn'); btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Writing your story…';
+  try {
+    studio.pause(); audio.ensure();
+    const script = await writeScript(idea, settings.length, STYLE_BY_ID[settings.styleId].mode);
+    project = { ...script, idea };
+    activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
+    renderAll(); refresh();
+    toast(`“${script.title}” is ready. Press play!`);
+    setView('preview');
+  } catch (e) {
+    err.hidden = false;
+    err.innerHTML = `<b>Couldn’t write the story.</b> ${esc(e.message)}<div class="row"><button class="btn small" id="retryGen" type="button">Try again</button><button class="btn small" id="offlineGen" type="button">Make a basic draft offline</button></div>`;
+    $('retryGen').onclick = generate;
+    $('offlineGen').onclick = () => { project = { ...localScript(idea, lib), idea }; activeScene = 0; studio.time = 0; err.hidden = true; renderAll(); refresh(); toast('Basic draft created. Edit the scenes to improve it.'); setView('scenes'); };
+  } finally { btn.disabled = false; btn.textContent = '✨ Write my story with AI'; }
+}
+
+// ---------- style cards ----------
+const thumbCanvases = {};
+function renderStyleGrid() {
+  $('styleGrid').innerHTML = STYLES.map((s) => `<button type="button" class="style-card" data-id="${s.id}" aria-pressed="${settings.styleId === s.id}" ${s.mode === '3d' && !studio.has3d ? 'disabled title="3D is not supported on this device"' : ''}><canvas width="216" height="384"></canvas><span class="cap">${esc(s.label)}</span></button>`).join('');
+  STYLES.forEach((s) => { thumbCanvases[s.id] = $('styleGrid').querySelector(`[data-id="${s.id}"] canvas`); });
+  $('styleHint').textContent = STYLE_BY_ID[settings.styleId].hint;
+}
+async function drawThumbs() {
+  const cast = new Map([['t', { id: 't', skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#3d5bd9', pants: '#2a3a9c', accessory: 'beanie', shirtText: 'AI' }]]);
+  const chars = [{ id: 't', emote: 'wave', face: 'smile', pos: 'center', move: 'none' }];
+  for (const s of STYLES) {
+    const cv = thumbCanvases[s.id]; if (!cv) continue;
+    const ctx = cv.getContext('2d'); const time = s.look === 'auto' ? 'day' : s.look;
+    const demo = { setting: s.mode === '3d' ? (time === 'sunset' ? 'cafe' : 'street') : (time === 'sunset' ? 'desert' : 'street'), time, shot: 'medium', camera: 'static', chars, props: [], crowd: false };
+    try {
+      if (s.mode === '3d') { if (!studio.has3d) continue; studio.r3d.resize(216, 384); studio.r3d.render(demo, cast, 0.8, 4, { look: s.look }); ctx.drawImage(studio.glCanvas, 0, 0, 216, 384); }
+      else { new Renderer2D(cv).render(demo, cast, 0.8, 4, { look: s.look }); }
+    } catch { /* thumbnail is cosmetic */ }
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  studio.renderAt(studio.time);
+}
+
+// ---------- Scenes tab ----------
+const opt = (list, val) => list.map((v) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(pretty(v))}</option>`).join('');
+const field = (label, f, list, val) => `<div><label class="mini">${label}</label><select data-f="${f}">${opt(list, val)}</select></div>`;
+const castName = (id) => (project.cast.find((c) => c.id === id) || {}).name || id;
+
+function sceneHtml(s, i) {
+  const castOpts = (sel) => project.cast.map((c) => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+  const chars = s.chars.map((c, ci) => `<div class="charrow" data-ci="${ci}">
+      <div><label class="mini">Who</label><select data-cf="id">${castOpts(c.id)}</select></div>
+      <div><label class="mini">Action</label><select data-cf="emote">${opt(lib.emotes, c.emote)}</select></div>
+      <div><label class="mini">Face</label><select data-cf="face">${opt(lib.faces, c.face)}</select></div>
+      <div><label class="mini">Position</label><select data-cf="pos">${opt(lib.positions, c.pos)}</select></div>
+      <div><label class="mini">Moves</label><select data-cf="move">${opt(lib.moves, c.move)}</select></div>
+      ${s.chars.length > 1 ? `<button class="btn small danger" data-act="delchar" data-ci="${ci}" type="button" style="grid-column:1/-1">Remove ${esc(castName(c.id))} from this scene</button>` : ''}
+    </div>`).join('');
+  const props = lib.props.map((p) => `<button type="button" class="tgl" data-act="prop" data-p="${p}" aria-pressed="${s.props.includes(p)}">${esc(pretty(p))}</button>`).join('');
+  const hud = s.hud ? `<div class="grid2" style="margin-top:8px"><div><label class="mini">Counter label</label><input type="text" data-hf="label" maxlength="14" value="${esc(s.hud.label)}"></div><div><label class="mini">Counter value</label><input type="text" data-hf="value" maxlength="18" value="${esc(s.hud.value)}"></div><div style="grid-column:1/-1"><label class="mini">Bar progress ${Math.round((s.hud.progress || 0) * 100)}%</label><input type="range" min="0" max="100" data-hf="progress" value="${Math.round((s.hud.progress || 0) * 100)}"></div></div>` : '';
+  const dur = studio.scenes[i] ? studio.scenes[i].dur : 0;
+  return `<div class="scene${i === activeScene ? ' active' : ''}" data-sid="${s.id}">
+    <div class="scene-head"><b>Scene ${i + 1} <span class="mini" style="display:inline" data-dur>· ${dur.toFixed(1)}s</span></b>
+      <div class="tools"><button class="btn small" data-act="play" type="button" aria-label="Preview scene">▶</button><button class="btn small" data-act="up" type="button" aria-label="Move up">↑</button><button class="btn small" data-act="down" type="button" aria-label="Move down">↓</button><button class="btn small" data-act="dup" type="button" aria-label="Duplicate">⧉</button><button class="btn small danger" data-act="del" type="button" aria-label="Delete scene">🗑</button></div></div>
+    <textarea data-f="text" rows="2" maxlength="400" aria-label="Narration for scene ${i + 1}">${esc(s.text)}</textarea>
+    <div class="fields">${field('Place', 'setting', lib.settings, s.setting)}${field('Time', 'time', lib.times, s.time)}${field('Shot', 'shot', lib.shots, s.shot)}${field('Camera', 'camera', lib.cameras, s.camera)}</div>
+    ${chars}
+    <div class="toggle-line">${s.chars.length < 3 ? '<button type="button" class="tgl" data-act="addchar">＋ Character</button>' : ''}${props}</div>
+    <div class="toggle-line">
+      <button type="button" class="tgl" data-act="crowd" aria-pressed="${s.crowd}">👥 Crowd</button>
+      <button type="button" class="tgl" data-act="twin" aria-pressed="${!!s.shadowTwin}" title="3D only: the wall shadow dances by itself (works in café and room scenes)">👤 Dancing shadow</button>
+      <button type="button" class="tgl" data-act="hud" aria-pressed="${!!s.hud}">⏱ Counter</button>
+      <label class="mini" style="margin:0 0 0 6px;display:flex;align-items:center;gap:6px">Sound <select data-f="sfx" style="width:auto;padding:6px 8px">${opt(lib.sfx, s.sfx)}</select></label>
+    </div>${hud}
+  </div>`;
+}
+
+function castHtml(c) {
+  return `<div class="cast-item" data-cid="${esc(c.id)}">
+    <div class="row" style="flex-wrap:nowrap"><input type="text" data-cf2="name" maxlength="24" value="${esc(c.name)}" aria-label="Character name"><button class="btn small danger" data-act="delcast" type="button" aria-label="Delete character">🗑</button></div>
+    <div class="grid2"><div><label class="mini">Hair style</label><select data-cf2="hairStyle">${opt(lib.hairStyles, c.hairStyle)}</select></div><div><label class="mini">Accessory</label><select data-cf2="accessory">${opt(lib.accessories, c.accessory)}</select></div></div>
+    <div class="colors"><label>Shirt <input type="color" data-cf2="shirt" value="${esc(c.shirt)}"></label><label>Pants <input type="color" data-cf2="pants" value="${esc(c.pants)}"></label><label>Hair <input type="color" data-cf2="hair" value="${esc(c.hair)}"></label><label>Skin <input type="color" data-cf2="skin" value="${esc(c.skin)}"></label></div>
+    <div style="margin-top:8px"><label class="mini">Text on shirt (up to 5 letters)</label><input type="text" data-cf2="shirtText" maxlength="5" value="${esc(c.shirtText)}"></div>
+  </div>`;
+}
+
+function renderScenes() {
+  $('scenesEmpty').hidden = !!project;
+  $('scenesWrap').hidden = !project;
+  if (!project) return;
+  $('titleInput').value = project.title;
+  $('castList').innerHTML = project.cast.map(castHtml).join('');
+  $('sceneList').innerHTML = project.scenes.map(sceneHtml).join('');
+}
+function renderAll() { renderScenes(); }
+
+const sceneById = (sid) => project.scenes.find((s) => s.id === sid);
+const sceneIndex = (sid) => project.scenes.findIndex((s) => s.id === sid);
+function seekScene(i, off = 0.6) {
+  if (!studio.scenes[i]) return;
+  activeScene = i;
+  studio.seek(studio.scenes[i].start + Math.min(off, studio.scenes[i].dur * 0.5));
+  document.querySelectorAll('#sceneList .scene').forEach((el, k) => el.classList.toggle('active', k === i));
+}
+
+let textTimer = null;
+function wireScenes() {
+  const list = $('sceneList');
+  list.addEventListener('input', (e) => {
+    const card = e.target.closest('.scene'); if (!card) return; const s = sceneById(card.dataset.sid); if (!s) return;
+    if (e.target.dataset.f === 'text') {
+      s.text = e.target.value;
+      clearTimeout(textTimer); textTimer = setTimeout(() => { refresh(); const i = sceneIndex(s.id); const d = card.querySelector('[data-dur]'); if (d && studio.scenes[i]) d.textContent = `· ${studio.scenes[i].dur.toFixed(1)}s`; seekScene(i, 0.5); }, 350);
+    } else if (e.target.dataset.hf) {
+      const k = e.target.dataset.hf; s.hud = s.hud || { label: '', value: '', progress: 0 };
+      s.hud[k] = k === 'progress' ? Number(e.target.value) / 100 : e.target.value;
+      if (k === 'progress') e.target.previousElementSibling.textContent = `Bar progress ${e.target.value}%`;
+      refresh();
+    }
+  });
+  list.addEventListener('change', (e) => {
+    const card = e.target.closest('.scene'); if (!card) return; const s = sceneById(card.dataset.sid); if (!s) return;
+    const i = sceneIndex(s.id);
+    if (e.target.dataset.f && e.target.dataset.f !== 'text') s[e.target.dataset.f] = e.target.value;
+    else if (e.target.dataset.cf) { const row = e.target.closest('.charrow'); s.chars[Number(row.dataset.ci)][e.target.dataset.cf] = e.target.value; }
+    refresh(); seekScene(i);
+  });
+  list.addEventListener('focusin', (e) => { const card = e.target.closest('.scene'); if (card && !e.target.matches('button')) { const i = sceneIndex(card.dataset.sid); if (i !== activeScene) seekScene(i); } });
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const card = b.closest('.scene'); const s = sceneById(card.dataset.sid); const i = sceneIndex(s.id);
+    const act = b.dataset.act;
+    if (act === 'play') { seekScene(i, 0); setView('preview'); togglePlay(true); return; }
+    if (act === 'up' && i > 0) { [project.scenes[i - 1], project.scenes[i]] = [project.scenes[i], project.scenes[i - 1]]; activeScene = i - 1; }
+    else if (act === 'down' && i < project.scenes.length - 1) { [project.scenes[i + 1], project.scenes[i]] = [project.scenes[i], project.scenes[i + 1]]; activeScene = i + 1; }
+    else if (act === 'dup') { const c = clone(s); c.id = Math.random().toString(36).slice(2, 9); project.scenes.splice(i + 1, 0, c); activeScene = i + 1; }
+    else if (act === 'del') { if (project.scenes.length <= 1) return toast('A story needs at least one scene.', 'err'); project.scenes.splice(i, 1); activeScene = Math.max(0, i - 1); }
+    else if (act === 'addchar') { const used = new Set(s.chars.map((c) => c.id)); const next = project.cast.find((c) => !used.has(c.id)) || project.cast[0]; s.chars.push({ id: next.id, emote: 'talk', face: 'smile', pos: s.chars.length ? 'right' : 'center', move: 'none' }); }
+    else if (act === 'delchar') s.chars.splice(Number(b.dataset.ci), 1);
+    else if (act === 'prop') { const p = b.dataset.p; s.props = s.props.includes(p) ? s.props.filter((x) => x !== p) : [...s.props, p].slice(-2); }
+    else if (act === 'crowd') s.crowd = !s.crowd;
+    else if (act === 'twin') { s.shadowTwin = !s.shadowTwin; if (s.shadowTwin && !['cafe', 'room'].includes(s.setting)) { s.setting = 'cafe'; toast('Dancing shadows need a wall, so the place was set to Café.'); } if (s.shadowTwin && settings.styleId.startsWith('2d')) toast('Dancing shadows only show in the 3D designs.'); }
+    else if (act === 'hud') s.hud = s.hud ? null : { label: 'DAY 1', value: '10 km/h', progress: 0.1 };
+    renderScenes(); refresh(); seekScene(Math.min(activeScene, project.scenes.length - 1));
+  });
+  $('castList').addEventListener('input', (e) => {
+    const el = e.target.closest('[data-cid]'); if (!el || !e.target.dataset.cf2) return;
+    const c = project.cast.find((x) => x.id === el.dataset.cid); if (!c) return;
+    c[e.target.dataset.cf2] = e.target.value; refresh();
+    if (e.target.dataset.cf2 === 'name') { /* names appear in scene pickers; refreshed on next full render */ }
+  });
+  $('castList').addEventListener('change', (e) => { if (e.target.dataset.cf2 === 'name') { const sc = $('sceneList').scrollTop; renderScenes(); } });
+  $('castList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="delcast"]'); if (!b) return;
+    if (project.cast.length <= 1) return toast('Keep at least one character.', 'err');
+    const id = b.closest('[data-cid]').dataset.cid;
+    project.cast = project.cast.filter((c) => c.id !== id);
+    project.scenes.forEach((s) => { s.chars = s.chars.filter((c) => c.id !== id); if (!s.chars.length) s.chars = [{ id: project.cast[0].id, emote: 'talk', face: 'smile', pos: 'center', move: 'none' }]; });
+    renderScenes(); refresh();
+  });
+  $('addCastBtn').onclick = () => { if (project.cast.length >= 6) return toast('Up to 6 characters.', 'err'); project.cast.push(newCastMember(lib, project.cast.length, 'Character ' + (project.cast.length + 1))); renderScenes(); refresh(); };
+  $('addSceneBtn').onclick = () => { project.scenes.push(newScene(lib, project.cast[0].id, 'New scene. Type what the narrator says.')); activeScene = project.scenes.length - 1; renderScenes(); refresh(); seekScene(activeScene); document.querySelector('#sceneList .scene:last-child textarea').focus(); };
+  $('titleInput').addEventListener('input', (e) => { project.title = e.target.value; saveProject(); });
+  $('reviseBtn').onclick = async () => {
+    const ins = $('reviseInput').value.trim(); if (ins.length < 2) return toast('Tell the AI what to change.', 'err');
+    const b = $('reviseBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    try { studio.pause(); const next = await reviseScript(project, ins); project = { ...next, idea: project.idea }; activeScene = 0; studio.voiceBuffers.clear(); renderScenes(); refresh(); $('reviseInput').value = ''; toast('Story updated.'); }
+    catch (e) { toast(e.message, 'err'); }
+    b.disabled = false; b.textContent = 'Apply';
+  };
+}
+
+// ---------- playback & export ----------
+async function ensureVoices() {
+  if (settings.voiceMode !== 'ai') return true;
+  if (!info.tts) { settings.voiceMode = 'device'; saveSettings(); syncVoiceUI(); refresh(); toast('AI voice isn’t available right now. Using your device voice (it can’t be recorded into the exported video).', 'err'); return false; }
+  const missing = project.scenes.some((s) => !studio.voiceBuffers.has(studio.voiceKey(s.text)));
+  if (!missing) return true;
+  try {
+    showStageMsg('<div><span class="spin"></span><div>Preparing the AI narration…</div></div>');
+    await studio.prepareVoices((d, t) => showStageMsg(`<div><span class="spin"></span><div>Preparing the AI narration… ${d}/${t}</div></div>`));
+    hideStageMsg(); updateTimeUI(studio.time, studio.total); return true;
+  } catch (e) {
+    hideStageMsg(); settings.voiceMode = 'device'; saveSettings(); syncVoiceUI(); refresh();
+    toast('AI voice failed (' + e.message + '). Using your device voice for preview; it won’t be in the exported video.', 'err'); return false;
+  }
+}
+
+async function togglePlay(forcePlay) {
+  if (!project) return;
+  if (studio.playing && !forcePlay) { studio.pause(); syncPlay(); return; }
+  if (studio.playing) return;
+  audio.ensure();
+  audio.setVolumes({});
+  // Narration lengths replace the estimated lengths once the voice is ready, so keep the
+  // viewer on the same scene (and the same spot inside it) instead of the same timestamp.
+  const si = studio.sceneAt(studio.time), before = studio.scenes[si];
+  const frac = before ? (studio.time - before.start) / Math.max(0.01, before.dur) : 0;
+  await ensureVoices();
+  const after = studio.scenes[si];
+  if (after && before) studio.time = Math.min(after.start + frac * after.dur, Math.max(0, studio.total - 0.2));
+  studio.play(); syncPlay();
+}
+function syncPlay() { const b = $('playBtn'); b.textContent = studio.playing ? '⏸' : '▶'; b.setAttribute('aria-label', studio.playing ? 'Pause' : 'Play'); }
+
+let lastUrl = null;
+async function doExport() {
+  if (!project) return toast('Write a story first.', 'err');
+  if (studio.exporting) { studio.cancelExport(); return; }
+  const btn = $('exportBtn'); const prog = $('expProg'), hint = $('expHint');
+  audio.ensure();
+  btn.disabled = true;
+  const ok = await ensureVoices();
+  btn.disabled = false;
+  const [w, h] = sizeFor($('qualitySel').value);
+  btn.textContent = '✖ Cancel export'; prog.hidden = false; prog.firstElementChild.style.width = '0%'; hint.hidden = false;
+  hint.textContent = `Recording in real time (about ${Math.ceil(studio.total)}s). Keep this screen open.` + (settings.voiceMode === 'device' ? ' Device voice can’t be recorded, so this video will have music and effects only.' : '');
+  $('result').hidden = true; syncPlay();
+  try {
+    const r = await studio.exportVideo({ w, h, onProgress: (p) => { prog.firstElementChild.style.width = (p * 100).toFixed(1) + '%'; } });
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(r.blob);
+    const name = (project.title || 'story').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'story';
+    $('resultVideo').src = lastUrl; $('dlBtn').href = lastUrl; $('dlBtn').download = `${name}.${r.ext}`; $('result').hidden = false;
+    const file = new File([r.blob], `${name}.${r.ext}`, { type: r.mime });
+    const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+    $('shareBtn').hidden = !canShare; $('shareBtn').onclick = () => navigator.share({ files: [file], title: project.title }).catch(() => {});
+    toast('Video ready!'); $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (e) { if (e.message !== 'Export cancelled') toast(e.message, 'err'); }
+  finally { btn.textContent = '⬇ Export video'; prog.hidden = true; hint.hidden = true; syncPlay(); }
+}
+
+// ---------- settings dialog / PWA ----------
+function openSettings() {
+  $('aiInfo').textContent = info.ai ? `Connected: ${info.model}. The AI runs on this app’s server, so nobody needs to enter a key.` : 'The AI is not connected on this server right now. You can still make basic drafts offline.';
+  applyTheme();
+  const dlg = $('settingsDlg'); dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; $('installBox').hidden = false; });
+window.addEventListener('appinstalled', () => { $('installBox').hidden = true; deferredInstall = null; });
+
+// ---------- init ----------
+async function init() {
+  applyTheme();
+  lib = await loadLibrary();
+  // fonts must be ready before canvas text is drawn
+  try { await Promise.all([document.fonts.load('900 40px "Archivo Black"'), document.fonts.load('700 20px Poppins')]); } catch { /* fall back to system fonts */ }
+
+  studio = new Studio({ out: $('screen'), gl: $('gl'), audio, hooks: {
+    onFrame: (time, total, i) => { updateTimeUI(time, total); if (studio.playing && i !== activeScene) { activeScene = i; document.querySelectorAll('#sceneList .scene').forEach((el, k) => el.classList.toggle('active', k === i)); } },
+    onEnd: () => syncPlay(),
+  } });
+  await studio.init3d();
+  studio.setSize(540, 960);
+
+  // controls
+  $('idea').addEventListener('input', () => { $('ideaCount').textContent = `${$('idea').value.length} / 1200`; });
+  $('surpriseBtn').onclick = surprise;
+  $('ideaChips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (!c) return; $('idea').value = chipIdeas[Number(c.dataset.i)]; $('idea').dispatchEvent(new Event('input')); $('ideaChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); });
+  bindSeg('lengthSeg', 'length'); segSync('lengthSeg', settings.length);
+  bindSeg('capSeg', 'captionStyle', () => { studio.settings = S(); refresh(); }); segSync('capSeg', settings.captionStyle);
+  renderAccent();
+  $('accentRow').addEventListener('click', (e) => { const b = e.target.closest('.swatch'); if (!b) return; settings.accent = b.dataset.c; saveSettings(); renderAccent(); refresh(); });
+  $('voiceId').innerHTML = lib.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join(''); $('voiceId').value = settings.voiceId;
+  $('voiceMode').onchange = (e) => { settings.voiceMode = e.target.value; saveSettings(); syncVoiceUI(); refresh(); };
+  $('voiceId').onchange = (e) => { settings.voiceId = e.target.value; saveSettings(); refresh(); };
+  $('deviceVoice').onchange = (e) => { settings.deviceVoice = e.target.value; saveSettings(); };
+  $('rate').oninput = (e) => { settings.rate = Number(e.target.value); saveSettings(); syncVoiceUI(); refresh(); };
+  $('musicChk').checked = settings.music; $('sfxChk').checked = settings.sfx;
+  $('musicChk').onchange = (e) => { settings.music = e.target.checked; saveSettings(); studio.settings = S(); if (studio.playing) { settings.music ? audio.startMusic(studio._look()) : audio.stopMusic(); } };
+  $('sfxChk').onchange = (e) => { settings.sfx = e.target.checked; saveSettings(); studio.settings = S(); };
+  $('qualitySel').value = settings.quality; $('qualitySel').onchange = (e) => { settings.quality = e.target.value; saveSettings(); };
+  if ('speechSynthesis' in window) { fillDeviceVoices(); speechSynthesis.onvoiceschanged = fillDeviceVoices; } else { $('voiceMode').querySelector('[value="device"]').disabled = true; }
+  syncVoiceUI();
+  $('generateBtn').onclick = generate;
+  renderStyleGrid();
+  $('styleGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('.style-card'); if (!b || b.disabled) return;
+    settings.styleId = b.dataset.id; saveSettings();
+    $('styleGrid').querySelectorAll('.style-card').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('styleHint').textContent = STYLE_BY_ID[settings.styleId].hint;
+    refresh();
+  });
+  if (settings.styleId.startsWith('3d') && !studio.has3d) { settings.styleId = '2d-day'; saveSettings(); renderStyleGrid(); toast('3D isn’t supported on this device, so the 2D designs are used.'); }
+  wireScenes();
+
+  // playback
+  $('playBtn').onclick = () => togglePlay();
+  $('scrub').addEventListener('input', (e) => { scrubbing = true; if (project) studio.seek((Number(e.target.value) / 1000) * studio.total); });
+  $('scrub').addEventListener('change', () => { scrubbing = false; });
+  $('exportBtn').onclick = doExport;
+  $('screen').addEventListener('click', () => togglePlay());
+
+  // nav + header
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
+  $('themeBtn').onclick = () => { settings.theme = effectiveDark() ? 'light' : 'dark'; saveSettings(); applyTheme(); };
+  $('settingsBtn').onclick = openSettings;
+  $('closeSettings').onclick = () => $('settingsDlg').close();
+  $('settingsDlg').addEventListener('click', (e) => { if (e.target === $('settingsDlg')) $('settingsDlg').close(); });
+  $('themeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.theme = b.dataset.v; saveSettings(); applyTheme(); });
+  $('resetBtn').onclick = () => { if (confirm('Delete your saved story and settings on this device?')) { localStorage.removeItem(KEY_S); localStorage.removeItem(KEY_P); location.reload(); } };
+  $('installBtn').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => {}); deferredInstall = null; $('installBox').hidden = true; };
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
+  $('iosHint').hidden = !ios;
+  document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName) && project) { e.preventDefault(); togglePlay(); } });
+
+  // project
+  const saved = load(KEY_P);
+  try { project = saved && saved.scenes && saved.cast ? (await import('./ai.js')).sanitizeScript(saved, lib) : null; if (project) project.idea = saved.idea; } catch { project = null; }
+  if (!project) project = { ...clone(SAMPLE), sample: true };
+  if (project.sample === undefined && project.title === SAMPLE.title && !saved) project.sample = true;
+  $('idea').value = project.idea || ''; $('ideaCount').textContent = `${$('idea').value.length} / 1200`;
+  renderAll(); refresh();
+
+  // status pill
+  info = await health();
+  const pill = $('aiStatus'); pill.querySelector('.dot').className = 'dot ' + (info.ai ? 'ok' : 'bad'); pill.querySelector('span').textContent = info.ai ? 'AI ready' : 'AI offline';
+  if (!info.ai) { settings.voiceMode = settings.voiceMode === 'ai' ? 'device' : settings.voiceMode; syncVoiceUI(); }
+  surprise();
+  document.documentElement.dataset.ready = '1';
+  drawThumbs();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+init().catch((e) => { console.error(e); toast('Something went wrong starting the app: ' + e.message, 'err'); });

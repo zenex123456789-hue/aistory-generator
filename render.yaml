@@ -1,0 +1,15 @@
+# One-click deploy on Render: New + > Blueprint > pick this repo.
+# Render will ask you for the three secret values below. They are NOT stored in this repo.
+services:
+  - type: web
+    name: ai-story-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: OPENAI_COMPAT_BASE_URL
+        sync: false
+      - key: OPENAI_COMPAT_MODEL
+        sync: false
+      - key: OPENAI_COMPAT_API_KEY
+        sync: false
