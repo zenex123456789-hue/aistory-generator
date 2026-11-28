@@ -90,8 +90,9 @@ export class Renderer3D {
   render(scene, cast, t, dur, style) {
     const g = this.g, [w, h] = g.size;
     const setName = scene.setting || 'street';
-    const fixedLook = style && style.look && style.look !== 'auto';
     const sc = scene.scenery || null;
+    const space = !!(sc && sc.ground && sc.ground.kind === 'none');   // open space keeps its own black sky whatever light the style forces
+    const fixedLook = !space && style && style.look && style.look !== 'auto';
     const time = fixedLook ? style.look : (sc ? sc.light : (scene.time || 'day'));
     const set = sc ? getCustomSet(sc, time) : getSet(setName, time);
     const look = { ...(LOOKS[time] || LOOKS.day) };
@@ -99,6 +100,7 @@ export class Renderer3D {
       look.skyTop = sc.sky[0]; look.skyBot = sc.sky[1]; look.fogCol = sc.fog || sc.sky[1];
       look.glow = sc.glow || '#000000';
     }
+    if (space) look.fogDen = 0.0006;
     const ov = sc ? (set.indoor ? SUN_OVERRIDE.room : null) : SUN_OVERRIDE[setName]; if (ov) look.sunDir = ov[time] || ov.day;
     const placed = this.layout(scene, cast, t, dur, set);
     const cam = this.camera(scene, placed, t, dur, set, w / h);

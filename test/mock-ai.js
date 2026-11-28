@@ -48,6 +48,28 @@ const EXPLAINER = (() => {
 })();
 STORY.format = 'story'; STORY.note = 'Here is your story. Want me to change anything?';
 
+// "What if Earth fell into a black hole?": open space, planets, a black hole, light-streak vortex, documentary readouts
+const COSMIC = (() => {
+  const s = JSON.parse(JSON.stringify(STORY)), tpl = JSON.parse(JSON.stringify(STORY.scenes[0]));
+  s.title = 'What if Earth fell into a black hole?'; s.format = 'explainer'; s.captions = 'cinema'; s.note = 'A 5-scene space explainer with a black hole. Want it longer?';
+  s.cast = [s.cast[0]];
+  s.places = {
+    sp1: { name: 'Orbit', light: 'night', sky: ['#000004', '#0b0b1f'], ground: { color: '#000000', kind: 'none' }, objects: [
+      { type: 'planet', x: 0, y: -48, z: -100, s: 10 }, { type: 'blackhole', x: 6, y: 14, z: -110, s: 2, grow: 0.05 }, { type: 'nebula', x: -14, y: 24, z: -125, s: 2, color: '#3c6cff', color2: '#ff4fa0' }, { type: 'moon', x: -16, y: 16, z: -100, s: 1 }] },
+    sp2: { name: 'Falling', light: 'night', sky: ['#000004', '#0a0508'], ground: { color: '#000000', kind: 'none' }, objects: [
+      { type: 'blackhole', x: 0, y: 14, z: -105, s: 3, grow: 0.15 }, { type: 'planet', x: 0, y: -60, z: -95, s: 12, color: '#b5651d', color2: '#d9a066' }] },
+  };
+  const mk = (text, place, extra) => Object.assign(JSON.parse(JSON.stringify(tpl)), { text, place, chars: [], hud: null }, extra);
+  s.scenes = [
+    mk('You are on a spacewalk outside the station.', 'sp1', { shot: 'wide', camera: 'static', hud: { label: 'BLACK HOLE', value: '23,109,700 mi', sub: 'ARRIVAL IN 9 DAYS', style: 'readout', progress: 0.1 } }),
+    mk('Its gravity is already flooding the coasts.', 'sp1', { camera: 'push', fx: 'vignette', hud: { label: 'OCEAN TIDE', value: '1,219 ft', sub: '15,253,939 MILES AWAY', style: 'readout' } }),
+    mk('It swallows your crewmate first.', 'sp2', { camera: 'push', hud: { label: 'EARTH GRIP', value: '71 %', sub: '1,198,558 MILES AWAY', style: 'readout' } }),
+    mk('You cross the event horizon.', 'sp2', { fx: 'vortex', hud: { label: 'EVENT HORIZON', value: 'HERE', style: 'readout' } }),
+    mk('And then, nothing.', 'sp2', { fx: 'fade' }),
+  ];
+  return s;
+})();
+
 const server = http.createServer((req, res) => {
   let data = '';
   req.on('data', c => (data += c));
@@ -69,7 +91,7 @@ const server = http.createServer((req, res) => {
         lastRevise = (usr.split('Instruction:')[1] || '').trim();
         return json(200, reply(s));
       }
-      const s = JSON.parse(JSON.stringify(/explain/i.test(usr) ? EXPLAINER : STORY));
+      const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /explain/i.test(usr) ? EXPLAINER : STORY));
       if (/2D stick-figure/.test(usr)) s.title += ' (2D)';
       return json(200, reply(s));
     }

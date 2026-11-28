@@ -24,7 +24,7 @@ export class Renderer2D {
 
   render(scene, cast, t, dur, style) {
     const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height;
-    const fixedLook = !!(style && style.look && style.look !== 'auto');
+    const fixedLook = !!(style && style.look && style.look !== 'auto') && !(scene.scenery && scene.scenery.ground && scene.scenery.ground.kind === 'none');
     const sc = scene.scenery || null;
     const time = fixedLook ? style.look : (sc ? sc.light : (scene.time || 'day'));
     const pal = PAL[time] || PAL.day;

@@ -1,6 +1,8 @@
 // Flat 2D version of the AI-authored scenery (see design.js). Objects are drawn as layered silhouettes
 // with parallax and perspective so the same JSON works in both the 2D and 3D styles.
 import { expandScenery, DEFAULT_Y } from './design.js';
+import { COSMIC_SIZE, cosmicSprite, starCanvas } from './cosmic.js';
+const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rgb = (c) => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -75,6 +77,10 @@ function drawObject(ctx, o, u, T, night, haze) {
     case 'sign': { const bg = col(c1, '#244a3a'), fg = col(c2, '#f3e6c4'); box(ctx, -0.08 * u, -2.4 * u, 0.16 * u, 2.4 * u, '#6b4a2c'); rrect(ctx, -1.7 * u, -3.4 * u, 3.4 * u, 1.0 * u, 0.1 * u); ctx.fillStyle = bg; ctx.fill(); ctx.fillStyle = fg; ctx.font = `${Math.round(0.55 * u)}px "Archivo Black", Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.text || 'HELLO', 0, -2.9 * u, 3.1 * u); break; }
     case 'moon': { const g = col(c1, '#f4f1d8'); ctx.save(); ctx.shadowColor = 'rgba(255,250,210,0.8)'; ctx.shadowBlur = u * 2; ell(ctx, 0, 0, 3 * u, 3 * u, g); ctx.restore(); ell(ctx, 1.2 * u, -0.8 * u, 0.7 * u, 0.7 * u, shade2(T(c1 || '#f4f1d8'), 0.88)); break; }
     case 'sun': { const g = c1 || '#ffd23f'; const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, 7 * u); gl.addColorStop(0, 'rgba(255,230,160,0.55)'); gl.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = gl; ctx.fillRect(-7 * u, -7 * u, 14 * u, 14 * u); ell(ctx, 0, 0, 4 * u, 4 * u, g); break; }
+    case 'blackhole': case 'planet': case 'nebula': {
+      const w = COSMIC_SIZE[o.type] * u * 0.65 * (1 + (o.grow || 0) * (o.t || 0)); // 0.65: matches how large the 3D billboards look
+      ctx.drawImage(cosmicSprite(o.type, c1, c2, o.seed || 0, o.type === 'planet' ? 1024 : 512), -w / 2, -w / 2, w, w); break;
+    }
     case 'star': { const g = c1 || '#fffbe0'; ctx.fillStyle = g; const r = Math.max(1.1, 0.3 * u); ctx.fillRect(-r, -r, r * 2, r * 2); break; }
     case 'block': {
       const z = o.size || [1, 1, 1], f = col(c1, '#c9c9d4'), w = z[0] * u, h = z[1] * u;
@@ -111,26 +117,30 @@ export function drawCustomScenery(ctx, c, sc, fixedLook) {
     gg.addColorStop(0, glowCol + 'cc'); gg.addColorStop(1, glowCol + '00'); ctx.fillStyle = gg; ctx.fillRect(0, 0, W, hz + 2);
   }
 
+  const space = sc.ground.kind === 'none';
+  if (space) ctx.drawImage(starCanvas(W, H, 11), 0, 0, W, H);
   const objs = expandScenery(sc);
   const proj = (o) => { const d = -o.z, ps = 1 / (1 + K * d); return { ps, sx: W / 2 + (o.x - c.x) * p * ps, base: hz + (gy - hz) * ps }; };
 
   const paintObjects = (list) => {
     for (const o of list) {
-      const { ps, sx, base } = proj(o);
-      const u = p * ps * o.s, extent = (o.type === 'mountain' ? 8 : o.type === 'castle' || o.type === 'building' ? 6 : 3.4) * u;
+      let { ps, sx, base } = proj(o);
+      if (COSMIC.has(o.type)) sx = W / 2 + (sx - W / 2) * 0.66; // flat 2D spreads far things 1.5x wider than the 3D camera does
+      const u = p * ps * o.s, extent = (COSMIC.has(o.type) ? COSMIC_SIZE[o.type] * 0.5 * (1 + (o.grow || 0) * (c.t || 0)) : o.type === 'mountain' ? 8 : o.type === 'castle' || o.type === 'building' ? 6 : 3.4) * u;
       if (sx + extent < 0 || sx - extent > W) continue;
       let lift = (o.y !== undefined ? o.y : (DEFAULT_Y[o.type] ?? 0));
+      if (COSMIC.has(o.type)) lift *= 0.66;
       if (o.type === 'block' && o.size) lift -= o.size[1] / 2; // 3D blocks are positioned by their centre
       const k = clamp(-o.z / 220, 0, 0.55);
       const haze = (col) => (k > 0.02 ? mixHex(col, hazeCol, k) : col);
       ctx.save(); ctx.translate(sx, base - lift * p * ps);
-      drawObject(ctx, o, u, T, night, haze);
+      drawObject(ctx, COSMIC.has(o.type) ? { ...o, t: c.t } : o, u, T, night, haze);
       ctx.restore();
     }
   };
 
   // ground (drawn after far sky objects, before nearer scenery so mountains rise from the horizon)
-  const skyObjs = objs.filter(o => ['sun', 'moon', 'star', 'cloud'].includes(o.type));
+  const skyObjs = objs.filter(o => ['sun', 'moon', 'star', 'cloud', ...COSMIC].includes(o.type));
   paintObjects(skyObjs);
   const farObjs = objs.filter(o => !skyObjs.includes(o) && o.z <= -45);
   const nearObjs = objs.filter(o => !skyObjs.includes(o) && o.z > -45);
@@ -140,8 +150,8 @@ export function drawCustomScenery(ctx, c, sc, fixedLook) {
   if (room) {
     box(ctx, 0, 0, W, hz, T(sc.room.wall)); box(ctx, 0, hz - p * 0.28, W, p * 0.28, shade2(T(sc.room.wall), 0.9));
   }
-  const gg2 = ctx.createLinearGradient(0, hz, 0, H); gg2.addColorStop(0, mixHex(gcol, hazeCol, room ? 0 : 0.35)); gg2.addColorStop(0.4, gcol); gg2.addColorStop(1, shade2(gcol, 0.9));
-  ctx.fillStyle = gg2; ctx.fillRect(0, hz, W, H - hz);
+  if (!space) { const gg2 = ctx.createLinearGradient(0, hz, 0, H); gg2.addColorStop(0, mixHex(gcol, hazeCol, room ? 0 : 0.35)); gg2.addColorStop(0.4, gcol); gg2.addColorStop(1, shade2(gcol, 0.9));
+  ctx.fillStyle = gg2; ctx.fillRect(0, hz, W, H - hz); }
   if (sc.ground.kind === 'checker') {
     const step = 1.5, zs = [];
     for (let z = 6; z > -30; z -= step) zs.push(z);

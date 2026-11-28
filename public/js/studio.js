@@ -1,6 +1,6 @@
 // The video studio: timeline, playback and real-time video export (canvas + audio -> MP4/WebM).
 import { Renderer2D } from './render2d.js';
-import { drawCaptions, drawHud, drawDip, timeWords, estimateDuration } from './overlay.js';
+import { drawCaptions, drawHud, drawDip, drawFx, timeWords, estimateDuration } from './overlay.js';
 import { fetchTts } from './ai.js';
 
 export class Studio {
@@ -109,8 +109,11 @@ export class Studio {
       this.r2d.render(sc.scene, this.cast, t, sc.dur, style);
       if (style.mode === '3d' && !this.has3d) { this.octx.fillStyle = 'rgba(0,0,0,0.6)'; this.octx.fillRect(0, H * 0.45, W, H * 0.1); this.octx.fillStyle = '#fff'; this.octx.font = `${W * 0.035}px Poppins, sans-serif`; this.octx.textAlign = 'center'; this.octx.fillText('3D is not available on this device - showing 2D', W / 2, H * 0.505); }
     }
+    drawFx(this.octx, W, H, sc.scene.fx, t, sc.dur);
     drawHud(this.octx, W, H, sc.scene.hud);
-    drawCaptions(this.octx, W, H, sc.words, t, this.settings);
+    // a script can ask for documentary subtitles; "Off" in the settings still switches captions off
+    const capOpts = this.project.captions === 'cinema' && this.settings.captionStyle !== 'off' ? { ...this.settings, captionStyle: 'cinema' } : this.settings;
+    drawCaptions(this.octx, W, H, sc.words, t, capOpts);
     if (i > 0) drawDip(this.octx, W, H, t); // the first scene opens clean, so a paused frame 0 isn't dimmed
     this.hooks.onFrame && this.hooks.onFrame(time, this.total, i);
     return i;

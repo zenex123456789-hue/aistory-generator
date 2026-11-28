@@ -95,19 +95,22 @@ export function sanitizeScript(raw, lib) {
       used.add(id);
       return { id, emote: pick(c.emote, lib.emotes, 'talk'), face: pick(c.face, lib.faces, 'neutral'), pos: pick(c.pos, lib.positions, 'center'), move: pick(c.move, lib.moves, 'none') };
     });
-    const hud = s.hud && typeof s.hud === 'object' && (s.hud.label || s.hud.value) ? { label: txt(s.hud.label, 14), value: txt(s.hud.value, 18), progress: Math.max(0, Math.min(1, Number(s.hud.progress) || 0)) } : null;
+    const readout = s.hud && s.hud.style === 'readout';   // minimal documentary readout: a small label, a big value, a tiny line under it
+    const hud = s.hud && typeof s.hud === 'object' && (s.hud.label || s.hud.value)
+      ? { label: txt(s.hud.label, readout ? 26 : 14), value: txt(s.hud.value, readout ? 22 : 18), progress: Math.max(0, Math.min(1, Number(s.hud.progress) || 0)), ...(readout ? { style: 'readout', sub: txt(s.hud.sub, 42) } : {}) } : null;
     const scenery = (typeof s.place === 'string' && places[s.place] ? JSON.parse(JSON.stringify(places[s.place])) : null) || sanitizeScenery(s.scenery, lib);
     const out = {
       id: rid(), text: txt(s.text, 600), setting: pick(s.setting, lib.settings, 'street'), time: pick(s.time, lib.times, 'day'), shot: pick(s.shot, lib.shots, 'medium'),
       camera: pick(s.camera, lib.cameras, 'static'), chars, props: (Array.isArray(s.props) ? s.props : []).filter(p => lib.props.includes(p)).slice(0, 2),
       crowd: s.crowd === true, hud, sfx: pick(s.sfx, lib.sfx, 'none'), shadowTwin: s.shadowTwin === true,
     };
+    const fx = pick(s.fx, lib.fx || ['none'], 'none'); if (fx !== 'none') out.fx = fx;
     if (scenery) out.scenery = scenery;
     return out;
   }).filter(s => s.text);
   if (!scenes.length) throw new Error('The AI did not return any scenes. Try again.');
   const format = String(raw.format || '').toLowerCase().replace(/[^a-z\- ]/g, '').trim().slice(0, 24);
-  return { title: txt(raw.title, 80, 'My video'), format, note: txt(raw.note, 240), cast, scenes };
+  return { title: txt(raw.title, 80, 'My video'), format, note: txt(raw.note, 240), ...(raw.captions === 'cinema' ? { captions: 'cinema' } : {}), cast, scenes };
 }
 
 // ---------- offline fallback (used only if the AI can't be reached) ----------

@@ -68,6 +68,7 @@ const SHAPE = `{
   "title": "short catchy title",
   "format": "story",
   "note": "one friendly sentence to the user: what you made and one thing they could ask you to change",
+  "captions": "",
   "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "",
     "design": { "height": 1, "build": 1, "headSize": 1, "outfit": "hoodie", "bottoms": "pants", "accent": "#ffd23f", "shoes": "#ffffff", "parts": [] } } ],
   "places": { "p1": { "name": "Mossy valley", "light": "day", "sky": ["#3b8be0", "#cfeaff"], "ground": { "color": "#6fbf5a", "kind": "plain" },
@@ -76,7 +77,7 @@ const SHAPE = `{
     "text": "narration for this scene (also shown as captions)",
     "place": "p1", "setting": "park", "time": "day", "shot": "medium", "camera": "push",
     "chars": [ { "id": "a", "emote": "talk", "face": "smile", "pos": "center", "move": "none" } ],
-    "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none"
+    "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none", "fx": "none"
   } ]
 }`;
 
@@ -104,6 +105,8 @@ const ART_GUIDE = `ART DIRECTION - you design how everything looks. Do not rely 
      block is any primitive: { "type": "block", "shape": box | sph | cyl | cone | prism, "size": [w,h,d], "color", "glow" } - use it for anything else (a table, a wall, a bed, a stage, a pond, a rocket). It sits on the ground; give "y" as its centre height to raise it.
    - Layout: characters stand at x -3..3 around z 0, so keep that area clear. Big far things (mountains, skyline, sun, moon) at z -60..-120, mid things (trees, houses, towers) at z -8..-45, a few small props close by at z -3..-8 with |x| > 3. Add depth with several layers.
    - Indoor: use "room" with a wall colour and put furniture (block, crate, sign...) against the back wall at z about -4.5, x between -12 and 12. Pick a floor colour or a checker floor.
+   - SPACE AND COSMIC LOOKS (black holes, planets, stars, "what if" science): set "ground": { "kind": "none" } for open space (no floor; a dense starfield is added for you) with a near-black "sky" such as ["#000004", "#0a0a1c"], "light": "night". Extra object types: blackhole (24 wide at s = 1; use s 1.2-3, z about -110, x -10..10, y 6-20 so it is not cropped; "color" = the hot inner light, "color2" = the outer glow, e.g. "#ffe6b8" and "#ff7a1f"), planet (about 11 wide at s = 1; "color" = oceans or surface, "color2" = continents; s 3-12; a huge planet low in the frame like Earth seen from orbit: y -30 to -60, s 8-12, z about -100), nebula (soft coloured gas, 40 wide, "color" and "color2", z about -125). "grow" (0-0.5, blackhole / planet / nebula only) makes the object swell over the scene so the viewer seems to be falling towards it. Use "chars": [] for pure space shots, a "push" camera for falling, and layer several objects (a planet at the bottom, a black hole above it, a moon). A scene's "fx" can add: vortex (streaks of light rushing out of a dark centre: falling into a black hole or hyperspace), flash (a white flash as the scene opens), fade (fades to black, for the last scene), vignette (dark cinematic edges).
+   - For a documentary or "what if" look set the top-level "captions": "cinema" (elegant italic subtitles) and give scenes a minimal readout instead of the pill: "hud": { "label": "BLACK HOLE", "value": "23,109,700 mi", "sub": "ARRIVAL IN 9 DAYS", "style": "readout" } (label up to 26 characters, value up to 22, sub up to 42; change the value from scene to scene so the numbers count down or up).
    - Use at most 18 object entries per place. Choose colours that suit the mood (night = dark blues and purples with stars, moon and glowing things; sunset = oranges and pinks).`;
 
 function allowedBlock() {
@@ -121,6 +124,7 @@ function allowedBlock() {
     `accessory: ${L.accessories.join(' | ')}`,
     `props: any of ${L.props.join(', ')}`,
     `sfx: ${L.sfx.join(' | ')}`,
+    `fx (optional full-screen effect for a scene): ${(L.fx || ['none']).join(' | ')}`,
   ].join('\n');
 }
 

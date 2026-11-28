@@ -193,7 +193,8 @@
     ],
     "groundKinds": [
       "plain",
-      "checker"
+      "checker",
+      "none"
     ],
     "lights": [
       "day",
@@ -226,7 +227,17 @@
       "moon",
       "sun",
       "star",
+      "blackhole",
+      "planet",
+      "nebula",
       "block"
     ]
-  }
+  },
+  "fx": [
+    "none",
+    "vortex",
+    "flash",
+    "fade",
+    "vignette"
+  ]
 }

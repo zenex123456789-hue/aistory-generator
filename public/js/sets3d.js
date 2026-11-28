@@ -1,6 +1,7 @@
 // Low-poly 3D environments. Camera looks down -Z; characters stand near the origin.
 import { Stack } from './gl3d.js';
 import { drawExtra } from './chars3d.js';
+import { drawCosmicTexture } from './cosmic.js';
 
 const S = new Stack();
 
@@ -29,6 +30,10 @@ const TEX = {
   checker: (g, c1, c2) => g.texture(`checker:${c1}:${c2}`, 128, 128, (c, w, h) => {
     c.fillStyle = c1; c.fillRect(0, 0, w, h); c.fillStyle = c2; c.fillRect(0, 0, w / 2, h / 2); c.fillRect(w / 2, h / 2, w / 2, h / 2);
   }, true),
+  // space art (see cosmic.js): the starfield is a wide 2:1 texture, everything else is square
+  cosmic: (g, kind, c1, c2, seed) => (kind === 'stars'
+    ? g.texture(`cosmic:stars:${seed}`, 2048, 1024, (c, w, h) => drawCosmicTexture(c, w, h, kind, c1, c2, seed))
+    : g.texture(`cosmic:${kind}:${c1}:${c2}:${seed}`, kind === 'planet' ? 1024 : 512, kind === 'planet' ? 1024 : 512, (c, w, h) => drawCosmicTexture(c, w, h, kind, c1, c2, seed))),
   sign: (g, text, bg, fg) => g.texture(`sign:${text}:${bg}:${fg}`, 512, 128, (c, w, h) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     c.strokeStyle = fg; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
@@ -314,8 +319,10 @@ export function drawSet(g, set, t) {
       let tex;
       if (it.tex === 'sign') tex = TEX.sign(g, it.text, it.bg, it.fg);
       else if (it.tex === 'checker') tex = TEX.checker(g, it.c1, it.c2);
+      else if (it.tex === 'cosmic') tex = TEX.cosmic(g, it.kind, it.c1, it.c2, it.seed || 0);
       else tex = TEX[it.tex](g);
-      g.quad(S.m, it.w, it.h, tex, { u: it.u, v: it.v, em: it.em, tint: it.tint });
+      const grow = it.grow ? 1 + it.grow * t : 1;   // objects the viewer is "falling towards" swell over the scene
+      g.quad(S.m, it.w * grow, it.h * grow, tex, { u: it.u, v: it.v, em: it.em, tint: it.tint });
       continue;
     }
     const drift = it.drift ? (((t * it.drift + 200) % 400) - 200) * 0.2 : 0;

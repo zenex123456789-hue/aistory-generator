@@ -2,10 +2,12 @@
 // Every object type is a small recipe built at its own origin, then scaled / rotated / moved into place.
 import { mk, tree, pineTree, lamp, cloud, house, fenceRow } from './sets3d.js';
 import { DEFAULT_Y, expandScenery } from './design.js';
+import { COSMIC_SIZE, COSMIC_DEFAULTS } from './cosmic.js';
 
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-const SKY = new Set(['cloud', 'moon', 'sun', 'star']);
-const NO_SHADOW_TYPES = new Set(['cloud', 'moon', 'sun', 'star', 'mountain']);
+const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
+const SKY = new Set(['cloud', 'moon', 'sun', 'star', ...COSMIC]);
+const NO_SHADOW_TYPES = new Set(['cloud', 'moon', 'sun', 'star', 'mountain', ...COSMIC]);
 
 function shadeHex(c, k) {
   const n = parseInt(c.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k)));
@@ -92,6 +94,10 @@ const R = {
   moon: (b, o) => { b.sph(0, 0, 0, 6, 6, 6, o.c || '#f4f1d8', { em: 1 }); b.sph(1.2, 0.8, 0.5, 1.4, 1.4, 1.4, shadeHex(o.c || '#f4f1d8', 0.88), { em: 1 }); },
   sun: (b, o) => { const c = o.c || '#ffd23f'; b.sph(0, 0, 0, 8, 8, 8, c, { em: 1 }); b.sph(0, 0, 0, 12.5, 12.5, 12.5, c, { em: 1, alpha: 0.25 }); },
   star: (b, o) => { b.sph(0, 0, 0, 0.55, 0.55, 0.55, o.c || '#fffbe0', { em: 1 }); },
+  // glowing billboards painted by cosmic.js (the same pictures the 2D renderer uses)
+  blackhole: (b, o) => b.quad(0, 0, 0, COSMIC_SIZE.blackhole, COSMIC_SIZE.blackhole, 'cosmic', { kind: 'blackhole', c1: o.c || COSMIC_DEFAULTS.blackhole[0], c2: o.c2 || COSMIC_DEFAULTS.blackhole[1], seed: o.seed, em: 1, grow: o.grow }),
+  planet: (b, o) => b.quad(0, 0, 0, COSMIC_SIZE.planet, COSMIC_SIZE.planet, 'cosmic', { kind: 'planet', c1: o.c || COSMIC_DEFAULTS.planet[0], c2: o.c2 || COSMIC_DEFAULTS.planet[1], seed: o.seed, em: 1, grow: o.grow }),
+  nebula: (b, o) => b.quad(0, 0, 0, COSMIC_SIZE.nebula, COSMIC_SIZE.nebula, 'cosmic', { kind: 'nebula', c1: o.c || COSMIC_DEFAULTS.nebula[0], c2: o.c2 || COSMIC_DEFAULTS.nebula[1], seed: o.seed, em: 1, grow: o.grow }),
   block: (b, o) => {
     const k = o.shape || 'box', sz = o.size || [1, 1, 1];
     b.add(k, 0, 0, 0, sz[0], sz[1], sz[2], o.c || '#c9c9d4', { em: o.glow ? 0.9 : 0, shadow: true });
@@ -130,6 +136,10 @@ function build(sc, time) {
     b.box(0, 0.25, wz + 0.17, 28, 0.5, 0.06, shadeHex(wc, 0.85)); b.box(0, 6.95, wz + 0.17, 28, 0.2, 0.06, shadeHex(wc, 0.88));
     wallZ = wz + 0.2; groundH = 0.02; charZ = -0.8;
     planes.push({ type: 'ground', h: groundH }, { type: 'wallZ', z: wallZ, list: 'main' }, { type: 'wallZ', z: wallZ, list: 'twin', twin: true });
+  } else if (sc.ground.kind === 'none') {
+    // open space: no floor, no shadows; a dense starfield sits far behind everything
+    b.quad(0, 28, -140, 300, 150, 'cosmic', { kind: 'stars', seed: 11, em: 1 });
+    groundH = 0.03;
   } else {
     b.box(0, -0.1, -60, 420, 0.2, 420, gc);
     if (sc.ground.kind === 'checker') b.quad(0, 0.012, -60, 360, 360, 'checker', { rx: -Math.PI / 2, u: 120, v: 120, c1: gc, c2: g2 || shadeHex(gc, 0.8) });
@@ -138,9 +148,12 @@ function build(sc, time) {
   }
   items.push(...b.items);
 
-  for (const o of expandScenery(sc)) {
+  // translucent glows only blend correctly over what is already drawn, so far sky objects go first, farthest first
+  const far = (o) => SKY.has(o.type);
+  const objs = expandScenery(sc).sort((a, c) => (far(a) && far(c) ? a.z - c.z : far(a) ? -1 : far(c) ? 1 : 0));
+  for (const o of objs) {
     const recipe = R[o.type]; if (!recipe) continue;
-    const lb = mk(); recipe(lb, { c: o.c, c2: o.c2, text: o.text, shape: o.shape, size: o.size, glow: o.glow }, night);
+    const lb = mk(); recipe(lb, { c: o.c, c2: o.c2, text: o.text, shape: o.shape, size: o.size, glow: o.glow, grow: o.grow, seed: o.seed }, night);
     const baseY = o.y !== undefined ? o.y : (DEFAULT_Y[o.type] ?? 0);
     emit(items, lb.items, { type: o.type, s: o.s, ry: o.ry, x: o.x, y: baseY, z: o.z, shadowAll: true });
   }

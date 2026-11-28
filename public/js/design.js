@@ -17,13 +17,14 @@ const range = (v, min, max, def) => {
 export const DESIGN_DEFAULTS = {
   outfits: ['tee', 'hoodie', 'dress', 'suit', 'armor', 'robe', 'overalls'], bottoms: ['pants', 'shorts'],
   partShapes: ['box', 'sph', 'cone', 'cyl', 'prism'], partAnchors: ['head', 'torso', 'hips', 'handL', 'handR'],
-  groundKinds: ['plain', 'checker'], lights: ['day', 'sunset', 'night'],
-  sceneryTypes: ['tree', 'pine', 'palm', 'bush', 'rock', 'mountain', 'cloud', 'house', 'building', 'tower', 'castle', 'tent', 'fence', 'lamp', 'crate', 'column', 'arch', 'flag', 'car', 'boat', 'crystal', 'sign', 'moon', 'sun', 'star', 'block'],
+  groundKinds: ['plain', 'checker', 'none'], lights: ['day', 'sunset', 'night'],
+  sceneryTypes: ['tree', 'pine', 'palm', 'bush', 'rock', 'mountain', 'cloud', 'house', 'building', 'tower', 'castle', 'tent', 'fence', 'lamp', 'crate', 'column', 'arch', 'flag', 'car', 'boat', 'crystal', 'sign', 'moon', 'sun', 'star', 'blackhole', 'planet', 'nebula', 'block'],
 };
-const SKY_TYPES = new Set(['cloud', 'moon', 'sun', 'star']);
-export const DEFAULT_Z = { cloud: -60, moon: -110, sun: -110, star: -130, mountain: -90 };
-export const DEFAULT_S = { mountain: 4, cloud: 3, star: 1.5, sun: 1.5, moon: 1.5 };
-export const DEFAULT_Y = { cloud: 22, moon: 38, sun: 34, star: 50 };
+const SKY_TYPES = new Set(['cloud', 'moon', 'sun', 'star', 'blackhole', 'planet', 'nebula']);
+const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
+export const DEFAULT_Z = { cloud: -60, moon: -110, sun: -110, star: -130, mountain: -90, blackhole: -110, planet: -100, nebula: -125 };
+export const DEFAULT_S = { mountain: 4, cloud: 3, star: 1.5, sun: 1.5, moon: 1.5, blackhole: 2, planet: 4, nebula: 2 };
+export const DEFAULT_Y = { cloud: 22, moon: 38, sun: 34, star: 50, blackhole: 12, planet: 0, nebula: 22 };
 const ANCHOR_ALIAS = { back: 'torso', chest: 'torso', body: 'torso', tail: 'hips', hip: 'hips', hand: 'handR', handr: 'handR', handl: 'handL', 'hand-l': 'handL', 'hand-r': 'handR', hat: 'head' };
 
 /** Custom character appearance (all fields optional). Returns null when nothing was designed. */
@@ -72,10 +73,11 @@ export function sanitizeScenery(raw, lib) {
     const sky_ = SKY_TYPES.has(type);
     const e = {
       type, s: num(o.s, 0.2, type === 'mountain' ? 80 : 30, DEFAULT_S[type] ?? 1),
-      x: num(o.x, -120, 120, 0), y: num(o.y, -2, 120, NaN), z: num(o.z, -170, 6, NaN),
+      x: num(o.x, -120, 120, 0), y: num(o.y, COSMIC.has(type) ? -120 : -2, 120, NaN), z: num(o.z, -170, 6, NaN),
       color: col(o.color !== undefined ? o.color : o.c, null), color2: col(o.color2 !== undefined ? o.color2 : o.c2, null), ry: num(o.ry, -3.2, 3.2, 0), count: Math.round(num(o.count, 1, 24, 1)),
     };
     if (type === 'sign') e.text = txt(o.text, 16) || 'HELLO';
+    if (COSMIC.has(type)) e.grow = num(o.grow, 0, 0.6, 0); // swells over the scene (per second), so the viewer seems to fall towards it
     if (type === 'block') {
       e.shape = pick(o.shape, D.partShapes, 'box'); e.size = vec(o.size, 3, 0.05, 80, [1, 1, 1]);
       e.glow = o.glow === true; e.s = 1;
@@ -114,7 +116,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function expandScenery(sc) {
   const out = [];
   sc.objects.forEach((o, idx) => {
-    const base = { type: o.type, c: o.color, c2: o.color2, text: o.text, shape: o.shape, size: o.size, glow: o.glow };
+    const base = { type: o.type, c: o.color, c2: o.color2, text: o.text, shape: o.shape, size: o.size, glow: o.glow, grow: o.grow, seed: o.seed ?? (idx * 13 + 3) };
     if (o.count > 1 && o.xr) {
       const rr = rngSeed((o.seed || 1) + idx * 101), row = ROW_TYPES.has(o.type);
       for (let i = 0; i < o.count; i++) {

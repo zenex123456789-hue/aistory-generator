@@ -257,6 +257,42 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     note(await pg.evaluate(() => document.getElementById('idea').maxLength >= 4000 && document.getElementById('chatInput').maxLength >= 1500), 'the idea box and the change box accept long messages');
   }
 
+  // Space & cosmic effects: black hole, planet, nebula, open space, vortex/fade fx, readout HUD, cinematic subtitles
+  {
+    await pg.click('#nav button[data-view="create"]');
+    await pg.fill('#idea', 'What if Earth fell into a black hole?');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => document.querySelector('#layout').dataset.view === 'preview' && /black hole/i.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a black-hole explainer generates'), () => note(false, 'black-hole explainer did not generate'));
+    await pg.waitForTimeout(500);
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/SPACE AND COSMIC LOOKS/.test(pr.prompt) && /blackhole/.test(pr.prompt) && /vortex/.test(pr.prompt) && /"kind": "none"/.test(pr.prompt) && /readout/.test(pr.prompt), 'the AI is taught black holes, planets, open space, fx and the documentary readout');
+    const proj = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    const sc1 = proj.scenes[0].scenery, types = sc1 ? sc1.objects.map((o) => o.type) : [];
+    note(sc1 && sc1.ground.kind === 'none' && types.includes('blackhole') && types.includes('planet') && types.includes('nebula'), 'open-space scenery keeps its black hole, planet and nebula: ' + types.join(','));
+    note(proj.scenes[3].fx === 'vortex' && proj.scenes[4].fx === 'fade' && !proj.scenes[0].fx, 'scene effects survive (vortex, fade) and "none" is not stored');
+    note(proj.captions === 'cinema' && proj.scenes[0].hud && proj.scenes[0].hud.style === 'readout' && /ARRIVAL/.test(proj.scenes[0].hud.sub), 'cinematic subtitles and the readout HUD (label, value, sub-line) survive');
+    // draw real frames in both styles and look at the pixels
+    const px = (v) => pg.evaluate(async (v) => {
+      const sc = document.getElementById('scrub'); sc.value = v; sc.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 500));
+      const cv = document.getElementById('screen'), c = cv.getContext('2d'), W = cv.width, H = cv.height, d = c.getImageData(0, 0, W, H).data;
+      let hot = 0, dark = 0, tot = 0, readout = 0;
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2]; tot++; if (y < H * 0.6 && r > 215 && g > 170 && b > 110) hot++; if (r + g + b < 60) dark++; if (y > H * 0.33 && y < H * 0.5 && x < W * 0.5 && r > 225 && g > 225 && b > 225) readout++; }
+      return { hot, dark: dark / tot, readout };
+    }, v);
+    for (const mode of ['3d', '2d']) {
+      await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(150);
+      await pg.evaluate((mode) => { const bs = [...document.querySelectorAll('#styleGrid button')]; const b = bs.find((x) => (mode === '3d' ? /3D/i.test(x.textContent) : !/3D/i.test(x.textContent))); b && b.click(); }, mode);
+      await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(400);
+      const a = await px(30), v = await px(690), f = await px(990);
+      note(a.hot > 150, `${mode}: the black hole's glowing ring is drawn (${a.hot} hot pixels)`);
+      note(a.readout > 40, `${mode}: the documentary readout text is drawn (${a.readout} white pixels)`);
+      note(v.hot > 150 && v.dark < 0.6, `${mode}: the vortex scene shows light streaks around a dark centre (${v.hot} hot, ${(v.dark * 100).toFixed(0)}% dark)`);
+      note(f.dark > 0.85 && f.dark > v.dark + 0.3, `${mode}: the last scene fades to black, leaving only the final subtitle (${(f.dark * 100).toFixed(0)}% dark)`);
+    }
+    await pg.evaluate(() => { const sc = document.getElementById('scrub'); sc.value = 0; sc.dispatchEvent(new Event('input', { bubbles: true })); });
+  }
+
   // PWA
   const sw = await pg.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
   note(sw, 'service worker active');
@@ -333,7 +369,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v3'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v4'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {
