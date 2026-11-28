@@ -19,7 +19,11 @@ export function platformInfo(nav = navigator, win = window) {
   const browser = edge ? 'edge' : samsung ? 'samsung' : opera ? 'opera' : firefox ? 'firefox' : safari ? 'safari' : /chrome|crios/i.test(ua) ? 'chrome' : 'other';
   let standalone = false;
   try { standalone = (win.matchMedia && win.matchMedia('(display-mode: standalone)').matches) || nav.standalone === true; } catch { /* old browser */ }
-  return { os, browser, standalone, ios, android, desktop: !ios && !android };
+  // The desktop app (Electron wrapper) adds this token to its user agent; an Android app made from the site opens it
+  // with an android-app:// referrer. Both count as "already installed".
+  let wrapped = /AIStoryStudioApp\//i.test(ua) || /\bElectron\//i.test(ua);
+  try { if (win.document && /^android-app:\/\//.test(win.document.referrer || '')) wrapped = true; } catch { /* ignore */ }
+  return { os, browser, standalone: standalone || wrapped, wrapped, ios, android, desktop: !ios && !android };
 }
 
 const STEPS = {

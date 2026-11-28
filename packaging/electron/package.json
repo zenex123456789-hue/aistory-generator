@@ -1,0 +1,83 @@
+{
+  "name": "ai-story-studio-desktop",
+  "productName": "AI Story Studio",
+  "version": "1.0.0",
+  "description": "Desktop app for AI Story Studio (a window around your deployed site)",
+  "author": "AI Story Studio",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "config": "node scripts/write-config.js",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.aistorystudio.desktop",
+    "productName": "AI Story Studio",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "config.js",
+      "app-config.json",
+      "pages/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "artifactName": "AI-Story-Studio-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "AI-Story-Studio-Setup-${version}-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.video"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "AudioVideo"
+    },
+    "portable": {
+      "artifactName": "AI-Story-Studio-Portable-${version}-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,78 @@
+# Builds the desktop apps (Windows .exe installer + portable, macOS .dmg, Linux AppImage) on GitHub's servers.
+# Run it from the Actions tab: "Build desktop apps" -> Run workflow -> paste your deployed site address.
+# The finished files appear under "Artifacts" on the run page (and on a Release if you tick "release").
+name: Build desktop apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Your deployed site, e.g. https://ai-story-studio.onrender.com'
+        required: true
+        type: string
+      release:
+        description: 'Also publish the files as a GitHub Release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, flag: --win }
+          - { name: macOS, os: macos-latest, flag: --mac }
+          - { name: Linux, os: ubuntu-latest, flag: --linux }
+    defaults:
+      run:
+        working-directory: packaging/electron
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Point the app at your site
+        env:
+          APP_URL: ${{ inputs.app_url }}
+        run: node scripts/write-config.js "$APP_URL"
+      - name: Install build tools
+        run: npm install --no-audit --no-fund
+      - name: Build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned build (no code-signing certificate)
+        run: npx electron-builder ${{ matrix.flag }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Story-Studio-${{ matrix.name }}
+          path: |
+            packaging/electron/dist/*.exe
+            packaging/electron/dist/*.dmg
+            packaging/electron/dist/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: ${{ inputs.release }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-${{ github.run_number }}
+          name: Desktop apps (build ${{ github.run_number }})
+          files: files/*
+          fail_on_unmatched_files: true

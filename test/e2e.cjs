@@ -268,6 +268,26 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       note(!(await p.isVisible('#installBanner')), 'Installed app window: no install banner');
       await c.close();
     }
+    // the desktop app (Electron wrapper) and the Android app made from the site count as installed too
+    {
+      const c = await b.newContext({ viewport: { width: 1280, height: 800 }, userAgent: DESKTOP + ' Electron/33.2.0 AIStoryStudioApp/1.0.0' });
+      const p = await c.newPage();
+      await p.goto(base, { waitUntil: 'load' }); await p.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+      note(!(await p.isVisible('#installBanner')), 'Desktop app (Electron wrapper): no install banner');
+      await p.click('#settingsBtn'); await p.click('#installHowBtn');
+      note(/already using the installed app/.test(await p.textContent('#installLead')), 'Desktop app: dialog says it is already the installed app');
+      await c.close();
+    }
+    await mk({ userAgent: ANDROID, isMobile: true, hasTouch: true }, async (p) => {
+      // Chrome only exposes the android-app:// referrer on a real phone, so check the detection with a fake window
+      const r = await p.evaluate(async (ua) => {
+        const { platformInfo } = await import('/js/install.js');
+        const nav = { userAgent: ua, platform: 'Linux armv81', maxTouchPoints: 5 };
+        const mm = () => ({ matches: false });
+        return { app: platformInfo(nav, { matchMedia: mm, document: { referrer: 'android-app://app.example.storystudio/' } }).standalone, web: platformInfo(nav, { matchMedia: mm, document: { referrer: 'https://www.google.com/' } }).standalone };
+      }, ANDROID);
+      note(r.app === true && r.web === false, 'Android app (opened from its icon, android-app:// referrer) counts as installed; a normal visit does not');
+    });
   }
 
   // desktop layout

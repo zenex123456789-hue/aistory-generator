@@ -55,7 +55,11 @@ AI Story Studio is a Progressive Web App, so the same site installs on every pla
 
 Firefox on computers can't install web apps. Once installed, the app opens in its own window with its own icon, the app files are cached so it reopens fast (and offline, though the AI and voices need the network), and long-pressing the icon offers a **New story** shortcut.
 
-**Native installers (.exe / .apk / App Store).** This repo ships the installable web app, not store packages. If you need those, wrap the deployed site: [PWABuilder](https://www.pwabuilder.com) generates a Windows package and an Android (Play Store) package from the manifest, and Capacitor or Electron can produce `.apk`, `.exe`/`.dmg` builds. The App Store needs an Apple Developer account ($99/year) and a Mac with Xcode.
+**Real installer files (.exe / .dmg / .AppImage / .apk).** These are built from your *deployed* site, so deploy first. See [`packaging/README.md`](packaging/README.md):
+
+- **Windows, Mac, Linux:** GitHub → **Actions → Build desktop apps → Run workflow**, paste your site address, and download the installers a few minutes later (unsigned, so the first launch shows a standard warning).
+- **Android:** [`packaging/android/README.md`](packaging/android/README.md) builds a signed `.apk`/`.aab` with PWABuilder in about five minutes; set `ANDROID_APP_ID` and `ANDROID_SHA256_FINGERPRINTS` on the server so it opens without a browser bar.
+- **iPhone:** an App Store app needs an Apple Developer account (US$99/year) and a Mac with Xcode. Until then, Add to Home Screen gives iPhone users the same app.
 
 ## AI-designed characters and backgrounds
 
@@ -87,6 +91,8 @@ node test/e2e.cjs http://localhost:3100 /tmp/e2e   # terminal 2: headless-Chrome
 ```
 
 `test/e2e.cjs` needs Playwright and Chrome installed; they are not project dependencies.
+
+`node test/packaging.test.js` checks the desktop wrapper (against a fake Electron), the build workflow and the Android asset-links endpoint. It needs nothing installed.
 
 ## Licences
 

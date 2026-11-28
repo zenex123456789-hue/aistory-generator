@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "mock": "node test/mock-ai.js",
-    "dev:mock": "node test/dev-with-mock.js"
+    "dev:mock": "node test/dev-with-mock.js",
+    "test:packaging": "node test/packaging.test.js"
   }
 }

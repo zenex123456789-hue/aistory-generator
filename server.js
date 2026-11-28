@@ -420,6 +420,21 @@ function serveStatic(req, res, pathname) {
   fs.createReadStream(file).pipe(res);
 }
 
+// Digital Asset Links: proves the Android app built from this site (via PWABuilder / Bubblewrap) belongs to it, so it
+// opens full screen with no browser URL bar. Set ANDROID_APP_ID (the package name, e.g. app.example.storystudio) and
+// ANDROID_SHA256_FINGERPRINTS (comma-separated SHA-256 signing-key fingerprints) on the server. Public information.
+function serveAssetLinks(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
+  const pkg = (process.env.ANDROID_APP_ID || '').trim();
+  const fps = (process.env.ANDROID_SHA256_FINGERPRINTS || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+  const okPkg = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(pkg);
+  const okFp = fps.length > 0 && fps.every((f) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f));
+  if (!okPkg || !okFp) throw new HttpError(404, 'Not found');
+  const body = JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: fps } }]);
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
@@ -433,6 +448,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const { pathname } = new URL(req.url, 'http://x');
     if (pathname.startsWith('/api/')) await handleApi(req, res, pathname);
+    else if (pathname === '/.well-known/assetlinks.json') serveAssetLinks(req, res);
     else serveStatic(req, res, pathname);
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
