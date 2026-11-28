@@ -21,6 +21,8 @@ const STORY = {
   ],
 };
 
+const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
+
 function reply(body) {
   return { id: 'mock', object: 'chat.completion', model: 'mock', choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(body) }, finish_reason: 'stop' }] };
 }
@@ -46,6 +48,19 @@ const server = http.createServer((req, res) => {
       const s = JSON.parse(JSON.stringify(STORY));
       if (/2D stick-figure/.test(usr)) s.title += ' (2D)';
       return json(200, reply(s));
+    }
+    // ElevenLabs text-to-speech stand-in: POST /v1/text-to-speech/<voice>?output_format=pcm_24000 -> raw 16-bit PCM
+    if (req.url === '/__eleven_stats') return json(200, elevenStats);
+    const fm = /^\/__eleven_fail\?code=(\d+)$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); return json(200, elevenStats); }
+    const em = /^\/v1\/text-to-speech\/([^/?]+)\?(.*)$/.exec(req.url);
+    if (em) {
+      if (req.headers['xi-api-key'] !== (process.env.MOCK_ELEVEN_KEY || 'eleven-test-key')) return json(401, { detail: { status: 'invalid_api_key' } });
+      if (elevenStats.fail || process.env.MOCK_ELEVEN_FAIL) return json(elevenStats.fail || Number(process.env.MOCK_ELEVEN_FAIL), { detail: { status: 'mock_failure' } });
+      let b; try { b = JSON.parse(data); } catch { return json(400, {}); }
+      elevenStats.calls++; elevenStats.chars += (b.text || '').length; elevenStats.last = { voice: decodeURIComponent(em[1]), query: em[2], model: b.model_id, text: b.text };
+      const n = 36000, buf = Buffer.alloc(n * 2); // 1.5s tone
+      for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin(i / 24000 * 2 * Math.PI * 330) * 3000 * Math.min(1, i / 800, (n - i) / 800)), i * 2);
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); return res.end(buf);
     }
     if (/:generateContent$/.test(req.url)) {
       if (req.headers['x-goog-api-key'] !== (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });

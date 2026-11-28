@@ -11,6 +11,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
@@ -36,17 +37,24 @@ const CFG = {
   host: process.env.HOST || '0.0.0.0',
   ttsModel: process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts',
   ttsEnabled: process.env.TTS_ENABLED !== '0',
+  elevenKey: process.env.ELEVENLABS_API_KEY || '',
+  elevenModel: process.env.ELEVENLABS_MODEL || 'eleven_flash_v2_5',
+  elevenBase: (process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io').replace(/\/+$/, ''),
+  elevenCharsPerHour: Number(process.env.ELEVEN_CHARS_PER_HOUR) || 40000, // protects your ElevenLabs credits
   perIp10min: Number(process.env.AI_RATE_PER_IP_10MIN) || 25,
   globalPerHour: Number(process.env.AI_GLOBAL_PER_HOUR) || 400,
 };
 CFG.ttsBase = (process.env.TTS_BASE_URL || CFG.base.replace(/\/openai$/, '')).replace(/\/+$/, '');
 CFG.aiReady = Boolean(CFG.base && CFG.model && CFG.key);
+CFG.elevenReady = Boolean(CFG.elevenKey);
 
 const LIB = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'library.json'), 'utf8'));
 
 function redact(s) {
   s = String(s);
-  return CFG.key ? s.split(CFG.key).join('***') : s;
+  if (CFG.key) s = s.split(CFG.key).join('***');
+  if (CFG.elevenKey) s = s.split(CFG.elevenKey).join('***');
+  return s;
 }
 
 // ---------- prompts ----------
@@ -191,12 +199,54 @@ function clientIp(req) {
   return (xf ? String(xf).split(',')[0].trim() : req.socket.remoteAddress) || 'unknown';
 }
 
+// ---------- ElevenLabs voice (optional) ----------
+// Output is raw 16-bit mono PCM @24kHz, the same shape the Gemini voice returns, so the client treats both alike.
+const elevenSpend = [];            // [{t, n}] characters spent in the last hour
+const elevenCache = new Map();     // key -> base64 PCM (small LRU, avoids paying twice for a replay)
+let elevenCacheBytes = 0;
+const ELEVEN_CACHE_MAX = 40 * 1024 * 1024;
+
+function elevenBudgetLeft() {
+  const now = Date.now();
+  while (elevenSpend.length && now - elevenSpend[0].t > 3600e3) elevenSpend.shift();
+  return CFG.elevenCharsPerHour - elevenSpend.reduce((a, e) => a + e.n, 0);
+}
+
+async function elevenSpeak(text, voice) {
+  const ckey = crypto.createHash('sha1').update(`${CFG.elevenModel}|${voice}|${text}`).digest('hex');
+  if (elevenCache.has(ckey)) { const v = elevenCache.get(ckey); elevenCache.delete(ckey); elevenCache.set(ckey, v); return v; }
+  if (text.length > elevenBudgetLeft()) throw new HttpError(429, 'The ElevenLabs voice budget is used up for now.', 'eleven_budget');
+  let r;
+  try {
+    r = await fetch(`${CFG.elevenBase}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=pcm_24000`, {
+      method: 'POST',
+      headers: { 'xi-api-key': CFG.elevenKey, 'Content-Type': 'application/json', Accept: 'application/octet-stream' },
+      body: JSON.stringify({ text, model_id: CFG.elevenModel }),
+      signal: AbortSignal.timeout(60000),
+    });
+  } catch (e) {
+    console.error('[eleven] network error:', redact(e && e.message));
+    throw new HttpError(502, 'ElevenLabs voice unreachable.', 'eleven_unreachable');
+  }
+  if (!r.ok) {
+    console.error('[eleven] upstream', r.status, redact(await r.text().catch(() => '')).slice(0, 300));
+    throw new HttpError(502, 'ElevenLabs voice failed.', 'eleven_error');
+  }
+  const pcm = Buffer.from(await r.arrayBuffer());
+  if (pcm.length < 2000) throw new HttpError(502, 'ElevenLabs voice returned no audio.', 'eleven_empty');
+  elevenSpend.push({ t: Date.now(), n: text.length }); // only successful (billed) calls count
+  const b64 = pcm.toString('base64');
+  elevenCache.set(ckey, b64); elevenCacheBytes += b64.length;
+  while (elevenCacheBytes > ELEVEN_CACHE_MAX && elevenCache.size) { const [k, v] = elevenCache.entries().next().value; elevenCache.delete(k); elevenCacheBytes -= v.length; }
+  return b64;
+}
+
 // ---------- API ----------
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 async function handleApi(req, res, pathname) {
   if (pathname === '/api/health' && req.method === 'GET') {
-    return send(res, 200, { ok: true, ai: CFG.aiReady, model: CFG.aiReady ? CFG.model : null, tts: CFG.aiReady && CFG.ttsEnabled });
+    return send(res, 200, { ok: true, ai: CFG.aiReady, model: CFG.aiReady ? CFG.model : null, tts: CFG.aiReady && CFG.ttsEnabled, eleven: CFG.elevenReady });
   }
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   const ip = clientIp(req);
@@ -240,6 +290,15 @@ async function handleApi(req, res, pathname) {
       { role: 'user', content: `Current script:\n${current}\n\nInstruction: ${instruction}` },
     ], { temperature: 0.7, maxTokens: 6000 });
     return send(res, 200, { script });
+  }
+
+  if (pathname === '/api/tts' && body.provider === 'eleven') {
+    if (!CFG.elevenReady) throw new HttpError(503, 'ElevenLabs voice is not available.', 'eleven_off');
+    if (!allow(ip, 'tts')) throw new HttpError(429, 'Too many voice requests. Try again in a few minutes.', 'rate');
+    const text = str(body.text, 600);
+    if (!text) throw new HttpError(400, 'No text to speak.');
+    const voice = LIB.elevenVoices.some(v => v.id === body.voice) ? body.voice : LIB.elevenVoices[0].id;
+    return send(res, 200, { pcm: await elevenSpeak(text, voice), sampleRate: 24000 });
   }
 
   if (pathname === '/api/tts') {

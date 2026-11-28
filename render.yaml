@@ -13,3 +13,6 @@ services:
         sync: false
       - key: OPENAI_COMPAT_API_KEY
         sync: false
+      # Optional: enables the ElevenLabs narration voices
+      - key: ELEVENLABS_API_KEY
+        sync: false

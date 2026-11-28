@@ -52,8 +52,9 @@ export class Studio {
     this.time = Math.min(this.time, Math.max(0, this.total - 0.001));
   }
 
-  voiceKey(text) { return `${(this.settings && this.settings.voiceId) || 'Kore'}|${text}`; }
-  voiceFor(text) { return this.settings && this.settings.voiceMode === 'ai' ? this.voiceBuffers.get(this.voiceKey(text)) || null : null; }
+  // Cloud voices (Gemini 'ai' or 'eleven') are cached per provider + voice + text.
+  voiceKey(text) { const s = this.settings || {}; return `${s.voiceMode}|${s.voiceId || ''}|${text}`; }
+  voiceFor(text) { const m = this.settings && this.settings.voiceMode; return m === 'ai' || m === 'eleven' ? this.voiceBuffers.get(this.voiceKey(text)) || null : null; }
 
   /** Generate AI narration for every scene (cached). Throws if the AI voice is unavailable. */
   async prepareVoices(onProgress) {
@@ -64,7 +65,7 @@ export class Studio {
     const worker = async () => {
       while (queue.length) {
         const text = queue.shift();
-        const r = await fetchTts(text, this.settings.voiceId);
+        const r = await fetchTts(text, this.settings.voiceId, this.settings.voiceMode === 'eleven' ? 'eleven' : 'gemini');
         this.audio.ensure();
         this.voiceBuffers.set(this.voiceKey(text), this.audio.decodePcm(r.pcm, r.sampleRate));
         done++; onProgress && onProgress(done, total);
@@ -106,7 +107,7 @@ export class Studio {
     if (!fresh) return;
     const a = this.audio, st = this.settings;
     if (st.sfx) a.sfx(sc.scene.sfx);
-    if (st.voiceMode === 'ai' && sc.buf) a.playVoice(sc.buf);
+    if ((st.voiceMode === 'ai' || st.voiceMode === 'eleven') && sc.buf) a.playVoice(sc.buf);
     else if (st.voiceMode === 'device' && !this.exporting) a.speak(sc.scene.text, { voice: st.deviceVoice, rate: st.rate || 1 });
   }
 

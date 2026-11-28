@@ -69,15 +69,18 @@
           <div class="swatches" id="accentRow"></div>
           <span class="lbl">Narration</span>
           <div class="grid2">
-            <div><label class="mini" for="voiceMode">Voice</label>
+            <div><label class="mini" for="voiceMode">Narrator</label>
               <select id="voiceMode">
-                <option value="ai">AI voice (included in video)</option>
-                <option value="device">Device voice (preview only)</option>
-                <option value="none">No voice (captions only)</option>
+                <option value="eleven" hidden disabled>ElevenLabs</option>
+                <option value="ai">Gemini AI</option>
+                <option value="device">Device voice</option>
+                <option value="none">No voice</option>
               </select></div>
-            <div id="voiceIdWrap"><label class="mini" for="voiceId">AI voice</label><select id="voiceId"></select></div>
+            <div id="elevenVoiceWrap" hidden><label class="mini" for="elevenVoice">Voice</label><select id="elevenVoice"></select></div>
+            <div id="voiceIdWrap"><label class="mini" for="voiceId">Voice</label><select id="voiceId"></select></div>
             <div id="deviceVoiceWrap" hidden><label class="mini" for="deviceVoice">Device voice</label><select id="deviceVoice"></select></div>
           </div>
+          <p class="mini" id="voiceHint" style="margin:10px 0 0">ElevenLabs and Gemini voices are recorded into the exported video. The device voice only plays in the preview.</p>
           <label class="mini" for="rate" style="margin-top:10px">Speed <b id="rateVal">1.0×</b> <small>(device voice &amp; timing)</small></label>
           <input type="range" id="rate" min="0.7" max="1.4" step="0.05" value="1">
           <label class="switch"><span>🎵 Background music</span><input type="checkbox" id="musicChk"></label>

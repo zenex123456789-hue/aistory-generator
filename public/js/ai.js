@@ -26,7 +26,7 @@ export async function health() {
 export const fetchIdeas = (topic) => post('/api/ideas', { topic }).then(d => d.ideas);
 export async function writeScript(idea, length, mode) { const d = await post('/api/script', { idea, length, mode }); return sanitizeScript(d.script, await loadLibrary()); }
 export async function reviseScript(script, instruction) { const d = await post('/api/revise', { script: stripForAI(script), instruction }); return sanitizeScript(d.script, await loadLibrary()); }
-export const fetchTts = (text, voice) => post('/api/tts', { text, voice }, 60000);
+export const fetchTts = (text, voice, provider = 'gemini') => post('/api/tts', { text, voice, provider }, 60000);
 
 function stripForAI(s) { return { title: s.title, cast: s.cast, scenes: s.scenes.map(({ id, ...r }) => r) }; }
 

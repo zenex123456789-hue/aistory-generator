@@ -24,7 +24,7 @@ const STYLES = [
 ];
 const STYLE_BY_ID = Object.fromEntries(STYLES.map((s) => [s.id, s]));
 const ACCENTS = ['#ffd23f', '#ffffff', '#7be7ff', '#ff7ab8', '#9dff7a', '#ff9a3d'];
-const DEFAULTS = { theme: 'system', length: 'medium', styleId: '3d-day', captionStyle: 'word', accent: '#ffd23f', voiceMode: 'ai', voiceId: 'Kore', deviceVoice: '', rate: 1, music: true, sfx: true, quality: '720' };
+const DEFAULTS = { theme: 'system', length: 'medium', styleId: '3d-day', captionStyle: 'word', accent: '#ffd23f', voiceMode: 'ai', voiceId: 'Kore', elevenVoice: 'TX3LPaxmHKxFdv7VOQHJ', voiceChosen: false, deviceVoice: '', rate: 1, music: true, sfx: true, quality: '720' };
 const KEY_S = 'ass.settings.v1', KEY_P = 'ass.project.v1';
 
 // ---------- state ----------
@@ -37,7 +37,8 @@ let activeScene = 0, deferredInstall = null;
 const saveSettings = () => store(KEY_S, settings);
 let saveTimer = null;
 const saveProject = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store(KEY_P, project), 250); };
-const S = () => ({ ...settings, style: STYLE_BY_ID[settings.styleId] });
+// The studio only needs one voiceId: the one that belongs to the active voice mode.
+const S = () => ({ ...settings, voiceId: settings.voiceMode === 'eleven' ? settings.elevenVoice : settings.voiceId, style: STYLE_BY_ID[settings.styleId] });
 
 // ---------- toast ----------
 let toastTimer = null;
@@ -103,6 +104,7 @@ function renderAccent() {
 function syncVoiceUI() {
   $('voiceMode').value = settings.voiceMode;
   $('voiceIdWrap').hidden = settings.voiceMode !== 'ai';
+  $('elevenVoiceWrap').hidden = settings.voiceMode !== 'eleven';
   $('deviceVoiceWrap').hidden = settings.voiceMode !== 'device';
   $('rateVal').textContent = Number(settings.rate).toFixed(2).replace(/0$/, '') + '×';
   $('rate').value = settings.rate;
@@ -311,19 +313,30 @@ function wireScenes() {
 }
 
 // ---------- playback & export ----------
+const VOICE_NAME = { eleven: 'ElevenLabs voice', ai: 'Gemini AI voice' };
+const cloudVoice = (m) => m === 'eleven' || m === 'ai';
+const voiceAvailable = (m) => (m === 'eleven' ? !!info.eleven : m === 'ai' ? !!info.tts : true);
+
+/** Makes sure narration audio exists for the chosen voice. If a cloud voice fails it falls back
+ *  ElevenLabs -> Gemini -> device voice (for this session only, so the saved choice is kept). */
 async function ensureVoices() {
-  if (settings.voiceMode !== 'ai') return true;
-  if (!info.tts) { settings.voiceMode = 'device'; saveSettings(); syncVoiceUI(); refresh(); toast('AI voice isn’t available right now. Using your device voice (it can’t be recorded into the exported video).', 'err'); return false; }
-  const missing = project.scenes.some((s) => !studio.voiceBuffers.has(studio.voiceKey(s.text)));
-  if (!missing) return true;
-  try {
-    showStageMsg('<div><span class="spin"></span><div>Preparing the AI narration…</div></div>');
-    await studio.prepareVoices((d, t) => showStageMsg(`<div><span class="spin"></span><div>Preparing the AI narration… ${d}/${t}</div></div>`));
-    hideStageMsg(); updateTimeUI(studio.time, studio.total); return true;
-  } catch (e) {
-    hideStageMsg(); settings.voiceMode = 'device'; saveSettings(); syncVoiceUI(); refresh();
-    toast('AI voice failed (' + e.message + '). Using your device voice for preview; it won’t be in the exported video.', 'err'); return false;
+  while (cloudVoice(settings.voiceMode)) {
+    const mode = settings.voiceMode;
+    let reason = 'not available right now';
+    if (voiceAvailable(mode)) {
+      if (!project.scenes.some((s) => !studio.voiceBuffers.has(studio.voiceKey(s.text)))) return true;
+      try {
+        const msg = (d, t) => showStageMsg(`<div><span class="spin"></span><div>Preparing the narration…${t ? ` ${d}/${t}` : ''}</div></div>`);
+        msg(0, 0);
+        await studio.prepareVoices(msg);
+        hideStageMsg(); updateTimeUI(studio.time, studio.total); return true;
+      } catch (e) { hideStageMsg(); reason = e.message || 'failed'; }
+    }
+    const next = mode === 'eleven' && info.tts ? 'ai' : 'device';
+    settings.voiceMode = next; syncVoiceUI(); refresh();
+    toast(`${VOICE_NAME[mode]} isn’t working (${reason}). ` + (next === 'ai' ? 'Trying the Gemini AI voice instead.' : 'Using your device voice for the preview; it can’t be recorded into the exported video.'), 'err');
   }
+  return false;
 }
 
 async function togglePlay(forcePlay) {
@@ -372,7 +385,7 @@ async function doExport() {
 
 // ---------- settings dialog / PWA ----------
 function openSettings() {
-  $('aiInfo').textContent = info.ai ? `Connected: ${info.model}. The AI runs on this app’s server, so nobody needs to enter a key.` : 'The AI is not connected on this server right now. You can still make basic drafts offline.';
+  $('aiInfo').textContent = (info.ai ? `Story AI connected (${info.model}). ` : 'The story AI is not connected on this server right now. You can still make basic drafts offline. ') + (info.eleven ? 'ElevenLabs narration is available. ' : '') + 'Everything runs on this app’s server, so nobody needs to enter a key.';
   applyTheme();
   const dlg = $('settingsDlg'); dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
 }
@@ -402,7 +415,11 @@ async function init() {
   renderAccent();
   $('accentRow').addEventListener('click', (e) => { const b = e.target.closest('.swatch'); if (!b) return; settings.accent = b.dataset.c; saveSettings(); renderAccent(); refresh(); });
   $('voiceId').innerHTML = lib.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join(''); $('voiceId').value = settings.voiceId;
-  $('voiceMode').onchange = (e) => { settings.voiceMode = e.target.value; saveSettings(); syncVoiceUI(); refresh(); };
+  $('elevenVoice').innerHTML = lib.elevenVoices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join('');
+  if (!lib.elevenVoices.some((v) => v.id === settings.elevenVoice)) settings.elevenVoice = lib.elevenVoices[0].id;
+  $('elevenVoice').value = settings.elevenVoice;
+  $('elevenVoice').onchange = (e) => { settings.elevenVoice = e.target.value; saveSettings(); refresh(); };
+  $('voiceMode').onchange = (e) => { settings.voiceMode = e.target.value; settings.voiceChosen = true; saveSettings(); syncVoiceUI(); refresh(); };
   $('voiceId').onchange = (e) => { settings.voiceId = e.target.value; saveSettings(); refresh(); };
   $('deviceVoice').onchange = (e) => { settings.deviceVoice = e.target.value; saveSettings(); };
   $('rate').oninput = (e) => { settings.rate = Number(e.target.value); saveSettings(); syncVoiceUI(); refresh(); };
@@ -455,7 +472,12 @@ async function init() {
   // status pill
   info = await health();
   const pill = $('aiStatus'); pill.querySelector('.dot').className = 'dot ' + (info.ai ? 'ok' : 'bad'); pill.querySelector('span').textContent = info.ai ? 'AI ready' : 'AI offline';
-  if (!info.ai) { settings.voiceMode = settings.voiceMode === 'ai' ? 'device' : settings.voiceMode; syncVoiceUI(); }
+  // ElevenLabs only shows up when the server has a key for it; it is the default until the user picks something else.
+  const elevenOpt = $('voiceMode').querySelector('[value="eleven"]'); elevenOpt.hidden = elevenOpt.disabled = !info.eleven;
+  if (info.eleven && !settings.voiceChosen) settings.voiceMode = 'eleven';
+  if (!info.eleven && settings.voiceMode === 'eleven') settings.voiceMode = 'ai';
+  if (!info.tts && settings.voiceMode === 'ai') settings.voiceMode = info.eleven ? 'eleven' : 'device';
+  syncVoiceUI(); refresh();
   surprise();
   document.documentElement.dataset.ready = '1';
   drawThumbs();

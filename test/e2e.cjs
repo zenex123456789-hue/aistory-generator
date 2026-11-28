@@ -99,6 +99,27 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   await pg.screenshot({ path: path.join(out, '07-playing.png') });
   await pg.click('#playBtn');
 
+  // ElevenLabs voice: offered, picker works, narration is fetched with the chosen voice
+  const MOCK = 'http://localhost:4010';
+  const stats = async () => (await fetch(MOCK + '/__eleven_stats')).json();
+  await pg.click('#nav button[data-view="create"]');
+  note(await pg.evaluate(() => !document.querySelector('#voiceMode [value="eleven"]').disabled), 'ElevenLabs option is offered when the server has a key');
+  await pg.selectOption('#voiceMode', 'eleven');
+  note(await pg.isVisible('#elevenVoiceWrap') && !(await pg.isVisible('#voiceIdWrap')), 'ElevenLabs picker replaces the Gemini picker');
+  await pg.selectOption('#elevenVoice', 'JBFqnCBsd6RMkjVDRZzb');
+  await pg.click('#nav button[data-view="preview"]');
+  await pg.click('#playBtn');
+  await pg.waitForFunction(() => document.getElementById('playBtn').textContent.trim() === '⏸', null, { timeout: 20000 }).catch(() => {});
+  await pg.waitForTimeout(1500);
+  const es = await stats();
+  note(es.calls >= 1 && es.last && es.last.voice === 'JBFqnCBsd6RMkjVDRZzb' && es.last.query === 'output_format=pcm_24000', `ElevenLabs narration fetched with chosen voice (${es.calls} calls)`);
+  await pg.click('#playBtn');
+
+  // export with ONLY the narration audible (music + sfx off) and check the file really has voice in it
+  await pg.click('#nav button[data-view="create"]');
+  await pg.evaluate(() => { for (const id of ['musicChk', 'sfxChk']) { const c = document.getElementById(id); if (c.checked) c.click(); } });
+  await pg.click('#nav button[data-view="preview"]');
+
   // export (short story for speed)
   const mime = await pg.evaluate(() => ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].map((m) => m + '=' + (window.MediaRecorder && MediaRecorder.isTypeSupported(m))).join(' | '));
   console.log('MediaRecorder support:', mime);
@@ -109,6 +130,12 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   const b64 = await pg.evaluate(async () => { const bl = window.__blobs[window.__blobs.length - 1]; if (!bl) return ''; const buf = new Uint8Array(await bl.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return btoa(s); });
   if (b64) { const ext = (await pg.getAttribute('#dlBtn', 'download')).split('.').pop(); fs.writeFileSync(path.join(out, 'export.' + ext), Buffer.from(b64, 'base64')); }
   await pg.waitForTimeout(1500);
+  {
+    const { spawnSync } = require('child_process'); const f = fs.readdirSync(out).find((n) => n.startsWith('export.'));
+    const r = spawnSync('ffmpeg', ['-hide_banner', '-i', path.join(out, f), '-af', 'volumedetect', '-vn', '-f', 'null', '-'], { encoding: 'utf8' });
+    const m = /mean_volume: (-?[\d.]+) dB/.exec(r.stderr || '');
+    note(!!m && Number(m[1]) > -50, `exported video has audible narration (mean volume ${m ? m[1] : 'n/a'} dB, music+sfx off)`);
+  }
   const res = await pg.evaluate(async () => {
     const v = document.getElementById('resultVideo'); const a = document.getElementById('dlBtn');
     if (!a.href) return null;
@@ -126,6 +153,18 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   note(await pg.evaluate(() => document.getElementById('settingsDlg').open), 'settings dialog opens');
   await pg.click('#closeSettings');
 
+  // ElevenLabs failure -> falls back to the Gemini voice instead of breaking
+  await fetch(MOCK + '/__eleven_fail?code=500');
+  await pg.click('#nav button[data-view="create"]');
+  await pg.selectOption('#elevenVoice', 'pNInz6obpgDQGcFmaJgB'); // a voice nothing has cached yet
+  await pg.click('#nav button[data-view="preview"]');
+  await pg.click('#playBtn');
+  await pg.waitForFunction(() => document.getElementById('voiceMode').value === 'ai', null, { timeout: 20000 }).then(() => note(true, 'ElevenLabs failure falls back to the Gemini voice'), () => note(false, 'no fallback after ElevenLabs failure'));
+  await pg.waitForTimeout(800);
+  note((await pg.textContent('#playBtn')).trim() === '⏸', 'playback still starts after the fallback');
+  await pg.click('#playBtn');
+  await fetch(MOCK + '/__eleven_fail?code=0');
+
   // PWA
   const sw = await pg.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
   note(sw, 'service worker active');
@@ -137,7 +176,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   await pg.waitForTimeout(400);
   await pg.screenshot({ path: path.join(out, '10-desktop.png') });
 
-  const ign = (e) => /favicon|reqfail: blob:/.test(e); // aborted blob media range requests are normal
+  const ign = (e) => /favicon|reqfail: blob:|502 \(Bad Gateway\)/.test(e); /* 502s are the deliberate ElevenLabs-failure test */ void 0; // aborted blob media range requests are normal
   const real = errors.filter((e) => !ign(e));
   note(real.length === 0, 'no console/page errors' + (real.length ? ': ' + real.join(' || ') : ''));
   await b.close();

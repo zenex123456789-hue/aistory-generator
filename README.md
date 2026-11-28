@@ -4,7 +4,7 @@ Type a story idea, get a vertical (9:16) narrated video with captions, music and
 
 - **8 designs**: 3D low-poly (day, golden hour, night, AI picks) and 2D stick figure (same four looks).
 - **3D low-poly scenes** with blocky characters, crowds, long sunset shadows and a "dancing wall shadow" effect for café and room scenes.
-- **Built-in AI**: the story writer and the narrator voice run on this app's server, so everyone who opens the app can use them without typing a key.
+- **Built-in AI**: the story writer and the narrator voices (ElevenLabs and Gemini) run on this app's server, so everyone who opens the app can use them without typing a key.
 - **Dark / light / system** theme.
 - **Installable app (PWA)** on Android, iPhone and desktop. Works in any modern browser.
 - No npm dependencies. The server is one Node file; the video engine is plain WebGL + Canvas.
@@ -20,12 +20,15 @@ Set these three variables on your host:
 | `OPENAI_COMPAT_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | `OPENAI_COMPAT_MODEL` | `gemini-3.5-flash-lite` |
 | `OPENAI_COMPAT_API_KEY` | your key |
+| `ELEVENLABS_API_KEY` | *(optional)* your ElevenLabs key. When set, ElevenLabs becomes the default narrator |
 
 **Render (free plan):** New + → Blueprint → select this repo. `render.yaml` and the `Dockerfile` do the rest; Render asks you for the three values. Any host that runs Node 18+ or Docker works too (Railway, Fly.io, a VPS): start command `node server.js`, port from `PORT`.
 
 Open the URL it gives you on a phone or PC. That URL is what you share.
 
-Optional tuning: `AI_RATE_PER_IP_10MIN` (default 25) and `AI_GLOBAL_PER_HOUR` (default 400) cap how much of your key the public can use. `TTS_MODEL` can override the voice model (default `gemini-2.5-flash-preview-tts`).
+Optional tuning: `AI_RATE_PER_IP_10MIN` (default 25) and `AI_GLOBAL_PER_HOUR` (default 400) cap how much of your key the public can use. `TTS_MODEL` can override the Gemini voice model (default `gemini-2.5-flash-preview-tts`).
+
+**ElevenLabs credits:** every narrated line costs characters from your ElevenLabs plan. `ELEVEN_CHARS_PER_HOUR` (default 40000) caps what the whole app may spend per hour; when it is used up, or ElevenLabs errors, the app quietly switches to the Gemini voice. Repeated lines are cached on the server so replays don't cost twice. `ELEVENLABS_MODEL` (default `eleven_flash_v2_5`, the cheapest) can be changed, for example to `eleven_multilingual_v2` for higher quality.
 
 ### Why the server sits in the middle
 The browser only talks to `/api/ideas`, `/api/script`, `/api/revise` and `/api/tts`. These are fixed-purpose endpoints with their own prompts, size limits and rate limits, not a generic chat proxy, so the shared key can't be used as a free general chatbot.
@@ -53,7 +56,7 @@ No key handy? Try everything against a built-in fake AI: `npm run dev:mock`.
 ## Limitations (please read)
 
 - Export records the video **in real time** in your browser, so a 40-second story takes about 40 seconds and the tab must stay open. Output is MP4 where the browser supports it (Safari, recent Chrome), otherwise WebM. Some WebM files show no length in a few players.
-- The **AI voice** is recorded into the video. The **device voice** (your phone's built-in voice) can be heard in the preview but browsers can't record it, so a video exported with the device voice has music and effects only. If the AI voice is unavailable the app switches to the device voice and tells you.
+- The **ElevenLabs and Gemini voices** are recorded into the video. The **device voice** (your phone's built-in voice) can be heard in the preview but browsers can't record it, so a video exported with the device voice has music and effects only. If the AI voice is unavailable the app switches to the device voice and tells you.
 - 3D needs WebGL. If a device has no WebGL the app falls back to the 2D designs.
 - Rate limits are kept in memory, so they reset when the server restarts, and are per server instance.
 
