@@ -384,8 +384,14 @@ async function handleApi(req, res, pathname) {
       throw new HttpError(502, 'AI voice unreachable.', 'tts_unreachable');
     }
     if (!r.ok) {
-      console.error('[tts] upstream', r.status, redact(await r.text().catch(() => '')).slice(0, 300));
-      if (r.status === 429) throw new HttpError(502, 'The Gemini voice is rate-limited right now (free Google keys allow only a few voice requests per minute). Try again in a minute.', 'tts_rate');
+      const raw = redact(await r.text().catch(() => ''));
+      console.error('[tts] upstream', r.status, raw.slice(0, 300));
+      if (r.status === 429) {
+        const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(raw); // Google says how long to wait, e.g. "23s"
+        const wait = Math.min(60, Math.max(1, Math.ceil(m ? Number(m[1]) : 20)));
+        const e = new HttpError(502, 'The Gemini voice is rate-limited right now (free Google keys allow only a few voice requests per minute). Try again in a minute.', 'tts_rate');
+        e.retryAfter = wait; throw e;
+      }
       if (r.status === 403 || r.status === 401) throw new HttpError(502, 'The Google key is not allowed to use the voice model.', 'tts_key');
       throw new HttpError(502, `AI voice failed (HTTP ${r.status}).`, 'tts_error');
     }
@@ -482,7 +488,7 @@ const server = http.createServer(async (req, res) => {
     if (!(e instanceof HttpError)) console.error('[server]', redact(e && e.stack || e));
     if (res.headersSent) return res.end();
     const isApi = String(req.url).startsWith('/api/');
-    if (isApi) send(res, status, { error: e instanceof HttpError ? e.message : 'Server error', code: e.code || 'error' });
+    if (isApi) send(res, status, { error: e instanceof HttpError ? e.message : 'Server error', code: e.code || 'error', ...(e.retryAfter ? { retryAfter: e.retryAfter } : {}) });
     else { res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(status === 404 ? 'Not found' : 'Error'); }
   }
 });

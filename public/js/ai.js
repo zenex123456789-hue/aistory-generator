@@ -18,7 +18,7 @@ async function post(path, body, ms = 90000) {
   } finally { clearTimeout(timer); }
   let data = {};
   try { data = await res.json(); } catch { /* non-JSON error page */ }
-  if (!res.ok) { const err = new Error(data.error || `Request failed (${res.status})`); err.code = data.code; err.status = res.status; throw err; }
+  if (!res.ok) { const err = new Error(data.error || `Request failed (${res.status})`); err.code = data.code; err.status = res.status; if (data.retryAfter) err.retryAfter = data.retryAfter; throw err; }
   return data;
 }
 

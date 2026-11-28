@@ -31,7 +31,7 @@ const STORY = {
 };
 
 const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
-let lastRevise = '', lastPrompt = '', failCode = 0;
+let lastRevise = '', lastPrompt = '', failCode = 0, ttsRate = { n: 0, delay: 1 }, ttsCalls = 0;
 
 function reply(body) {
   return { id: 'mock', object: 'chat.completion', model: 'mock', choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(body) }, finish_reason: 'stop' }] };
@@ -76,6 +76,8 @@ const server = http.createServer((req, res) => {
     // ElevenLabs text-to-speech stand-in: POST /v1/text-to-speech/<voice>?output_format=pcm_24000 -> raw 16-bit PCM
     if (req.url === '/__eleven_stats') return json(200, elevenStats);
     { const fm2 = /^\/__fail\?code=(\d+)$/.exec(req.url); if (fm2) { failCode = Number(fm2[1]); return json(200, { failCode }); } }
+    { const tr = /^\/__tts_rate\?n=(\d+)&delay=(\d+)$/.exec(req.url); if (tr) { ttsRate = { n: Number(tr[1]), delay: Number(tr[2]) }; ttsCalls = 0; return json(200, ttsRate); } }
+    if (req.url === '/__tts_calls') return json(200, { calls: ttsCalls });
     if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise });
     const fm = /^\/__eleven_fail\?code=(\d+)(?:&status=(\w+))?$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); elevenStats.status = fm[2] || ''; return json(200, elevenStats); }
     const em = /^\/v1\/text-to-speech\/([^/?]+)\?(.*)$/.exec(req.url);
@@ -89,6 +91,8 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); return res.end(buf);
     }
     if (/:generateContent$/.test(req.url)) {
+      ttsCalls++;
+      if (ttsRate.n > 0) { ttsRate.n--; return json(429, { error: { code: 429, message: 'Quota exceeded', status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: ttsRate.delay + 's' }] } }); }
       if (failCode) return json(failCode, { error: { message: 'mock failure' } });
       if (req.headers['x-goog-api-key'] !== (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });
       // 1.2s of a soft tone as 16-bit PCM @24kHz

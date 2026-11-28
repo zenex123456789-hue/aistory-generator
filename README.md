@@ -84,7 +84,7 @@ The same description is drawn by both the 3D and the 2D renderer (`public/js/sce
 Open **Settings → Test the voices**. It tries each voice once and says what is wrong in plain words. Common causes:
 
 - **ElevenLabs free plan:** ElevenLabs can block free accounts when requests come from a server (the error is "detected unusual activity"). [Their help page](https://elevenlabs.io/docs/help-center/account/general/what-does-unusual-activity-detected-free-tier-usage-disabled-if-you-are-using-proxy-vpn-you-might-need-to-purchase-a-paid-plan-to-not-trigger-our-abuse-detectors-mean) says paid plans are not affected; the cheapest is about US$5 a month. Voice Library voices also need a paid plan through the API.
-- **Gemini voice:** free Google keys allow only a few voice requests per minute, so a long video can hit the limit. Wait a minute and press play again.
+- **Gemini voice:** it uses the same Google key as the story AI (`OPENAI_COMPAT_API_KEY`), so there is nothing extra to set up; pick **Gemini AI** under Narrator. Free Google keys allow only a few voice requests per minute, so the app asks for one scene at a time and, when Google says "slow down", shows *Waiting Ns…* and retries (up to about 2½ minutes) instead of giving up. For long videos, turn on billing for the key's project in Google AI Studio (Projects → Set up billing) to get much higher limits.
 - If both voices fail, the app falls back to your device voice, which plays in the preview but **cannot be recorded into the exported video**. Fix a cloud voice (or choose *No voice* for captions only) before you export.
 
 ## Limitations (please read)

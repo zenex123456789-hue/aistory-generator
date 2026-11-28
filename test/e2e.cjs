@@ -225,6 +225,25 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await pg.click('#closeSettings');
   }
 
+  // A rate-limited Gemini voice is waited out and retried, not dropped
+  {
+    await pg.click('#nav button[data-view="create"]');
+    await pg.selectOption('#voiceMode', 'ai');
+    // a Gemini voice no earlier step used, so nothing is cached and the scenes really hit the (rate-limited) upstream
+    await pg.evaluate(() => { const sel = document.getElementById('voiceId'); sel.value = sel.options[sel.options.length - 1].value; sel.dispatchEvent(new Event('change')); });
+    await pg.click('#nav button[data-view="preview"]');
+    await fetch(MOCK + '/__tts_rate?n=2&delay=1');
+    await pg.click('#playBtn');
+    const sawWait = await pg.waitForFunction(() => /rate-limited\. Waiting/.test(document.getElementById('stageMsg').textContent), null, { timeout: 15000 }).then(() => true, () => false);
+    note(sawWait, 'a rate-limited Gemini voice shows "Waiting Ns…" instead of failing');
+    await pg.waitForFunction(() => document.getElementById('playBtn').textContent.trim() === '⏸', null, { timeout: 60000 }).then(() => note(true, 'after waiting, the Gemini voice is ready and playback starts'), () => note(false, 'playback never started after the rate limit'));
+    note(await pg.evaluate(() => document.getElementById('voiceMode').value === 'ai'), 'the voice stays on Gemini (no drop to the device voice)');
+    const calls = (await (await fetch(MOCK + '/__tts_calls')).json()).calls;
+    note(calls >= 3, `the app retried the rate-limited scenes (${calls} voice requests)`);
+    await pg.click('#playBtn');
+    await fetch(MOCK + '/__tts_rate?n=0&delay=1');
+  }
+
   // PWA
   const sw = await pg.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
   note(sw, 'service worker active');

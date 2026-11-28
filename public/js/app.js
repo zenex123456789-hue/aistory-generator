@@ -434,7 +434,7 @@ async function ensureVoices() {
     if (voiceAvailable(mode)) {
       if (!project.scenes.some((s) => !studio.voiceBuffers.has(studio.voiceKey(s.text)))) return true;
       try {
-        const msg = (d, t) => showStageMsg(`<div><span class="spin"></span><div>Preparing the narration…${t ? ` ${d}/${t}` : ''}</div></div>`);
+        const msg = (d, t, note) => showStageMsg(`<div><span class="spin"></span><div>Preparing the narration…${t ? ` ${d}/${t}` : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</div></div>`);
         msg(0, 0);
         await studio.prepareVoices(msg);
         hideStageMsg(); updateTimeUI(studio.time, studio.total); return true;

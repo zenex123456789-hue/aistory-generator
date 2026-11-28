@@ -62,16 +62,32 @@ export class Studio {
     let done = 0; const total = need.length;
     onProgress && onProgress(0, total);
     const queue = need.slice();
+    const eleven = this.settings.voiceMode === 'eleven';
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    let waited = 0; // total seconds spent waiting for a rate limit during this run
+    // A rate-limited Gemini voice (free Google keys allow only a few requests a minute) is waited out and retried
+    // instead of failing straight away. Scenes that are already done stay saved if it finally gives up.
+    const speak = async (text) => {
+      for (let attempt = 0; ; attempt++) {
+        try { return await fetchTts(text, this.settings.voiceId, eleven ? 'eleven' : 'gemini'); }
+        catch (e) {
+          if (e.code !== 'tts_rate' || attempt >= 4 || waited + (e.retryAfter || 20) > 150) throw e;
+          const wait = e.retryAfter || 20;
+          for (let left = wait; left > 0; left--) { onProgress && onProgress(done, total, `The Gemini voice is rate-limited. Waiting ${left}s…`); await sleep(1000); }
+          waited += wait;
+        }
+      }
+    };
     const worker = async () => {
       while (queue.length) {
         const text = queue.shift();
-        const r = await fetchTts(text, this.settings.voiceId, this.settings.voiceMode === 'eleven' ? 'eleven' : 'gemini');
+        const r = await speak(text);
         this.audio.ensure();
         this.voiceBuffers.set(this.voiceKey(text), this.audio.decodePcm(r.pcm, r.sampleRate));
         done++; onProgress && onProgress(done, total);
       }
     };
-    await Promise.all([worker(), worker()]);
+    await Promise.all(eleven ? [worker(), worker()] : [worker()]); // Gemini one at a time: gentler on its limit
     this.load(this.project, this.settings);
   }
 
