@@ -1,7 +1,7 @@
 {
   "name": "AI Story Studio",
   "short_name": "Story Studio",
-  "description": "Turn an idea into a vertical story video. The AI designs the characters and backgrounds, writes the story and narrates it. 3D low-poly or 2D stick-figure.",
+  "description": "Turn any idea into a vertical video. Describe a story, explainer, ad or joke; the AI designs the characters and backgrounds, writes it and narrates it. Then chat to change it. 3D low-poly or 2D.",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",

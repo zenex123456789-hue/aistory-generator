@@ -106,7 +106,8 @@ export function sanitizeScript(raw, lib) {
     return out;
   }).filter(s => s.text);
   if (!scenes.length) throw new Error('The AI did not return any scenes. Try again.');
-  return { title: txt(raw.title, 80, 'My story'), cast, scenes };
+  const format = String(raw.format || '').toLowerCase().replace(/[^a-z\- ]/g, '').trim().slice(0, 24);
+  return { title: txt(raw.title, 80, 'My video'), format, note: txt(raw.note, 240), cast, scenes };
 }
 
 // ---------- offline fallback (used only if the AI can't be reached) ----------

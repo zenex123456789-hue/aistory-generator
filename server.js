@@ -66,6 +66,8 @@ const LENGTHS = {
 
 const SHAPE = `{
   "title": "short catchy title",
+  "format": "story",
+  "note": "one friendly sentence to the user: what you made and one thing they could ask you to change",
   "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "",
     "design": { "height": 1, "build": 1, "headSize": 1, "outfit": "hoodie", "bottoms": "pants", "accent": "#ffd23f", "shoes": "#ffffff", "parts": [] } } ],
   "places": { "p1": { "name": "Mossy valley", "light": "day", "sky": ["#3b8be0", "#cfeaff"], "ground": { "color": "#6fbf5a", "kind": "plain" },
@@ -128,9 +130,17 @@ function artGuide() {
 }
 
 function scriptSystemPrompt(sceneCount, lengthLabel) {
-  return `You are a viral short-form video director. Turn the user's idea into a vertical story video script (TikTok / Reels / Shorts) as ONE JSON object and nothing else - no markdown, no commentary.
+  return `You are a creative director for short vertical videos (TikTok / Reels / Shorts). The user types ANY idea or request, the way they would chat with an assistant: a story, a funny skit, an explainer ("how does X work"), a how-to, a product ad, a list of facts, a motivational clip, a news-style report, a mood piece, or a short instruction such as "a robot teaches a cat to cook, night time, in Spanish". Work out what they want, choose the best format, and answer with ONE JSON object and nothing else - no markdown, no commentary.
 
-The videos are narrated stories played over simple animated characters: a punchy hook in the first line, a scene change every 2-5 seconds, an escalation, and a twist or satisfying payoff at the end. Narration is what the narrator says out loud and what appears as on-screen captions: one or two short sentences per scene, 6-18 words, conversational, no stage directions, no emojis, no scene numbers.
+The videos are narrated scenes played over animated characters and AI-designed backgrounds. Narration is what the narrator says out loud and what appears as on-screen captions: one or two short sentences per scene, 6-18 words, conversational, no stage directions, no emojis, no scene numbers. Set "format" to one short word for what you made (story, explainer, how-to, ad, comedy, facts, motivation, news, mood...).
+
+Match the structure to the format:
+- story: a punchy hook in the first line, a scene change every 2-5 seconds, an escalation, then a twist or satisfying payoff.
+- explainer / facts / how-to: open with a hook or question, give ONE idea, fact or step per scene in simple words, and show it visually (characters demonstrating, pointing or reacting, and scenery objects that stand for the subject). Use "hud" as a counter such as {"label":"STEP 2","value":"Mix","progress":0.4}. End with a one-line takeaway.
+- ad / promo: problem, then the benefit, then a clear call to action. Do not invent prices, discounts or claims.
+- comedy / skit: set up, absurd escalation, punchline.
+- motivation / mood: short, vivid lines over atmospheric scenery; fewer characters.
+If the user gives specifics (names, number of characters, setting, time of day, mood, art look, language, what must happen), follow them exactly. A scene may use "chars": [] for a pure scenery or diagram-style shot. "note" is your short, friendly message back to the user.
 
 JSON shape (example values):
 ${SHAPE}
@@ -141,7 +151,7 @@ ${allowedBlock()}
 ${artGuide()}
 
 Rules:
-- Exactly ${sceneCount} scenes (${lengthLabel}).
+- Exactly ${sceneCount} scenes (${lengthLabel}), unless the user states a duration or a number of scenes: then match it (about 4 seconds per scene, between 3 and 16 scenes).
 - 1 to 4 characters in "cast"; every chars[].id must exist in the cast; at most 3 characters in one scene; give each character distinct colors; "hair", "skin", "shirt", "pants" are #rrggbb.
 - "shirtText" is optional, up to 5 letters printed on the shirt (e.g. a name or number), otherwise "".
 - Vary shots and camera moves. Use closeup for emotional beats, wide to establish a new location.
@@ -155,7 +165,7 @@ Rules:
 }
 
 function ideasSystemPrompt() {
-  return `You invent viral short-form story video ideas (TikTok / Reels / Shorts): a clear hook, a relatable or surprising situation, and a twist. Return ONE JSON object: {"ideas":["...", "...", "...", "...", "...", "..."]} with exactly 6 different one-sentence ideas (max 28 words each) covering different genres (funny, wholesome, mystery, sports, school, survival). No markdown.`;
+  return `You suggest prompts for short vertical video ideas (TikTok / Reels / Shorts). Each one is something a person might type to an AI assistant: a clear hook or goal. Return ONE JSON object: {"ideas":["...", "...", "...", "...", "...", "..."]} with exactly 6 different one-sentence prompts (max 28 words each) that mix formats: a funny story, an explainer ("how does ... work"), a mystery, a wholesome story, a how-to or tips video, and a product ad or motivational clip. No markdown.`;
 }
 
 // ---------- helpers ----------
@@ -303,12 +313,12 @@ async function handleApi(req, res, pathname) {
   if (pathname === '/api/script') {
     if (!allow(ip, 'ai')) throw new HttpError(429, 'Too many requests. Try again in a few minutes.', 'rate');
     const idea = str(body.idea, 1200);
-    if (idea.length < 3) throw new HttpError(400, 'Type your story idea first.');
+    if (idea.length < 3) throw new HttpError(400, 'Type your idea first.');
     const len = LENGTHS[body.length] || LENGTHS.medium;
     const mode = body.mode === '2d' ? 'The video will be a flat 2D stick-figure animation (side-on silhouettes; keep backgrounds readable as layered flat shapes).' : 'The video will be a 3D low-poly blocky-character animation.';
     const script = await chatJson([
       { role: 'system', content: scriptSystemPrompt(len.scenes, len.label) },
-      { role: 'user', content: `${mode}\nStory idea: ${idea}` },
+      { role: 'user', content: `${mode}\nThe user's idea or request: ${idea}` },
     ], { temperature: 0.95, maxTokens: 12000 });
     return send(res, 200, { script });
   }
@@ -322,7 +332,7 @@ async function handleApi(req, res, pathname) {
     if (!current || current.length > 70000) throw new HttpError(400, 'Script is missing or too large.');
     const n = Array.isArray(body.script && body.script.scenes) ? body.script.scenes.length : 8;
     const script = await chatJson([
-      { role: 'system', content: scriptSystemPrompt(n, 'keep the current length unless asked otherwise') + '\n\nYou are EDITING an existing script. Apply the user\'s instruction and return the FULL updated script in the same JSON shape. Keep everything the instruction does not mention. The scene count may change only if the instruction asks for it.' },
+      { role: 'system', content: scriptSystemPrompt(n, 'keep the current length unless asked otherwise') + '\n\nYou are EDITING an existing script. Apply the user\'s instruction and return the FULL updated script in the same JSON shape. Keep everything the instruction does not mention, including the "format". The scene count may change only if the instruction asks for it. Set "note" to one short, friendly sentence saying what you changed.' },
       { role: 'user', content: `Current script:\n${current}\n\nInstruction: ${instruction}` },
     ], { temperature: 0.7, maxTokens: 12000 });
     return send(res, 200, { script });

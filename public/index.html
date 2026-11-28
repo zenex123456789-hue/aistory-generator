@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>AI Story Studio - turn ideas into story videos</title>
-  <meta name="description" content="Type a story idea and the built-in AI writes it, then turns it into a vertical video with 2D stick-figure or 3D low-poly scenes, captions and music.">
+  <title>AI Story Studio - turn any idea into a video</title>
+  <meta name="description" content="Describe any idea (a story, an explainer, an ad, a joke) and the built-in AI turns it into a vertical video with 2D or 3D low-poly scenes, captions and music. Then chat to change it.">
   <meta name="theme-color" content="#0e0f17">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
@@ -43,14 +43,16 @@
           <button class="icon-btn ib-x" id="installBannerClose" type="button" aria-label="Hide this for two weeks">✕</button>
         </div>
         <div class="card">
-          <label class="lbl" for="idea">Your story idea</label>
-          <textarea id="idea" maxlength="1200" placeholder="e.g. A tiny kid trains in secret every morning and shocks the whole town at the school basketball final…"></textarea>
+          <label class="lbl" for="idea">What do you want to make?</label>
+          <textarea id="idea" maxlength="1200" placeholder="Describe anything, like you would to an assistant. e.g. “Explain how black holes work, taught by a funny robot”, “A tiny kid trains in secret and shocks the whole town”, or “An ad for a lemonade stand, sunny day, upbeat”."></textarea>
+          <p class="hint" style="margin:8px 0 0">A story, an explainer, a how-to, an ad, a joke… add details like characters, place, mood or language and the AI follows them. After it makes the video you can chat to change anything.</p>
           <div class="row between" style="margin-top:10px">
             <button class="btn ghost small" id="surpriseBtn" type="button">🎲 Surprise me</button>
             <span class="hint" id="ideaCount" style="margin:0">0 / 1200</span>
           </div>
           <div class="chips" id="ideaChips" aria-live="polite"></div>
         </div>
+        <div id="chatDock"></div>
 
         <div class="card">
           <span class="lbl">Video length</span>
@@ -93,13 +95,13 @@
           <label class="switch"><span>💥 Sound effects</span><input type="checkbox" id="sfxChk"></label>
         </div>
 
-        <button class="btn primary big" id="generateBtn" type="button">✨ Write my story with AI</button>
+        <button class="btn primary big" id="generateBtn" type="button">✨ Make my video</button>
         <div id="genError" class="banner err" hidden></div>
       </div>
 
       <!-- ============ SCENES ============ -->
       <div id="tab-scenes">
-        <div class="card empty" id="scenesEmpty"><b>No story yet</b>Write one on the Create tab, then fine-tune every scene here.</div>
+        <div class="card empty" id="scenesEmpty"><b>No video yet</b>Describe one on the Create tab, then fine-tune every scene here.</div>
         <div id="scenesWrap" hidden>
           <div class="card">
             <label class="lbl" for="titleInput">Title</label>
@@ -128,6 +130,18 @@
           <button class="play" id="playBtn" type="button" aria-label="Play">▶</button>
           <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Seek">
           <span class="time" id="timeLabel">0:00 / 0:00</span>
+        </div>
+        <div id="chatStageSlot">
+        <div class="chat" id="chat">
+          <h3 class="chat-title">Ask the AI for changes</h3>
+          <div class="chat-log" id="chatLog" aria-live="polite"></div>
+          <div class="chips chat-chips" id="chatChips"></div>
+          <form class="chat-form" id="chatForm" autocomplete="off">
+            <textarea id="chatInput" rows="1" maxlength="600" placeholder="Ask for a change: make it funnier, add a dragon, set it at night…" aria-label="Ask the AI to change the video"></textarea>
+            <button class="btn primary" id="chatSend" type="submit" aria-label="Send">➤</button>
+          </form>
+          <div class="row between chat-tools"><button class="btn ghost small" id="chatUndo" type="button" disabled>↩ Undo last change</button><span class="hint" style="margin:0">Enter to send</span></div>
+        </div>
         </div>
         <div class="row between" style="margin-top:12px">
           <select id="qualitySel" aria-label="Export quality" style="width:auto">

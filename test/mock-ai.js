@@ -31,11 +31,22 @@ const STORY = {
 };
 
 const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
-let lastPrompt = '';
+let lastRevise = '', lastPrompt = '', failCode = 0;
 
 function reply(body) {
   return { id: 'mock', object: 'chat.completion', model: 'mock', choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(body) }, finish_reason: 'stop' }] };
 }
+
+// A non-story answer (an explainer), used when the idea asks to "explain" something. Includes a scene with no characters.
+const EXPLAINER = (() => {
+  const s = JSON.parse(JSON.stringify(STORY));
+  s.title = 'How Black Holes Work'; s.format = 'explainer'; s.note = 'Made it a 4-step explainer with a robot teacher. Want it simpler or funnier?';
+  s.scenes = s.scenes.slice(0, 4);
+  s.scenes[0].chars = []; s.scenes[0].hud = { label: 'STEP 1', value: 'Gravity', progress: 0.25 };
+  s.scenes[0].text = 'What happens when gravity wins? Step one: squeeze a star.';
+  return s;
+})();
+STORY.format = 'story'; STORY.note = 'Here is your story. Want me to change anything?';
 
 const server = http.createServer((req, res) => {
   let data = '';
@@ -43,26 +54,29 @@ const server = http.createServer((req, res) => {
   req.on('end', () => {
     const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.url.endsWith('/chat/completions')) {
-      if (process.env.MOCK_FAIL) return json(Number(process.env.MOCK_FAIL), { error: { message: 'mock failure' } });
+      if (process.env.MOCK_FAIL || failCode) return json(Number(process.env.MOCK_FAIL || failCode), { error: { message: 'mock failure' } });
       let b; try { b = JSON.parse(data); } catch { return json(400, { error: 'bad json' }); }
       if (req.headers.authorization !== 'Bearer ' + (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });
       const sys = (b.messages[0] && b.messages[0].content) || '';
       const usr = (b.messages[b.messages.length - 1] && b.messages[b.messages.length - 1].content) || '';
-      if (/script/.test(sys)) lastPrompt = sys;
-      if (/invent viral/.test(sys)) return json(200, reply({ ideas: ['A kid trains in secret to beat the school champion.', 'Two rivals get stuck in an elevator.', 'A robot learns to dance for the talent show.', 'The last bus home leaves in 60 seconds.', 'A shy cat café owner finds a mysterious customer.', 'A boy races a train to save his dog.'] }));
+      if (/script|creative director/.test(sys)) lastPrompt = sys;
+      if (/suggest prompts for short vertical video/.test(sys)) return json(200, reply({ ideas: ['A kid trains in secret to beat the school champion.', 'Two rivals get stuck in an elevator.', 'A robot learns to dance for the talent show.', 'The last bus home leaves in 60 seconds.', 'A shy cat café owner finds a mysterious customer.', 'A boy races a train to save his dog.'] }));
       if (/EDITING an existing script/.test(sys)) {
         const m = /Current script:\n([\s\S]*)\n\nInstruction:/.exec(usr);
         let s; try { s = JSON.parse(m[1]); } catch { s = STORY; }
         s.title = s.title + ' (revised)';
+        s.note = 'I changed it: ' + (usr.split('Instruction:')[1] || '').trim().slice(0, 60);
+        lastRevise = (usr.split('Instruction:')[1] || '').trim();
         return json(200, reply(s));
       }
-      const s = JSON.parse(JSON.stringify(STORY));
+      const s = JSON.parse(JSON.stringify(/explain/i.test(usr) ? EXPLAINER : STORY));
       if (/2D stick-figure/.test(usr)) s.title += ' (2D)';
       return json(200, reply(s));
     }
     // ElevenLabs text-to-speech stand-in: POST /v1/text-to-speech/<voice>?output_format=pcm_24000 -> raw 16-bit PCM
     if (req.url === '/__eleven_stats') return json(200, elevenStats);
-    if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt });
+    { const fm2 = /^\/__fail\?code=(\d+)$/.exec(req.url); if (fm2) { failCode = Number(fm2[1]); return json(200, { failCode }); } }
+    if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise });
     const fm = /^\/__eleven_fail\?code=(\d+)$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); return json(200, elevenStats); }
     const em = /^\/v1\/text-to-speech\/([^/?]+)\?(.*)$/.exec(req.url);
     if (em) {

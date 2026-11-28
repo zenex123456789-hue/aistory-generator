@@ -90,7 +90,13 @@ function setView(v) {
   if (v === 'preview') requestAnimationFrame(() => studio && studio.renderAt(studio.time));
   window.scrollTo({ top: 0 });
 }
-desktop.addEventListener && desktop.addEventListener('change', () => setView($('layout').dataset.view));
+// The chat sits under the video on phones, and in the left column (beside the always-visible video) on wide screens.
+function placeChat() {
+  const chat = $('chat'), dock = desktop.matches ? $('chatDock') : $('chatStageSlot');
+  if (chat && dock && chat.parentElement !== dock) dock.appendChild(chat);
+  if (chat) chat.classList.toggle('docked', desktop.matches);
+}
+desktop.addEventListener && desktop.addEventListener('change', () => { placeChat(); setView($('layout').dataset.view); });
 
 // ---------- Create tab ----------
 function segSync(id, value) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === value))); }
@@ -142,23 +148,24 @@ async function surprise() {
 async function generate() {
   const idea = $('idea').value.trim();
   const err = $('genError'); err.hidden = true;
-  if (idea.length < 3) { toast('Type your story idea first.', 'err'); $('idea').focus(); return; }
+  if (idea.length < 3) { toast('Type your idea first.', 'err'); $('idea').focus(); return; }
   const btn = $('generateBtn'); btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span> Writing your story…';
+  btn.innerHTML = '<span class="spin"></span> Making your video…';
   try {
     studio.pause(); audio.ensure();
     const script = await writeScript(idea, settings.length, STYLE_BY_ID[settings.styleId].mode);
-    project = { ...script, idea };
+    undoStack = [];
+    project = { ...script, idea, chat: [{ role: 'user', text: idea.slice(0, 400) }, { role: 'ai', text: script.note || `Here is your ${script.format || 'video'}: “${script.title}”. Press play, or tell me what to change.` }] };
     activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
     renderAll(); refresh();
     toast(`“${script.title}” is ready. Press play!`);
     setView('preview');
   } catch (e) {
     err.hidden = false;
-    err.innerHTML = `<b>Couldn’t write the story.</b> ${esc(e.message)}<div class="row"><button class="btn small" id="retryGen" type="button">Try again</button><button class="btn small" id="offlineGen" type="button">Make a basic draft offline</button></div>`;
+    err.innerHTML = `<b>Couldn’t make the video.</b> ${esc(e.message)}<div class="row"><button class="btn small" id="retryGen" type="button">Try again</button><button class="btn small" id="offlineGen" type="button">Make a basic draft offline</button></div>`;
     $('retryGen').onclick = generate;
-    $('offlineGen').onclick = () => { project = { ...localScript(idea, lib), idea }; activeScene = 0; studio.time = 0; err.hidden = true; renderAll(); refresh(); toast('Basic draft created. Edit the scenes to improve it.'); setView('scenes'); };
-  } finally { btn.disabled = false; btn.textContent = '✨ Write my story with AI'; }
+    $('offlineGen').onclick = () => { undoStack = []; project = { ...localScript(idea, lib), idea, chat: [{ role: 'user', text: idea.slice(0, 400) }, { role: 'ai', text: 'The AI could not be reached, so this is a basic draft built from your words. Edit the scenes, or ask me for changes once the AI is back.' }] }; activeScene = 0; studio.time = 0; err.hidden = true; renderAll(); refresh(); toast('Basic draft created. Edit the scenes to improve it.'); setView('scenes'); };
+  } finally { btn.disabled = false; btn.textContent = '✨ Make my video'; }
 }
 
 // ---------- style cards ----------
@@ -249,7 +256,7 @@ function renderScenes() {
   $('castList').innerHTML = project.cast.map(castHtml).join('');
   $('sceneList').innerHTML = project.scenes.map(sceneHtml).join('');
 }
-function renderAll() { renderScenes(); }
+function renderAll() { renderScenes(); renderChat(); }
 
 const sceneById = (sid) => project.scenes.find((s) => s.id === sid);
 const sceneIndex = (sid) => project.scenes.findIndex((s) => s.id === sid);
@@ -333,12 +340,84 @@ function wireScenes() {
   $('addSceneBtn').onclick = () => { project.scenes.push(newScene(lib, project.cast[0].id, 'New scene. Type what the narrator says.')); activeScene = project.scenes.length - 1; renderScenes(); refresh(); seekScene(activeScene); document.querySelector('#sceneList .scene:last-child textarea').focus(); };
   $('titleInput').addEventListener('input', (e) => { project.title = e.target.value; saveProject(); });
   $('reviseBtn').onclick = async () => {
-    const ins = $('reviseInput').value.trim(); if (ins.length < 2) return toast('Tell the AI what to change.', 'err');
     const b = $('reviseBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
-    try { studio.pause(); const next = await reviseScript(project, ins); project = { ...next, idea: project.idea }; activeScene = 0; studio.voiceBuffers.clear(); renderScenes(); refresh(); $('reviseInput').value = ''; toast('Story updated.'); }
-    catch (e) { toast(e.message, 'err'); }
+    const ok = await applyChange($('reviseInput').value);
+    if (ok) { $('reviseInput').value = ''; const last = (project.chat || []).slice(-1)[0]; toast(last ? last.text : 'Updated.'); }
     b.disabled = false; b.textContent = 'Apply';
   };
+}
+
+// ---------- chat: describe the video, then keep asking for changes ----------
+const CHAT_MAX = 30;
+const CHAT_IDEAS = ['Make it funnier', 'Make it shorter', 'Add a twist at the end', 'Change it to night', 'Give everyone new looks', 'Make the first line a stronger hook'];
+const chatClean = (a) => (Array.isArray(a) ? a : []).filter((m) => m && (m.role === 'user' || m.role === 'ai') && typeof m.text === 'string' && m.text.trim()).map((m) => ({ role: m.role, text: m.text.slice(0, 400) })).slice(-CHAT_MAX);
+let undoStack = [], chatBusy = false;
+
+function addChat(role, text) {
+  project.chat = [...(project.chat || []), { role, text: String(text).slice(0, 400) }].slice(-CHAT_MAX);
+  renderChat(); saveProject();
+}
+function renderChat(thinking) {
+  const log = $('chatLog'); if (!log) return;
+  const msgs = (project && project.chat) || [];
+  log.innerHTML = msgs.map((m) => `<div class="bubble ${m.role}">${esc(m.text)}</div>`).join('') + (thinking ? `<div class="bubble ai think"><span class="spin"></span>${esc(thinking)}</div>` : '');
+  log.scrollTop = log.scrollHeight;
+  $('chat').classList.toggle('busy', chatBusy);
+  $('chatSend').disabled = $('chatInput').disabled = chatBusy;
+  $('chatUndo').disabled = chatBusy || !undoStack.length;
+  $('chatChips').hidden = chatBusy;
+  if (!$('chatChips').childElementCount) $('chatChips').innerHTML = CHAT_IDEAS.map((t, i) => `<button type="button" class="chip" data-i="${i}">${esc(t)}</button>`).join('');
+}
+
+// Sends one change request to the AI and swaps in the updated video. Returns true if it worked.
+async function applyChange(text) {
+  const ins = String(text || '').trim();
+  if (ins.length < 2) { toast('Tell the AI what to change.', 'err'); return false; }
+  if (chatBusy || !project) return false;
+  chatBusy = true;
+  const before = clone(project);
+  addChat('user', ins); renderChat('Updating your video…');
+  let ok = false;
+  try {
+    studio.pause();
+    const next = await reviseScript(project, ins);
+    undoStack.push(before); if (undoStack.length > 5) undoStack.shift();
+    project = { ...next, idea: project.idea, format: next.format || project.format, chat: project.chat };
+    activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
+    renderScenes(); refresh();
+    chatBusy = false;
+    addChat('ai', next.note || 'Done. I updated the video.');
+    ok = true;
+  } catch (e) {
+    chatBusy = false;
+    addChat('ai', `I could not apply that: ${e.message} Try again, or word it differently.`);
+  }
+  chatBusy = false; renderChat();
+  return ok;
+}
+
+function undoChange() {
+  if (chatBusy || !undoStack.length) return;
+  const prev = undoStack.pop();
+  studio.pause();
+  project = { ...prev, chat: project.chat };
+  activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
+  renderScenes(); refresh();
+  addChat('ai', 'Undid the last change.');
+}
+
+function initChat() {
+  const input = $('chatInput');
+  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 112) + 'px'; };
+  input.addEventListener('input', grow);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit(); } });
+  $('chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ok = await applyChange(input.value);
+    if (ok) { input.value = ''; grow(); }
+  });
+  $('chatChips').addEventListener('click', async (e) => { const b = e.target.closest('.chip'); if (!b) return; await applyChange(CHAT_IDEAS[Number(b.dataset.i)]); });
+  $('chatUndo').onclick = undoChange;
 }
 
 // ---------- playback & export ----------
@@ -488,9 +567,11 @@ async function init() {
 
   // project
   const saved = load(KEY_P);
-  try { project = saved && saved.scenes && saved.cast ? (await import('./ai.js')).sanitizeScript(saved, lib) : null; if (project) project.idea = saved.idea; } catch { project = null; }
+  try { project = saved && saved.scenes && saved.cast ? (await import('./ai.js')).sanitizeScript(saved, lib) : null; if (project) { project.idea = saved.idea; project.chat = chatClean(saved.chat); } } catch { project = null; }
   if (!project) project = { ...clone(SAMPLE), sample: true };
   if (project.sample === undefined && project.title === SAMPLE.title && !saved) project.sample = true;
+  if (!project.chat || !project.chat.length) project.chat = [{ role: 'ai', text: project.sample ? 'This is a sample video. Describe your own idea on the Create tab, or ask me for a change here, like “make it funnier”.' : 'Ask me to change anything about this video.' }];
+  placeChat(); initChat();
   $('idea').value = project.idea || ''; $('ideaCount').textContent = `${$('idea').value.length} / 1200`;
   renderAll(); refresh();
   if (new URLSearchParams(location.search).get('source') === 'shortcut') { setView('create'); $('idea').focus(); }

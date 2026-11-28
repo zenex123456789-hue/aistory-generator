@@ -191,6 +191,55 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   const man = await pg.evaluate(async () => { const r = await fetch('/manifest.webmanifest'); const j = await r.json(); const ok = await Promise.all(j.icons.map((i) => fetch(i.src).then((x) => x.ok))); return ok.every(Boolean); });
   note(man, 'manifest icons all load');
 
+  // Free-form prompting + chat changes
+  {
+    await pg.click('#nav button[data-view="create"]');
+    await pg.fill('#idea', 'Explain how black holes work, taught by a serious robot teacher');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => document.querySelector('#layout').dataset.view === 'preview' && /How Black Holes Work/.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a non-story idea (an explainer) generates a video'), () => note(false, 'explainer idea did not generate'));
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/ANY idea or request/.test(pr.prompt) && /explainer/.test(pr.prompt) && /chars": \[\]/.test(pr.prompt), 'the AI is told to accept any idea, pick a format, and may use scenes with no characters');
+    await pg.waitForTimeout(500); // saving is debounced
+    note(await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).format === 'explainer'), 'the AI’s chosen format is kept with the project');
+    const bubbles = await pg.$$eval('#chatLog .bubble', (b) => b.map((x) => x.className.replace('bubble ', '') + ': ' + x.textContent));
+    note(bubbles.length === 2 && /^user: Explain how black holes/.test(bubbles[0]) && /^ai: Made it a 4-step explainer/.test(bubbles[1]), 'chat starts with your prompt and the AI’s note: ' + JSON.stringify(bubbles.map((x) => x.slice(0, 30))));
+    const scenesN = await pg.$$eval('#sceneList .scene', (l) => l.length);
+    note(scenesN === 4, `explainer has 4 scenes (${scenesN})`);
+    // the scene with no characters and a STEP counter renders in 3D and in 2D without errors
+    for (const style of ['3d-auto', '2d-auto']) {
+      await pg.evaluate((id) => document.querySelector(`#styleGrid [data-id="${id}"]`).click(), style);
+      await pg.waitForTimeout(500);
+      const buckets = await pg.evaluate(() => { const c = document.getElementById('screen'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const set = new Set(); for (let i = 0; i < d.length; i += 4 * 97) set.add((d[i] >> 5) + ',' + (d[i + 1] >> 5) + ',' + (d[i + 2] >> 5)); return set.size; });
+      note(buckets > 12, `a scene with no characters renders in ${style} (${buckets} colour buckets)`);
+    }
+    await pg.evaluate(() => document.querySelector('#styleGrid [data-id="3d-auto"]').click());
+    note(await pg.evaluate(() => document.querySelectorAll('#chatChips .chip').length >= 4 && document.getElementById('chatUndo').disabled), 'quick-change chips are offered and Undo starts disabled');
+    // ask for a change in the chat
+    await pg.fill('#chatInput', 'make the robot angrier');
+    await pg.press('#chatInput', 'Enter');
+    await pg.waitForFunction(() => /\(revised\)/.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a chat message revises the video (Enter sends)'), () => note(false, 'chat change did not apply'));
+    const after = await pg.$$eval('#chatLog .bubble', (b) => b.map((x) => x.textContent));
+    note(after.length === 4 && /make the robot angrier/.test(after[2]) && /^I changed it: make the robot angrier/.test(after[3]), 'chat shows your request and the AI’s reply');
+    note((await (await fetch(MOCK + '/__last_prompt')).json()).revise === 'make the robot angrier', 'the AI received exactly what you typed');
+    note(await pg.evaluate(() => !document.getElementById('chatUndo').disabled && document.getElementById('chatInput').value === ''), 'input clears and Undo becomes available');
+    await pg.click('#chatUndo');
+    note(await pg.evaluate(() => !/\(revised\)/.test(document.getElementById('titleInput').value) && /Undid the last change/.test(document.getElementById('chatLog').lastChild.textContent) && document.getElementById('chatUndo').disabled), 'Undo restores the previous version');
+    await pg.click("#chatChips .chip:nth-child(1)");
+    await pg.waitForFunction(() => /\(revised\)/.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'tapping a quick-change chip sends it'), () => note(false, 'chip did not send'));
+    // the conversation survives a reload
+    await pg.waitForTimeout(500);
+    await pg.reload({ waitUntil: 'load' }); await pg.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+    note((await pg.$$eval('#chatLog .bubble', (b) => b.length)) >= 6, 'the conversation is still there after a reload');
+    // a failing AI shows up in the chat instead of breaking it
+    await pg.click('#nav button[data-view="preview"]');
+    await fetch(MOCK + '/__fail?code=500');
+    await pg.fill('#chatInput', 'add a dragon');
+    await pg.click('#chatSend');
+    await pg.waitForFunction(() => /I could not apply that/.test(document.getElementById('chatLog').lastChild.textContent), null, { timeout: 30000 }).then(() => note(true, 'when the AI fails, the chat says so and nothing breaks'), () => note(false, 'no error bubble in chat'));
+    note(await pg.evaluate(() => document.getElementById('chatInput').value === 'add a dragon' && !document.getElementById('chatInput').disabled && !document.getElementById('chatSend').disabled), 'your message stays in the box so you can retry');
+    await fetch(MOCK + '/__fail?code=0');
+  }
+
   // Install / download experience
   {
     const man2 = await pg.evaluate(async () => {
@@ -291,6 +340,13 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   }
 
   // desktop layout
+  await pg.setViewportSize({ width: 1366, height: 800 });
+  await pg.waitForTimeout(400);
+  note(await pg.evaluate(() => { const c = document.getElementById('chat'); return c.parentElement.id === 'chatDock' && c.classList.contains('docked') && c.getBoundingClientRect().width > 300 && getComputedStyle(c).display !== 'none'; }), 'wide screens: the chat sits in the left column, next to the video');
+  await pg.fill('#chatInput', 'make it funnier'); await pg.click('#chatSend');
+  await pg.waitForFunction(() => /I changed it: make it funnier/.test(document.getElementById('chatLog').lastChild.textContent), null, { timeout: 30000 }).then(() => note(true, 'wide screens: chat works from the left column'), () => note(false, 'desktop chat did not respond'));
+  await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
+  note(await pg.evaluate(() => document.getElementById('chat').parentElement.id === 'chatStageSlot' && !document.getElementById('chat').classList.contains('docked')), 'narrow screens: the chat moves back under the video');
   await pg.setViewportSize({ width: 1366, height: 800 });
   await pg.waitForTimeout(400);
   await pg.screenshot({ path: path.join(out, '10-desktop.png') });

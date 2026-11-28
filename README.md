@@ -1,7 +1,9 @@
 # AI Story Studio
 
-Type a story idea, get a vertical (9:16) narrated video with captions, music and sound effects, then download it for TikTok / Reels / Shorts.
+Describe any idea, like you would to an assistant, and get a vertical (9:16) narrated video with captions, music and sound effects, then download it for TikTok / Reels / Shorts. Then keep chatting to change it.
 
+- **Prompt anything**: a story, an explainer ("how do black holes work?"), a how-to, an ad, a skit, a motivational clip. The AI picks the format, follows any details you give (characters, place, mood, language, length) and writes the scenes to match.
+- **Chat to change it**: under the video (beside it on wide screens) ask for changes in plain words ("make it funnier", "set it at night", "add a dragon"). The AI rewrites the video and replies, and **Undo** steps back up to five changes.
 - **8 designs**: 3D low-poly (day, golden hour, night, AI picks) and 2D stick figure (same four looks).
 - **3D low-poly scenes** with blocky characters, crowds, long sunset shadows and a "dancing wall shadow" effect for café and room scenes.
 - **Built-in AI**: the story writer and the narrator voices (ElevenLabs and Gemini) run on this app's server, so everyone who opens the app can use them without typing a key.
@@ -72,9 +74,10 @@ The same description is drawn by both the 3D and the 2D renderer (`public/js/sce
 
 ## Making a video
 
-1. **Create** – write an idea (or tap *Surprise me*), choose length, design, caption style, voice.
-2. **Scenes** – edit narration, places, camera, characters, props, crowds, counters. Or ask the AI to change the story.
-3. **Preview** – play it, scrub, then **Export video**.
+1. **Create** – describe what you want (or tap *Surprise me*), choose length, design, caption style, voice, then **Make my video**.
+2. **Chat** – ask for changes under the video; the AI answers and updates it. **Undo** reverts the last change.
+3. **Scenes** – edit narration, places, camera, characters, props, crowds, counters by hand.
+4. **Preview** – play it, scrub, then **Export video**.
 
 ## Limitations (please read)
 

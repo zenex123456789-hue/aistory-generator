@@ -43,4 +43,10 @@ export const IDEA_FALLBACKS = [
   'A boy races a train to save his dog.',
   'A new kid at school turns out to be a secret genius at chess.',
   'Someone leaves a mystery gift at the same park bench every day.',
+  'Explain how black holes work, taught by a very serious robot teacher.',
+  'A 30-second how-to: make the perfect pancake, with a chef who panics.',
+  'An upbeat ad for a lemonade stand, sunny day, three friends.',
+  'Why do we dream? A calm night-time explainer with a sleepy owl.',
+  'A motivational clip about starting before you feel ready, sunrise over the mountains.',
+  'A funny skit: a cat tries to return a gift to the shop.',
 ];
