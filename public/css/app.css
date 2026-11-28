@@ -171,3 +171,16 @@ details.design { margin-top: 10px; border-top: 1px dashed var(--line); padding-t
 details.design > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted, inherit); list-style-position: inside; padding: 2px 0; }
 details.design[open] > summary { margin-bottom: 4px; }
 details.design input[type="range"] { width: 100%; }
+
+/* install banner + dialog */
+.install-banner { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--card)), var(--card)); flex-wrap: wrap; position: relative; }
+.install-banner[hidden] { display: none; }
+.install-banner .ib-icon { font-size: 26px; }
+.install-banner .ib-text { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.install-banner .ib-text b { font-size: 14px; }
+.install-banner .ib-text span { opacity: .8; }
+.install-banner .ib-actions { display: flex; gap: 8px; }
+.install-banner .ib-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; font-size: 13px; background: transparent; border: 0; }
+.install-tabs { margin: 6px 0 4px; }
+.install-tabs button { font-size: 12px; padding: 8px 6px; }
+.install-steps { margin: 8px 0 10px 4px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }

@@ -191,6 +191,85 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   const man = await pg.evaluate(async () => { const r = await fetch('/manifest.webmanifest'); const j = await r.json(); const ok = await Promise.all(j.icons.map((i) => fetch(i.src).then((x) => x.ok))); return ok.every(Boolean); });
   note(man, 'manifest icons all load');
 
+  // Install / download experience
+  {
+    const man2 = await pg.evaluate(async () => {
+      const j = await (await fetch('/manifest.webmanifest')).json();
+      const urls = [...(j.screenshots || []).map((x) => x.src), ...(j.shortcuts || []).flatMap((x) => (x.icons || []).map((i) => i.src))];
+      const ok = await Promise.all(urls.map((u) => fetch(u).then((r) => r.ok)));
+      return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
+    });
+    note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v2'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    note(cached, 'service worker precached every app module (works offline)');
+  }
+  {
+    const mk = async (opts, fn) => {
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, ...opts });
+      const p = await c.newPage(); const errs = [];
+      p.on('pageerror', (e) => errs.push(String(e)));
+      await p.goto(base, { waitUntil: 'load' });
+      await p.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+      try { return await fn(p, errs); } finally { await c.close(); }
+    };
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+    const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+    const tabOf = (p) => p.$eval('#installTabs button[aria-pressed="true"]', (e) => e.textContent);
+    const steps = (p) => p.$$eval('#installSteps li', (l) => l.map((e) => e.textContent).join(' | '));
+
+    await mk({ userAgent: IPHONE, isMobile: true, hasTouch: true }, async (p) => {
+      note(await p.isVisible('#installBanner'), 'iPhone: install banner is shown');
+      await p.click('#installBannerHow');
+      note((await tabOf(p)).includes('iPhone') && /Share/.test(await steps(p)) && /Add to Home Screen/.test(await steps(p)), 'iPhone: "How?" opens the Share → Add to Home Screen steps');
+      note(!(await p.isVisible('#installNowBtn')), 'iPhone: no fake one-tap install button (Apple has none)');
+      await p.screenshot({ path: path.join(out, '11-install-iphone.png') });
+    });
+    await mk({ userAgent: ANDROID, isMobile: true, hasTouch: true }, async (p) => {
+      await p.click('#installBannerHow');
+      note((await tabOf(p)).includes('Android') && /Install app/.test(await steps(p)), 'Android: "How?" opens the Install app steps');
+      // the browser's own prompt, simulated
+      await p.evaluate(() => { window.__prompted = 0; const ev = new Event('beforeinstallprompt'); ev.prompt = async () => { window.__prompted++; }; ev.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(ev); });
+      await p.waitForSelector('#installNowBtn:not([hidden])', { timeout: 3000 }).then(() => note(true, 'Android: one-tap "Install now" appears when the browser allows installing'), () => note(false, 'Android: Install now never appeared'));
+      await p.click('#installNowBtn');
+      await p.waitForTimeout(300);
+      note(await p.evaluate(() => window.__prompted === 1), 'Android: tapping Install now opens the browser install prompt');
+      await p.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+      await p.waitForTimeout(300);
+      note(!(await p.isVisible('#installBanner')) && !(await p.evaluate(() => document.getElementById('installDlg').open)), 'Android: banner and dialog close after the app is installed');
+    });
+    await mk({ userAgent: DESKTOP, viewport: { width: 1280, height: 800 } }, async (p) => {
+      note(await p.isVisible('#installBanner'), 'Desktop: install banner is shown');
+      await p.evaluate(() => { window.__prompted = 0; const ev = new Event('beforeinstallprompt'); ev.prompt = async () => { window.__prompted++; }; ev.userChoice = Promise.resolve({ outcome: 'dismissed' }); window.dispatchEvent(ev); });
+      await p.click('#installBannerBtn');
+      await p.waitForTimeout(300);
+      note(await p.evaluate(() => window.__prompted === 1), 'Desktop: banner Install button triggers the browser install prompt');
+      await p.click('#installBannerClose');
+      note(!(await p.isVisible('#installBanner')), 'Desktop: dismissing hides the banner');
+      await p.reload({ waitUntil: 'load' }); await p.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+      note(!(await p.isVisible('#installBanner')), 'Desktop: the dismissal is remembered after reload');
+      // the settings entry still works after dismissing
+      await p.click('#settingsBtn'); await p.click('#installHowBtn');
+      note((await tabOf(p)).includes('Windows') && /install icon/i.test(await steps(p)), 'Desktop: settings → How to install shows the browser steps');
+      await p.screenshot({ path: path.join(out, '12-install-desktop.png') });
+    });
+    await mk({ userAgent: ANDROID, isMobile: true, hasTouch: true }, async (p) => {
+      await p.goto(base + '/?source=shortcut', { waitUntil: 'load' });
+      await p.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+      await p.waitForTimeout(400);
+      note(await p.evaluate(() => document.activeElement && document.activeElement.id === 'idea'), 'App shortcut (?source=shortcut) opens straight into the idea box');
+    });
+    // installed (standalone) windows never show the banner
+    {
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: ANDROID, isMobile: true });
+      const p = await c.newPage();
+      await p.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q); });
+      await p.goto(base, { waitUntil: 'load' }); await p.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+      note(!(await p.isVisible('#installBanner')), 'Installed app window: no install banner');
+      await c.close();
+    }
+  }
+
   // desktop layout
   await pg.setViewportSize({ width: 1366, height: 800 });
   await pg.waitForTimeout(400);

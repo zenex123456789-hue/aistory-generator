@@ -1,7 +1,7 @@
 {
   "name": "AI Story Studio",
   "short_name": "Story Studio",
-  "description": "Turn an idea into a vertical story video with 3D low-poly or 2D stick-figure scenes, captions and AI narration.",
+  "description": "Turn an idea into a vertical story video. The AI designs the characters and backgrounds, writes the story and narrates it. 3D low-poly or 2D stick-figure.",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -9,10 +9,73 @@
   "orientation": "any",
   "background_color": "#0e0f17",
   "theme_color": "#0e0f17",
-  "categories": ["entertainment", "productivity", "multimedia"],
+  "categories": [
+    "entertainment",
+    "productivity",
+    "multimedia"
+  ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false,
+  "lang": "en",
+  "shortcuts": [
+    {
+      "name": "New story",
+      "short_name": "New story",
+      "description": "Write a new story idea",
+      "url": "/?source=shortcut",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile-1.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Write an idea and pick a design"
+    },
+    {
+      "src": "/screenshots/mobile-2.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "AI-designed characters and backgrounds"
+    },
+    {
+      "src": "/screenshots/desktop-1.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Create, edit and export on a computer"
+    }
   ]
 }

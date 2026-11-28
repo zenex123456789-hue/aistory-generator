@@ -1,10 +1,25 @@
-// Service worker: makes the app installable and fast to reopen.
+// Service worker: makes the app installable, and lets it reopen (and keep working
+// for anything that doesn't need the AI) without a network connection.
 // Static files use stale-while-revalidate. /api/* is never cached.
-const CACHE = 'ass-static-v1';
-const CORE = ['/', '/index.html', '/css/app.css', '/js/app.js', '/js/theme-init.js', '/manifest.webmanifest', '/icons/favicon.svg'];
+const CACHE = 'ass-static-v2';
+const CORE = [
+  '/', '/index.html', '/css/app.css', '/manifest.webmanifest',
+  '/js/theme-init.js', '/js/app.js', '/js/ai.js', '/js/anim.js', '/js/audio.js', '/js/chars3d.js',
+  '/js/design.js', '/js/gl3d.js', '/js/install.js', '/js/overlay.js', '/js/render2d.js', '/js/render3d.js',
+  '/js/sample.js', '/js/scenery2d.js', '/js/scenery3d.js', '/js/sets3d.js', '/js/studio.js',
+  '/data/library.json',
+  '/fonts/Poppins-Regular.ttf', '/fonts/Poppins-Medium.ttf', '/fonts/Poppins-Bold.ttf', '/fonts/ArchivoBlack-Regular.ttf',
+  '/icons/favicon.svg', '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png',
+];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting()));
+  // Cache each file on its own, so one missing file can't stop the whole install.
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => {}))))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {

@@ -44,8 +44,18 @@ No key handy? Try everything against a built-in fake AI: `npm run dev:mock`.
 
 ## Install on your device
 
-- **Android / Chrome / Edge / desktop:** open the site, then use the Install button in Settings (or the browser's install icon).
-- **iPhone / iPad:** open the site in Safari → Share → **Add to Home Screen**.
+AI Story Studio is a Progressive Web App, so the same site installs on every platform with no app store. On first visit a "Get the app" banner appears (hide it for two weeks with ✕; **Settings → How to install** always has the steps). It detects the device and shows the right instructions, plus a one-tap **Install now** button wherever the browser allows one.
+
+| Device | How |
+| --- | --- |
+| **Android** (Chrome, Edge) | Tap **Install** on the banner, or ⋮ menu → **Install app**. Samsung Internet: menu → Add page to → Home screen. |
+| **iPhone / iPad** | Safari → **Share** → **Add to Home Screen** → **Add**. (Apple gives websites no install button, so this is the only way.) |
+| **Windows / Linux / ChromeOS** (Chrome, Edge) | Click **Install** on the banner, or the install icon at the right end of the address bar. |
+| **Mac** | Chrome / Edge: same install icon. Safari (Sonoma or newer): File → **Add to Dock**. |
+
+Firefox on computers can't install web apps. Once installed, the app opens in its own window with its own icon, the app files are cached so it reopens fast (and offline, though the AI and voices need the network), and long-pressing the icon offers a **New story** shortcut.
+
+**Native installers (.exe / .apk / App Store).** This repo ships the installable web app, not store packages. If you need those, wrap the deployed site: [PWABuilder](https://www.pwabuilder.com) generates a Windows package and an Android (Play Store) package from the manifest, and Capacitor or Electron can produce `.apk`, `.exe`/`.dmg` builds. The App Store needs an Apple Developer account ($99/year) and a Mac with Xcode.
 
 ## AI-designed characters and backgrounds
 

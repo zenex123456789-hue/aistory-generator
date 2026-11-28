@@ -4,6 +4,7 @@ import { Studio } from './studio.js';
 import { Renderer2D } from './render2d.js';
 import { health, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
 import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
+import { initInstall } from './install.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,7 +34,7 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 let settings = { ...DEFAULTS, ...(load(KEY_S) || {}) };
 if (!STYLE_BY_ID[settings.styleId]) settings.styleId = DEFAULTS.styleId;
 let project = null, lib = null, info = { ok: false, ai: false, tts: false };
-let activeScene = 0, deferredInstall = null;
+let activeScene = 0;
 const saveSettings = () => store(KEY_S, settings);
 let saveTimer = null;
 const saveProject = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store(KEY_P, project), 250); };
@@ -417,8 +418,6 @@ function openSettings() {
   applyTheme();
   const dlg = $('settingsDlg'); dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
 }
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; $('installBox').hidden = false; });
-window.addEventListener('appinstalled', () => { $('installBox').hidden = true; deferredInstall = null; });
 
 // ---------- init ----------
 async function init() {
@@ -484,9 +483,7 @@ async function init() {
   $('settingsDlg').addEventListener('click', (e) => { if (e.target === $('settingsDlg')) $('settingsDlg').close(); });
   $('themeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.theme = b.dataset.v; saveSettings(); applyTheme(); });
   $('resetBtn').onclick = () => { if (confirm('Delete your saved story and settings on this device?')) { localStorage.removeItem(KEY_S); localStorage.removeItem(KEY_P); location.reload(); } };
-  $('installBtn').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => {}); deferredInstall = null; $('installBox').hidden = true; };
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
-  $('iosHint').hidden = !ios;
+  initInstall({ toast });
   document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName) && project) { e.preventDefault(); togglePlay(); } });
 
   // project
@@ -496,6 +493,7 @@ async function init() {
   if (project.sample === undefined && project.title === SAMPLE.title && !saved) project.sample = true;
   $('idea').value = project.idea || ''; $('ideaCount').textContent = `${$('idea').value.length} / 1200`;
   renderAll(); refresh();
+  if (new URLSearchParams(location.search).get('source') === 'shortcut') { setView('create'); $('idea').focus(); }
 
   // status pill
   info = await health();

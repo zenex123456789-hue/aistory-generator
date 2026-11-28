@@ -36,6 +36,12 @@
     <section class="panel" id="panel">
       <!-- ============ CREATE ============ -->
       <div id="tab-create">
+        <div class="install-banner" id="installBanner" hidden>
+          <span class="ib-icon" aria-hidden="true">📲</span>
+          <div class="ib-text"><b>Get the app</b><span>Works on iPhone, Android, Windows, Mac and Linux. No app store needed.</span></div>
+          <div class="ib-actions"><button class="btn primary small" id="installBannerBtn" type="button">Install</button><button class="btn small" id="installBannerHow" type="button">How?</button></div>
+          <button class="icon-btn ib-x" id="installBannerClose" type="button" aria-label="Hide this for two weeks">✕</button>
+        </div>
         <div class="card">
           <label class="lbl" for="idea">Your story idea</label>
           <textarea id="idea" maxlength="1200" placeholder="e.g. A tiny kid trains in secret every morning and shocks the whole town at the school basketball final…"></textarea>
@@ -153,12 +159,22 @@
     </div>
     <span class="lbl">Built-in AI</span>
     <p class="hint" id="aiInfo" style="margin-top:0"></p>
-    <div id="installBox" hidden><span class="lbl">Install</span><button class="btn" id="installBtn" type="button">📲 Install the app</button></div>
-    <p class="hint" id="iosHint" hidden>On iPhone/iPad: tap the Share button in Safari, then “Add to Home Screen”.</p>
+    <span class="lbl">Install the app</span>
+    <div class="row" style="gap:8px"><button class="btn" id="installBtn" type="button" hidden>📲 Install now</button><button class="btn" id="installHowBtn" type="button">📲 How to install</button></div>
     <div class="row between" style="margin-top:18px">
       <button class="btn danger small" id="resetBtn" type="button">Reset app data</button>
       <button class="btn primary" id="closeSettings" type="button">Done</button>
     </div>
+  </dialog>
+  <dialog id="installDlg" aria-labelledby="installTitle">
+    <h2 id="installTitle">Install AI Story Studio</h2>
+    <p class="hint" id="installLead" style="margin-top:0"></p>
+    <button class="btn primary" id="installNowBtn" type="button" hidden style="width:100%;margin-bottom:10px">📲 Install now</button>
+    <div class="seg install-tabs" id="installTabs"></div>
+    <ol class="install-steps" id="installSteps"></ol>
+    <p class="hint" id="installExtra"></p>
+    <p class="hint">This is a web app: installing it from your browser gives it its own icon and window on iPhone, Android and computers, and it reopens fast. Nothing to download from an app store.</p>
+    <div class="row between" style="margin-top:14px"><button class="btn small" id="installCopy" type="button">🔗 Share / copy link</button><button class="btn primary" id="installClose" type="button">Done</button></div>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="/js/app.js"></script>
