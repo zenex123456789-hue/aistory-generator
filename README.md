@@ -89,6 +89,18 @@ Scene cards show each effect as a chip (click to remove) with a menu to add any 
 
 How it stays safe and consistent: `public/js/fx-schema.js` validates everything (unknown types and settings are dropped, numbers and colours clamped, at most 5 effects per scene, 10 layers per effect, 8 of the script's own, and a cap on how much is drawn per frame). `public/js/fx.js` draws it as a pure function of time, so scrubbing, playback and the exported video always match. The prompt's effect list is generated from the same JSON file the app draws from, so the AI is never told about something that does not exist. To add a new preset, edit `effects.json` only; to add a new kind of block, add its entry there and a drawing function in `fx.js` (the tests fail until both exist).
 
+## On-screen graphics and the director's toolkit
+
+Popular explainer, "what if" and challenge videos are mostly infographics, so the AI can put them on any scene. Like the effects they are plain JSON, validated before anything is drawn:
+
+- **Graphics** (`public/data/graphics.json`, 12 types): `title` (headline bar, big card, name tag, rubber stamp), `label` (a tag with a pointer), `counter` (countdown, speed, score; turns red near zero), `meter` (progress / NEED vs HAVE), `gauge` (a dial with a needle), `choices` (a "CHOOSE ONE" card whose highlight scans and lands on a pick), `arrow`, `frame` (viewfinder / REC / scanning), `chart` (bars or line), `clock`, `sticker` (a big emoji) and `list` (a checklist, steps or a ranking). Each has a time window inside the scene (`start` / `end`), an animation (`pop`, `fade`, `slide`), a size, colours and a position. A scene holds up to 8.
+- **Top banner**: `"banner": { "text": "What If You Could Stop Time?", "sub": "PART 1" }` keeps a white headline bar at the top of every scene (type it into the Top banner field to add your own).
+- **Emphasis words**: `"emphasis": ["seconds", "disappear"]` colours those words in the captions, alternately red and yellow.
+- **Two more camera shots**: `extreme` (eyes or one detail fill the screen) and `drone` (a view from far above), in both 2D and 3D.
+- **The director's toolkit** in the AI's instructions covers hooks, showing instead of telling, escalation, camera language, sound on the beats, being original, and formats that work. The graphics section of the prompt is generated from `graphics.json`, like the effects, so the AI is never told about something that does not exist. Idea suggestions are also pushed to be bolder and more specific.
+
+Scene cards get a graphics row: edit the main text of each graphic, remove it with the ✕, or add a ready-made starter (countdown, chart, "choose one", stamp...). To add a new graphic type, add its entry to `graphics.json` and a drawing function in `public/js/gfx.js`.
+
 ## Making a video
 
 1. **Create** – describe what you want (or tap *Surprise me*), choose length, design, caption style, voice, then **Make my video**.
@@ -123,6 +135,8 @@ node test/e2e.cjs http://localhost:3100 /tmp/e2e   # terminal 2: headless-Chrome
 ```bash
 node test/fx.test.mjs                  # effects validator: no browser needed (Node 22+)
 node test/fx-smoke.cjs http://localhost:3100 /tmp/fxshots   # draws every effect in Chrome, saves a contact sheet (presets.png)
+node test/gfx.test.mjs                 # graphics validator: no browser needed
+node test/gfx-smoke.cjs http://localhost:3100 /tmp/gfxshots # draws every graphic in Chrome, saves a contact sheet (graphics.png)
 ```
 
 `node test/packaging.test.js` checks the desktop wrapper (against a fake Electron), the build workflow and the Android asset-links endpoint. It needs nothing installed.

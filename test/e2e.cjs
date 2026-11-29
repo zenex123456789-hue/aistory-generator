@@ -358,6 +358,119 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await pg.evaluate(() => { const sc = document.getElementById('scrub'); sc.value = 0; sc.dispatchEvent(new Event('input', { bubbles: true })); });
   }
 
+  // Creative upgrade: banner, on-screen graphics (junk mixed in), emphasised words, extreme / drone shots, the graphics editor
+  {
+    await pg.click('#nav button[data-view="create"]');
+    await pg.fill('#idea', 'Choose your power: a kid who can stop time');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => document.querySelector('#layout').dataset.view === 'preview' && /Choose Your Power/i.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a "choose your power" video generates'), () => note(false, 'creative video did not generate'));
+    await pg.waitForTimeout(500);
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/ON-SCREEN GRAPHICS/.test(pr.prompt) && /- choices: a 'CHOOSE ONE' card/.test(pr.prompt) && /- counter: an animated number/.test(pr.prompt) && /items \[up to 4 texts of 24 characters\]/.test(pr.prompt) && /"graphics": \[\]/.test(pr.prompt) && /"emphasis": \[\]/.test(pr.prompt) && /"banner": null/.test(pr.prompt), 'the AI is taught every on-screen graphic (listed from the shared file) and the banner / emphasis fields');
+    note(/DIRECTOR'S TOOLKIT/.test(pr.prompt) && /HOOK\./.test(pr.prompt) && /CAMERA LANGUAGE/.test(pr.prompt) && /BE ORIGINAL/.test(pr.prompt) && /extreme = eyes/.test(pr.prompt), 'the AI is given the director\'s toolkit');
+    note(/shot: wide \| medium \| closeup \| low \| high \| extreme \| drone/.test(pr.prompt) && !/Use "sfx" sparingly/i.test(pr.prompt), 'the new shots are allowed in the prompt and the "sfx sparingly" restriction is gone');
+    const proj = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    const [s0, s1, s2, s3] = proj.scenes;
+    note(JSON.stringify(proj.banner) === '{"text":"What If You Could Stop Time?","sub":"Part 1"}', 'the banner is kept (unknown keys dropped)');
+    note(s0.shot === 'extreme' && s1.shot === 'drone', 'extreme and drone shots are accepted');
+    note(s0.graphics.length === 1 && s0.graphics[0].type === 'choices' && s0.graphics[0].items.length === 4 && s0.graphics[0].pick === 1 && s0.graphics[0].y === 0.4, 'a choices card is kept; the made-up type and the empty title were dropped; a 5th tile was cut');
+    note(s1.graphics.length === 2 && s1.graphics[0].type === 'counter' && s1.graphics[0].from === 10 && s1.graphics[0].to === 4 && s1.graphics[0].alert === 5 && s1.graphics[1].type === 'sticker', 'a counter and a sticker are kept with their numbers');
+    note(s2.graphics.length === 2 && s2.graphics[0].type === 'clock' && s2.graphics[1].type === 'chart' && s2.graphics[1].values.length === 4, 'a clock and a chart are kept');
+    note(s3.graphics.length === 1 && s3.graphics[0].style === 'stamp' && s3.graphics[0].color === '#ff4d4d' && JSON.stringify(s3.emphasis) === '["denied"]', 'a stamp is kept (colour normalised) and a single emphasis word given as a string works');
+    note(JSON.stringify(s0.emphasis) === '["pick","carefully","one","two","three"]' && JSON.stringify(s1.emphasis) === '["freeze","roof"]' && !s2.emphasis, 'emphasis words are stored in lower case; scenes without them stay clean');
+
+    const sig = (frac) => pg.evaluate(async (frac) => {
+      const sc = document.getElementById('scrub'); sc.value = Math.round(frac * Number(sc.max)); sc.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 450));
+      const cv = document.getElementById('screen'), c = cv.getContext('2d'), W = cv.width, H = cv.height, d = c.getImageData(0, 0, W, H).data, out = [];
+      for (let y = 8; y < H; y += 24) for (let x = 8; x < W; x += 24) { const i = (y * W + x) * 4; out.push(d[i], d[i + 1], d[i + 2]); }
+      return out;
+    }, frac);
+    const reds = (frac) => pg.evaluate(async (frac) => {
+      const sc = document.getElementById('scrub'); sc.value = Math.round(frac * Number(sc.max)); sc.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 450));
+      const cv = document.getElementById('screen'), c = cv.getContext('2d'), W = cv.width, H = cv.height, y0 = Math.floor(H * 0.58), d = c.getImageData(0, y0, W, Math.floor(H * 0.12)).data; let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 215 && d[i + 1] < 110 && d[i + 2] < 110) n++;
+      return n;
+    }, frac);
+    const dist = (a, b) => a.reduce((s2, v, i) => s2 + Math.abs(v - b[i]), 0) / a.length;
+    const sweep = async (fracs) => { const o = []; for (const f of fracs) o.push(await sig(f)); return o; };
+    const maxDist = (A, B) => Math.max(...A.map((a, i) => dist(a, B[i])));
+    const FS1 = [0.1, 0.14, 0.18, 0.22], FS2 = [0.38, 0.44, 0.5, 0.56], FS3 = [0.68, 0.72, 0.76, 0.8];
+    const toMode = async (mode) => { await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(150); await pg.evaluate((mode) => { const bs = [...document.querySelectorAll('#styleGrid button')]; const b = bs.find((x) => (mode === '3d' ? /3D/i.test(x.textContent) : !/3D/i.test(x.textContent))); b && b.click(); }, mode); await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(400); };
+
+    await toMode('3d');
+    // banner: draws on every scene, the field shows it, clearing the field removes it
+    note((await pg.inputValue('#bannerInput')) === 'What If You Could Stop Time?' || (await pg.click('#nav button[data-view="scenes"]'), await pg.waitForTimeout(150), (await pg.inputValue('#bannerInput')) === 'What If You Could Stop Time?'), 'the banner field shows the banner text');
+    await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(300);
+    const withBanner = await sweep(FS2);
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(150);
+    await pg.fill('#bannerInput', ''); await pg.waitForTimeout(300);
+    const noBanner = await sweep(FS2);
+    note(maxDist(withBanner, noBanner) > 3, `the banner is drawn on the scene and clearing the field removes it (largest mean pixel change ${maxDist(withBanner, noBanner).toFixed(1)})`);
+    note(await pg.evaluate(() => !JSON.parse(localStorage.getItem('ass.project.v1')).banner), 'clearing the banner field removes it from the project');
+    await pg.fill('#bannerInput', 'Back again'); await pg.waitForTimeout(300);
+    note(await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).banner.text === 'Back again'), 'typing in the banner field sets it');
+    await pg.fill('#bannerInput', 'What If You Could Stop Time?'); await pg.waitForTimeout(300);
+
+    // the graphics editor on the scene cards
+    const rows = await pg.$$eval('#sceneList .scene', (cards) => cards.map((c) => [...c.querySelectorAll('input[data-gk]')].map((i) => i.value)));
+    note(JSON.stringify(rows[0]) === '["CHOOSE ONE"]' && JSON.stringify(rows[1]) === '["ROOF FALLS IN","⏸"]' && rows[2].length === 2 && rows[3].length === 1, 'each scene card lists its graphics with their main text: ' + JSON.stringify(rows));
+    const shotOpts = await pg.$$eval('#sceneList .scene:nth-child(1) select[data-f="shot"] option', (o) => o.map((x) => x.value));
+    note(shotOpts.includes('extreme') && shotOpts.includes('drone'), 'the shot menu offers extreme and drone');
+    const gOpts = await pg.$$eval('#sceneList .scene:nth-child(4) select[data-gfxadd] option', (o) => o.length);
+    note(gOpts > 14, `the add-graphic menu lists the starters (${gOpts} entries)`);
+
+    const g1 = await sweep(FS1);   // scene 1 with its choices card
+    await pg.click('#sceneList .scene:nth-child(1) [data-act="gfxdel"]'); await pg.waitForTimeout(300);
+    const g1off = await sweep(FS1);
+    note(maxDist(g1, g1off) > 4, `the "CHOOSE ONE" card is drawn and the ✕ removes it (largest mean pixel change ${maxDist(g1, g1off).toFixed(1)})`);
+    note(await pg.evaluate(() => !JSON.parse(localStorage.getItem('ass.project.v1')).scenes[0].graphics), 'removing the last graphic clears the scene\'s graphics');
+    await pg.selectOption('#sceneList .scene:nth-child(1) select[data-gfxadd]', 'Choose one'); await pg.waitForTimeout(350);
+    const g1back = await sweep(FS1);
+    note(maxDist(g1back, g1off) > 4 && (await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).scenes[0].graphics[0].type)) === 'choices', 'adding "Choose one" from the menu draws it again');
+
+    await pg.fill('#sceneList .scene:nth-child(2) input[data-gk="0"]', 'GO GO GO'); await pg.waitForTimeout(300);
+    note(await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).scenes[1].graphics[0].label === 'GO GO GO'), 'editing a graphic\'s text changes the project');
+    const band = (frac) => pg.evaluate(async (frac) => {   // fine 8x8 block sums over the counter bar, so small text changes show
+      const sc = document.getElementById('scrub'); sc.value = Math.round(frac * Number(sc.max)); sc.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 450));
+      const cv = document.getElementById('screen'), c = cv.getContext('2d'), W = cv.width, H = cv.height, y0 = Math.floor(H * 0.16), h = Math.floor(H * 0.12), d = c.getImageData(0, y0, W, h).data, out = [];
+      for (let by = 0; by + 8 <= h; by += 8) for (let bx = 0; bx + 8 <= W; bx += 8) { let sum = 0; for (let y = by; y < by + 8; y++) for (let x = bx; x < bx + 8; x++) { const i = (y * W + x) * 4; sum += d[i] + d[i + 1] + d[i + 2]; } out.push(sum / 192); }
+      return out;
+    }, frac);
+    const c2 = []; for (const f of FS2) c2.push(await band(f));
+    await pg.fill('#sceneList .scene:nth-child(2) input[data-gk="0"]', 'ROOF FALLS IN'); await pg.waitForTimeout(300);
+    const c2b = []; for (const f of FS2) c2b.push(await band(f));
+    note(maxDist(c2, c2b) > 0.15, `the counter's label is redrawn when edited (largest mean block change ${maxDist(c2, c2b).toFixed(2)})`);
+    await pg.selectOption('#sceneList .scene:nth-child(4) select[data-gfxadd]', 'Countdown'); await pg.waitForTimeout(350);
+    note(await pg.evaluate(() => { const g = JSON.parse(localStorage.getItem('ass.project.v1')).scenes[3].graphics; return g.length === 2 && g[1].type === 'counter' && g[1].from === 10 && g[1].alert === 3; }), 'a starter graphic is added with sensible settings');
+    note(await pg.$eval('#sceneList .scene:nth-child(4) [data-act="gfxdel"][data-k="1"]', (b) => !!b), 'the added graphic gets its own ✕');
+    await pg.click('#sceneList .scene:nth-child(4) [data-act="gfxdel"][data-k="1"]'); await pg.waitForTimeout(300);
+
+    // coloured emphasis words: scene 4 has "denied" in red in the caption band, scene 3 has none
+    let best4 = 0, best3 = 0;
+    for (const f of [0.9, 0.93, 0.96, 0.99]) best4 = Math.max(best4, await reds(f));
+    for (const f of FS3) best3 = Math.max(best3, await reds(f));
+    note(best4 > 150 && best4 > best3 * 3, `the emphasised word is coloured red in the captions (red pixels: scene 4 ${best4}, scene 3 ${best3})`);
+
+    // new shots really change the picture, in both looks
+    for (const mode of ['3d', '2d']) {
+      await toMode(mode);
+      for (const [idx, shot, F] of [[1, 'extreme', FS1], [2, 'drone', FS2]]) {
+        await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(150);
+        const sel = `#sceneList .scene:nth-child(${idx}) select[data-f="shot"]`;
+        const orig = await pg.$eval(sel, (e) => e.value);
+        const A = await sweep(F);
+        await pg.selectOption(sel, 'medium'); await pg.waitForTimeout(300);
+        const B = await sweep(F);
+        note(orig === shot && maxDist(A, B) > 3, `${mode}: the ${shot} shot looks different from a medium shot (largest mean pixel change ${maxDist(A, B).toFixed(1)})`);
+        await pg.selectOption(sel, shot); await pg.waitForTimeout(300);
+      }
+    }
+    await pg.evaluate(() => { const sc = document.getElementById('scrub'); sc.value = 0; sc.dispatchEvent(new Event('input', { bubbles: true })); });
+  }
+
   // PWA
   const sw = await pg.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
   note(sw, 'service worker active');
@@ -434,7 +547,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v5'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v6'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {

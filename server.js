@@ -50,6 +50,7 @@ CFG.elevenReady = Boolean(CFG.elevenKey);
 
 const LIB = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'library.json'), 'utf8'));
 const FX = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'effects.json'), 'utf8'));   // visual effects: building blocks + ready-made presets
+const GFX = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'graphics.json'), 'utf8'));   // on-screen graphics: countdowns, charts, choose-one cards...
 
 function redact(s) {
   s = String(s);
@@ -70,6 +71,7 @@ const SHAPE = `{
   "format": "story",
   "note": "one friendly sentence to the user: what you made and one thing they could ask you to change",
   "captions": "",
+  "banner": null,
   "effects": {},
   "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "",
     "design": { "height": 1, "build": 1, "headSize": 1, "outfit": "hoodie", "bottoms": "pants", "accent": "#ffd23f", "shoes": "#ffffff", "parts": [] } } ],
@@ -79,7 +81,8 @@ const SHAPE = `{
     "text": "narration for this scene (also shown as captions)",
     "place": "p1", "setting": "park", "time": "day", "shot": "medium", "camera": "push",
     "chars": [ { "id": "a", "emote": "talk", "face": "smile", "pos": "center", "move": "none" } ],
-    "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none", "fx": [], "pace": null
+    "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none", "fx": [], "pace": null,
+    "emphasis": [], "graphics": []
   } ]
 }`;
 
@@ -133,7 +136,13 @@ function allowedBlock() {
 // so every block and preset listed here really exists and nothing can drift out of date.
 function paramDoc(name, def) {
   if (Array.isArray(def)) return typeof def[0] === 'number' ? `${name} ${def[0]}..${def[1]} (${def[2]})` : `${name} ${def.join('|')}`;
-  if (typeof def === 'string') return def.startsWith('str:') ? `${name} "text up to ${def.slice(4)} characters"` : `${name} "${def}"`;
+  if (typeof def === 'string') {
+    if (def.startsWith('str:')) return `${name} "text up to ${def.slice(4)} characters"`;
+    if (def.startsWith('nums:')) return `${name} [up to ${def.slice(5)} numbers]`;
+    if (def.startsWith('strs:')) { const [, n, l] = def.split(':'); return `${name} [up to ${n} texts of ${l} characters]`; }
+    if (def.startsWith('cols:')) return `${name} [up to ${def.slice(5)} "#hex" colours]`;
+    return `${name} "${def}"`;
+  }
   return name;
 }
 function effectsGuide() {
@@ -148,6 +157,28 @@ ${blocks}
    How to make them feel good: pick a moment (start / end) instead of leaving things on all scene; use ramp "up" for building power or speed and "burst" for hits; layer a picture-changing block (shake, glitch, wave, rgbsplit, zoom, bloom) with a drawn-on-top one (rings, particles, bolts, flash); keep each effect to 2-6 layers; and do not put heavy effects on every scene - build to them. If you leave "sfx" out, a ready-made effect brings its own sound.
    SPEED AND MOTION: "pace" makes a walking or running character move faster or slower during a scene: "pace": [1, 3] starts at normal cadence and ends at triple (range 0.4-4; the character also covers more ground). For "someone running faster every second", split it into several short scenes with rising pace ([1, 1.6], [1.6, 2.4], [2.4, 3.6], ...) and "move": "right" (or "toward"), put ["speedlines"] on the first, then "turbo" with growing "i", end with "hyperspace" / "shockwave" / "zoom-punch", and use a "hud" counter whose value climbs each scene (for example 10, 25, 60, 140, 300 km/h). Slow motion is pace 0.4 plus "slow-motion"; a time freeze is "time-freeze".`;
 }
+
+function graphicsGuide() {
+  const types = Object.entries(GFX.types).map(([n, t]) => `  - ${n}: ${t.desc}. Settings: ${Object.entries(t.params).map(([k, d]) => paramDoc(k, d)).join(', ')}`).join('\n');
+  return `ON-SCREEN GRAPHICS - infographic elements drawn over the picture, the way popular explainer, "what if" and challenge videos do it. A scene's "graphics" is a list (at most 4 is plenty; the limit is 8) of { "type": "...", ...settings }.
+   Every graphic also accepts: start / end (0..1, when in the scene it is on screen; defaults 0 and 1), anim (pop | fade | slide | none), size (0.4-3, default 1), color / color2 ("#hex"), x / y (0..1, where on screen; y 0 is the top; the default is a good spot for each type).
+${types}
+   Placing them: the top 12% of the screen belongs to the banner, and the narration captions sit at about 64% of the height (word-by-word style) or near the top (phrase style). Keep graphics between y 0.2 and 0.55 or between y 0.72 and 0.9, and put at most 2-3 on one scene, so the picture and the captions stay readable. Do not use the small "hud" pill and a counter graphic on the same scene.
+   Making numbers feel real: choose from / to so they CONTINUE from scene to scene (a countdown 10 -> 7 in one scene continues 7 -> 4 in the next; a speed climbs 40 -> 120 -> 300), and use "alert" so a counter turns red near zero. Time the graphic to the line being said (start 0.3 means it appears a third of the way through the narration).
+   "banner" (top level, optional): { "text": "What If You Could Stop Time?", "sub": "PART 1" } puts a white headline bar at the top of EVERY scene - use it for a series, a question the whole video answers, or a title the viewer should keep in mind.
+   "emphasis" (per scene, optional): up to 3 words from that scene's narration, in lower case, that the captions colour - alternately red then yellow, so put the danger / number / shock word first: "emphasis": ["seconds", "disappear"].`;
+}
+
+const DIRECTOR = `DIRECTOR'S TOOLKIT - this is what separates a forgettable video from one people watch twice. Aim for the second kind every time.
+1) HOOK. The first scene must stop a thumb: the strangest fact, the biggest number, a question that cannot be ignored, a countdown already running, or a "CHOOSE ONE" card. Never open with a greeting, a "welcome", or the setting being described.
+2) SHOW, DO NOT JUST SAY. Every scene needs a visual idea beyond a character talking: a graphic (counter, meter, chart, clock, label with a pointer), an effect, a surprising camera shot, a scenery object that stands for the subject, a prop, or a big reaction. If a scene could be a still image with a caption, redesign it.
+3) ESCALATE. Each scene should raise the stakes, the speed, the number or the strangeness over the one before. Let numbers climb or fall from scene to scene, let effects start small and end huge, and let the last scene pay off the hook (a twist, a loop back to the first line, or a cliffhanger).
+4) CAMERA LANGUAGE. Vary the "shot" nearly every scene and never use the same one three times running: extreme = eyes or one detail filling the screen (dread, realisation, a clue); closeup = emotion; low = power and threat; wide = loneliness, scale or a new place; high = looking down at a problem; drone = a god's-eye view that shows how big or how many. Pair with the camera: push in for tension, pull back for a reveal, orbit for an epic moment, pan to follow motion.
+5) EMPHASIS. Colour the words that carry the meaning ("emphasis") and let a stamp, a pointer or a sticker underline the beat. One loud moment per scene is better than five quiet ones.
+6) SOUND. Put a sound on the beats that matter: riser before a reveal, impact on a hit, glitch when reality breaks, shimmer for magic, rumble for danger, zap or laser for tech, pop for a joke. Leave calm scenes silent ("none").
+7) BE ORIGINAL. Your first idea is the obvious one; use the second or third. Pick one unexpected choice per video: a narrator who is the object itself, second-person ("you wake up and..."), an unreliable narrator, a rule the world has to follow, a twist in the final line, a comparison nobody has made. Design each video's look from scratch: a new palette, different characters (not always ordinary humans), a world that suits the idea.
+8) FORMATS THAT WORK, as inspiration (invent others): "what if" science with real scale numbers and a documentary look; "choose your power" (a choices card, then the consequences of the pick); a countdown disaster with a ticking counter; survival rules as a checklist, each rule broken in turn; a ranking or comparison drawn as a chart; time passing on a clock while the scene changes; a challenge with an HP or power meter that fills or drains; a mystery told through stamps ("DENIED", "CLASSIFIED") and labels pointing at clues; a power fantasy with invented effects (time stop, reality bending, gravity flip) and a gauge for the power level.
+Use the whole toolbox, but do not decorate for its own sake: every effect and graphic must serve the line being said.`;
 
 function artGuide() {
   const D = LIB.design || {};
@@ -179,22 +210,27 @@ ${artGuide()}
 
 ${effectsGuide()}
 
+${graphicsGuide()}
+
+${DIRECTOR}
+
 Rules:
 - Exactly ${sceneCount} scenes (${lengthLabel}), unless the user states a duration or a number of scenes: then match it (about 4 seconds per scene, between 3 and 24 scenes).
 - 1 to 6 characters in "cast"; every chars[].id must exist in the cast; at most 3 characters in one scene (the renderer's limit, so rotate who is on screen); give each character distinct colors; "hair", "skin", "shirt", "pants" are #rrggbb.
 - "shirtText" is optional, up to 5 letters printed on the shirt (e.g. a name or number), otherwise "".
-- Vary shots and camera moves. Use closeup for emotional beats, wide to establish a new location.
+- Vary shots and camera moves (see the director's toolkit). Use extreme and closeup for emotional beats or clues, wide or drone to establish a place or show scale.
 - Match emote and face to the narration (shock for surprises, happy for wins, sad for losses, run/walk for travelling, talk when someone is speaking).
 - "move" only makes sense with walk or run; otherwise "none".
-- "hud" is only for stories with a counter or progression (days, speed, score, money): {"label":"DAY 3","value":"160 km/h","progress":0.3}. Otherwise null.
+- "hud" is the small counter pill under the banner, for a running label or progression (days, speed, score, money): {"label":"DAY 3","value":"160 km/h","progress":0.3}. For a bigger, animated number use a "counter" graphic instead. Otherwise null.
 - "crowd" true only for stadiums, busy streets, parties.
 - "shadowTwin" true only for a mysterious or dance moment in a "cafe" or "room" scene: the character's shadow on the wall moves on its own. Use it at most once or twice, otherwise false.
-- "props" are small held or nearby objects; keep it to 0-2 per scene. Use "sfx" sparingly.
+- "props" are small held or nearby objects; keep it to 0-2 per scene. Give "sfx" to the beats that need a sound (see the toolkit) and "none" to quiet scenes.
 - Write the narration in the same language as the user's idea.`;
 }
 
 function ideasSystemPrompt() {
-  return `You suggest prompts for short vertical video ideas (TikTok / Reels / Shorts). Each one is something a person might type to an AI assistant: a clear hook or goal. Return ONE JSON object: {"ideas":["...", "...", "...", "...", "...", "..."]} with exactly 6 different one-sentence prompts (max 28 words each) that mix formats: a funny story, an explainer ("how does ... work"), a mystery, a wholesome story, a how-to or tips video, and a product ad or motivational clip. No markdown.`;
+  return `You suggest prompts for short vertical video ideas (TikTok / Reels / Shorts). Each one is something a person might type to an AI assistant: a clear hook, a twist, a visual hook. Return ONE JSON object: {"ideas":["...", "...", "...", "...", "...", "..."]} with exactly 6 different one-sentence prompts (max 28 words each).
+Be daring and specific, never generic: skip "a boy finds a dog" and "5 tips for productivity". Strong ideas have a surprising premise, a concrete detail or number, and something to SEE: a "what if" with real scale (what if the moon were one metre away), a choose-your-power card with consequences, a countdown disaster, survival rules that get broken, a time-stop or reality-bending power, a mystery solved by clues on screen, a ranking or comparison drawn as a chart, a strange narrator (the last light bulb, a cat's inner monologue, a haunted GPS), a challenge with a power meter. Mix the six so no two share a format, make at least two of them visually spectacular (powers, space, speed, glitches, disasters), and make one funny. No markdown.`;
 }
 
 // ---------- helpers ----------
@@ -363,7 +399,7 @@ async function handleApi(req, res, pathname) {
     const script = await chatJson([
       { role: 'system', content: scriptSystemPrompt(len.scenes, len.label) },
       { role: 'user', content: `${mode}\nThe user's idea or request: ${idea}` },
-    ], { temperature: 0.95, maxTokens: 12000 });
+    ], { temperature: 1, maxTokens: 14000 });
     return send(res, 200, { script });
   }
 

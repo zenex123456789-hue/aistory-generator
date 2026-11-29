@@ -11,6 +11,7 @@
     "mock": "node test/mock-ai.js",
     "dev:mock": "node test/dev-with-mock.js",
     "test:packaging": "node test/packaging.test.js",
-    "test:fx": "node test/fx.test.mjs"
+    "test:fx": "node test/fx.test.mjs",
+    "test:gfx": "node test/gfx.test.mjs"
   }
 }

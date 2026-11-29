@@ -30,6 +30,8 @@ const SHOT = {
   closeup: { dist: 3.1, h: 1.78, ty: 1.78 },
   low: { dist: 6.2, h: 0.5, ty: 1.7 },
   high: { dist: 8.5, h: 6.4, ty: 0.9 },
+  extreme: { dist: 1.9, h: 1.74, ty: 1.74 },     // eyes and face fill the screen
+  drone: { dist: 17, h: 12.5, ty: 0.5 },         // looking down from far above
 };
 const FOV = 0.92;
 const DEFAULT_CHAR = { id: 'x', name: 'Guest', skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#3d5bd9', pants: '#2a3a9c', accessory: 'none', shirtText: '' };
@@ -69,11 +71,11 @@ export class Renderer3D {
     let cx = 0, cz = set.charZ !== undefined ? set.charZ : (CHAR_Z[set.name] || 0);
     if (placed.length) { cx = placed.reduce((a, p) => a + p.slot[0], 0) / placed.length; cz = placed.reduce((a, p) => a + p.slot[1], 0) / placed.length; }
     let dist = S.dist, az = 0, tx = cx, ty = S.ty, camH = S.h;
-    if (scene.shot === 'closeup' && placed[0]) { tx = placed[0].slot[0]; cz = placed[0].slot[1]; }
+    if ((scene.shot === 'closeup' || scene.shot === 'extreme') && placed[0]) { tx = placed[0].slot[0]; cz = placed[0].slot[1]; }
     // auto-fit so groups of characters stay in frame
     const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.slot[0] - tx)), 0) + 1.15 * hk * widthK(placed);
     const fitDist = half / (Math.tan(FOV / 2) * aspect);
-    if (scene.shot !== 'closeup') dist = Math.max(dist, fitDist * 1.05);
+    if (scene.shot !== 'closeup' && scene.shot !== 'extreme') dist = Math.max(dist, fitDist * 1.05);
     switch (scene.camera) {
       case 'push': dist *= 1.22 - 0.36 * e; break;
       case 'pull': dist *= 0.82 + 0.38 * e; break;

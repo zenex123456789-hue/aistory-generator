@@ -3,6 +3,7 @@ import { AudioEngine } from './audio.js';
 import { Studio } from './studio.js';
 import { Renderer2D } from './render2d.js';
 import { effectLabel, suggestedSfx } from './fx-schema.js';
+import { cleanGraphic, primaryOf } from './gfx-schema.js';
 import { health, fetchTts, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
 import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
 import { initInstall } from './install.js';
@@ -223,7 +224,7 @@ function sceneHtml(s, i) {
       <button type="button" class="tgl" data-act="twin" aria-pressed="${!!s.shadowTwin}" title="3D only: the wall shadow dances by itself (works in café and room scenes)">👤 Dancing shadow</button>
       <button type="button" class="tgl" data-act="hud" aria-pressed="${!!s.hud}">⏱ Counter</button>
       <label class="mini" style="margin:0 0 0 6px;display:flex;align-items:center;gap:6px">Sound <select data-f="sfx" style="width:auto;padding:6px 8px">${opt(lib.sfx, s.sfx)}</select></label>
-    </div>${fxRow(s)}${hud}
+    </div>${fxRow(s)}${gfxRow(s)}${hud}
   </div>`;
 }
 
@@ -235,6 +236,38 @@ function fxRow(s) {
   const own = Object.keys((project && project.effects) || {});
   const add = items.length >= 5 ? '' : `<select data-fxadd aria-label="Add a visual effect" style="width:auto;padding:6px 8px"><option value="">＋ Add effect…</option>${own.length ? `<optgroup label="Made for this video">${own.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Ready-made">${Object.entries(schema.presets).map(([n, p]) => `<option value="${esc(n)}" title="${esc(p.desc)}">${esc(n)}</option>`).join('')}</optgroup></select>`;
   return `<div class="toggle-line" style="margin-top:6px">${chips}${add}</div>`;
+}
+
+// On-screen graphics on a scene (countdowns, charts, headlines...): one row per element with its main text editable, plus a menu of starters.
+const GFX_ICON = { title: '🔤', label: '🏷', counter: '⏱', meter: '📶', gauge: '🎛', choices: '🔀', arrow: '➡', frame: '🎞', chart: '📊', clock: '🕘', sticker: '⭐', list: '📋' };
+const GFX_STARTERS = {
+  'Headline bar': { type: 'title', style: 'pill', text: 'WHAT IF…?', end: 0.7 },
+  'Big title': { type: 'title', style: 'card', text: 'TITLE', sub: '', end: 0.7 },
+  'Name tag': { type: 'title', style: 'lower', text: 'NAME', sub: 'who they are', start: 0.05, end: 0.8 },
+  'Stamp': { type: 'title', style: 'stamp', text: 'DENIED', color: '#ff4d4d', start: 0.3, end: 0.9 },
+  'Tag + pointer': { type: 'label', text: 'LOOK HERE', pointer: 'arrow', x: 0.3, y: 0.3, tx: 0.68, ty: 0.5 },
+  'Countdown': { type: 'counter', label: 'TIME LEFT', from: 10, to: 0, unit: 's', decimals: 1, alert: 3, style: 'pill', end: 1 },
+  'Big number': { type: 'counter', label: 'SPEED', from: 0, to: 300, unit: 'km/h', style: 'big', end: 1 },
+  'Progress bar': { type: 'meter', label: 'POWER', from: 0, to: 1, end: 1 },
+  'Dial': { type: 'gauge', label: 'POWER LEVEL', unit: 'kW', from: 0, to: 90, end: 1 },
+  'Choose one': { type: 'choices', title: 'CHOOSE ONE', items: ['Option A', 'Option B'], icons: ['🔥', '❄️'], pick: 1, end: 1 },
+  'Bar chart': { type: 'chart', style: 'bars', title: 'COMPARE', values: [3, 7, 5, 9], labels: ['A', 'B', 'C', 'D'], end: 1 },
+  'Line chart': { type: 'chart', style: 'line', title: 'GROWTH', values: [1, 2, 2, 5, 9], labels: ['', '', '', '', ''], end: 1 },
+  'Clock': { type: 'clock', label: 'TIME', from: 9, to: 12, end: 1 },
+  'Checklist': { type: 'list', title: 'RULES', items: ['First rule', 'Second rule', 'Third rule'], style: 'check', end: 1 },
+  'Emoji sticker': { type: 'sticker', icon: '❗', start: 0.1, end: 0.6 },
+  'Viewfinder': { type: 'frame', text: 'LIVE', style: 'rec', end: 1 },
+  'Arrow': { type: 'arrow', x: 0.2, y: 0.7, tx: 0.7, ty: 0.45, style: 'curve', start: 0.1, end: 0.8 },
+};
+function gfxRow(s) {
+  const schema = lib.graphics; if (!schema) return '';
+  const items = Array.isArray(s.graphics) ? s.graphics : [];
+  const rows = items.map((g, k) => {
+    const pk = primaryOf(g, schema), val = pk ? (Array.isArray(g[pk]) ? g[pk].join(', ') : g[pk] || '') : '';
+    return `<div class="row" style="flex-wrap:nowrap;gap:6px;margin-top:6px;align-items:center"><span title="${esc(g.type)}" style="min-width:22px;text-align:center">${GFX_ICON[g.type] || '▫'}</span>${pk ? `<input type="text" data-gk="${k}" data-gp="${pk}" maxlength="60" value="${esc(val)}" aria-label="${esc(g.type)} text" style="flex:1">` : `<span class="mini" style="flex:1;margin:0">${esc(g.type)}</span>`}<button type="button" class="tgl" data-act="gfxdel" data-k="${k}" title="Remove this graphic" aria-label="Remove ${esc(g.type)}">✕</button></div>`;
+  }).join('');
+  const add = items.length >= 8 ? '' : `<select data-gfxadd aria-label="Add an on-screen graphic" style="width:auto;padding:6px 8px"><option value="">＋ Add graphic…</option>${Object.keys(GFX_STARTERS).map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`;
+  return `<div style="margin-top:6px"><div class="toggle-line">${add}${items.length ? `<span class="mini" style="margin:0">${items.length} graphic${items.length > 1 ? 's' : ''} on this scene</span>` : ''}</div>${rows}</div>`;
 }
 
 function castHtml(c) {
@@ -264,6 +297,7 @@ function renderScenes() {
   $('scenesWrap').hidden = !project;
   if (!project) return;
   $('titleInput').value = project.title;
+  $('bannerInput').value = (project.banner && project.banner.text) || '';
   $('castList').innerHTML = project.cast.map(castHtml).join('');
   $('sceneList').innerHTML = project.scenes.map(sceneHtml).join('');
 }
@@ -286,6 +320,9 @@ function wireScenes() {
     if (e.target.dataset.f === 'text') {
       s.text = e.target.value;
       clearTimeout(textTimer); textTimer = setTimeout(() => { refresh(); const i = sceneIndex(s.id); const d = card.querySelector('[data-dur]'); if (d && studio.scenes[i]) d.textContent = `· ${studio.scenes[i].dur.toFixed(1)}s`; seekScene(i, 0.5); }, 350);
+    } else if (e.target.dataset.gk !== undefined) {
+      const g = (s.graphics || [])[Number(e.target.dataset.gk)], pk = e.target.dataset.gp;
+      if (g && pk) { g[pk] = Array.isArray(g[pk]) ? e.target.value.split(/\s*,\s*/).slice(0, 6) : e.target.value; refresh(); }
     } else if (e.target.dataset.hf) {
       const k = e.target.dataset.hf; s.hud = s.hud || { label: '', value: '', progress: 0 };
       s.hud[k] = k === 'progress' ? Number(e.target.value) / 100 : e.target.value;
@@ -300,6 +337,11 @@ function wireScenes() {
       const v = e.target.value;
       if (v) { s.fx = [...(Array.isArray(s.fx) ? s.fx : []), v].slice(0, 5); if (s.sfx === 'none') { const sg = suggestedSfx([v], lib.effects); if (lib.sfx.includes(sg)) s.sfx = sg; } }
       renderScenes(); refresh(); seekScene(i, 99); return;   // jump to the middle of the scene so the new effect is on screen
+    }
+    if (e.target.dataset.gfxadd !== undefined) {
+      const g = GFX_STARTERS[e.target.value] && cleanGraphic(clone(GFX_STARTERS[e.target.value]), lib.graphics);
+      if (g) s.graphics = [...(Array.isArray(s.graphics) ? s.graphics : []), g].slice(0, 8);
+      renderScenes(); refresh(); seekScene(i, 99); return;   // jump to the middle of the scene so the new graphic is on screen
     }
     if (e.target.dataset.f === 'time' && s.scenery) { s.scenery.light = e.target.value; s.time = e.target.value; }
     else if (e.target.dataset.f === 'setting' && s.scenery) { delete s.scenery; s.setting = e.target.value; toast('Switched to the built-in place.'); renderScenes(); }
@@ -324,6 +366,7 @@ function wireScenes() {
     else if (act === 'clearscenery') { delete s.scenery; toast('Using the built-in place “' + pretty(s.setting) + '”.'); }
     else if (act === 'twin') { s.shadowTwin = !s.shadowTwin; if (s.shadowTwin && !['cafe', 'room'].includes(s.setting)) { s.setting = 'cafe'; toast('Dancing shadows need a wall, so the place was set to Café.'); } if (s.shadowTwin && settings.styleId.startsWith('2d')) toast('Dancing shadows only show in the 3D designs.'); }
     else if (act === 'hud') s.hud = s.hud ? null : { label: 'DAY 1', value: '10 km/h', progress: 0.1 };
+    else if (act === 'gfxdel') { s.graphics = (s.graphics || []).filter((_, k) => k !== Number(b.dataset.k)); if (!s.graphics.length) delete s.graphics; }
     else if (act === 'fxdel') { s.fx = (s.fx || []).filter((_, k) => k !== Number(b.dataset.k)); if (!s.fx.length) delete s.fx; }
     renderScenes(); refresh(); seekScene(Math.min(activeScene, project.scenes.length - 1));
   });
@@ -356,6 +399,7 @@ function wireScenes() {
   $('addCastBtn').onclick = () => { if (project.cast.length >= 6) return toast('Up to 6 characters.', 'err'); project.cast.push(newCastMember(lib, project.cast.length, 'Character ' + (project.cast.length + 1))); renderScenes(); refresh(); };
   $('addSceneBtn').onclick = () => { project.scenes.push(newScene(lib, project.cast[0].id, 'New scene. Type what the narrator says.')); activeScene = project.scenes.length - 1; renderScenes(); refresh(); seekScene(activeScene); document.querySelector('#sceneList .scene:last-child textarea').focus(); };
   $('titleInput').addEventListener('input', (e) => { project.title = e.target.value; saveProject(); });
+  $('bannerInput').addEventListener('input', (e) => { const t = e.target.value.trim(); if (t) project.banner = { ...(project.banner || {}), text: t.slice(0, 70) }; else delete project.banner; refresh(); });
   $('reviseBtn').onclick = async () => {
     const b = $('reviseBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
     const ok = await applyChange($('reviseInput').value);
@@ -526,7 +570,7 @@ async function init() {
     onFrame: (time, total, i) => { updateTimeUI(time, total); if (studio.playing && i !== activeScene) { activeScene = i; document.querySelectorAll('#sceneList .scene').forEach((el, k) => el.classList.toggle('active', k === i)); } },
     onEnd: () => syncPlay(),
   } });
-  studio.fxSchema = lib.effects;
+  studio.fxSchema = lib.effects; studio.gfxSchema = lib.graphics;
   await studio.init3d();
   studio.setSize(540, 960);
 

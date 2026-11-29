@@ -17,7 +17,13 @@ const OVERRIDE_KEYS = ['i', 'start', 'end', 'x', 'y', 'color', 'color2', 'seed',
 /** Turn the compact spec from effects.json into {t:'n'|'e'|'c'|'s', ...}. */
 export function specOf(def) {
   if (Array.isArray(def)) return typeof def[0] === 'number' ? { t: 'n', lo: def[0], hi: def[1], d: def[2] } : { t: 'e', opts: def, d: def[0] };
-  if (typeof def === 'string') return def.startsWith('str:') ? { t: 's', max: Number(def.slice(4)) || 30, d: '' } : { t: 'c', d: def };
+  if (typeof def === 'string') {
+    if (def.startsWith('str:')) return { t: 's', max: Number(def.slice(4)) || 30, d: '' };
+    if (def.startsWith('nums:')) return { t: 'na', max: Number(def.slice(5)) || 8, d: [] };                 // a list of up to N numbers
+    if (def.startsWith('strs:')) { const [, n, l] = def.split(':'); return { t: 'sa', max: Number(n) || 4, len: Number(l) || 24, d: [] }; }   // up to N short texts
+    if (def.startsWith('cols:')) return { t: 'ca', max: Number(def.slice(5)) || 4, d: [] };                // up to N colours
+    return { t: 'c', d: def };
+  }
   return null;
 }
 
@@ -31,6 +37,9 @@ export function cleanParam(v, spec) {
   if (spec.t === 'e') { const s = typeof v === 'string' ? v.trim().toLowerCase() : v; return spec.opts.includes(s) ? s : undefined; }
   if (spec.t === 'c') return typeof v === 'string' && HEX.test(v.trim()) ? v.trim().toLowerCase() : undefined;
   if (spec.t === 's') return typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, spec.max) : undefined;
+  if (spec.t === 'na') return Array.isArray(v) ? v.slice(0, spec.max).map(x => (typeof x === 'string' && x.trim() !== '' ? Number(x) : x)).filter(x => typeof x === 'number' && isFinite(x)).map(x => Math.min(1e9, Math.max(-1e9, x))) : undefined;
+  if (spec.t === 'sa') return Array.isArray(v) ? v.slice(0, spec.max).map(x => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, spec.len) : '')) : undefined;
+  if (spec.t === 'ca') return Array.isArray(v) ? v.slice(0, spec.max).map(x => (typeof x === 'string' && HEX.test(x.trim()) ? x.trim().toLowerCase() : '')) : undefined;
   return undefined;
 }
 

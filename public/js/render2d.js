@@ -9,7 +9,7 @@ const PAL = {
   night: { top: '#0b1030', bot: '#2d386a', far: '#1e2650', mid: '#171d42', near: '#11163a', ground: '#252c52', road: '#1b2040', grass: '#1f3a4a', ink: '#05060c', rim: 'rgba(150,180,255,0.6)', warm: '#ffe08a', glass: '#223062', wall: '#2a3258' },
 };
 const SLOT = { center: [0, 0, 1], left: [-1.25, 0, 1], right: [1.25, 0, 1], 'back-left': [-2.3, 1, 0.8], 'back-right': [2.3, 1, 0.8] };
-const SHOT = { wide: { z: 0.8, gy: 0.76 }, medium: { z: 1.4, gy: 0.82 }, closeup: { z: 2.4, gy: 0.93 }, low: { z: 1.4, gy: 0.92 }, high: { z: 1.1, gy: 0.7 } };
+const SHOT = { wide: { z: 0.8, gy: 0.76 }, medium: { z: 1.4, gy: 0.82 }, closeup: { z: 2.4, gy: 0.93 }, low: { z: 1.4, gy: 0.92 }, high: { z: 1.1, gy: 0.7 }, extreme: { z: 3.7, gy: 1.06 }, drone: { z: 0.66, gy: 0.62 } };
 const DEFAULT_CHAR = { id: 'x', skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#2fa39a', pants: '#2a3350', accessory: 'none', shirtText: '' };
 const DIRV = { toward: 0, away: 0, right: 1, left: -1 };
 
@@ -51,7 +51,7 @@ export class Renderer2D {
       return { ch, st: { emote, face: c.face || defaultFace(emote) }, x, dir, scale, depth, ph: i * 1.7, mv };
     });
     let cx = placed.length ? placed.reduce((a, p) => a + p.x, 0) / placed.length : 0;
-    if (scene.shot === 'closeup' && placed[0]) cx = placed[0].x;
+    if ((scene.shot === 'closeup' || scene.shot === 'extreme') && placed[0]) cx = placed[0].x;
     const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.x - cx)), 0) + 1.0;
     const unit = (W / 3.6);
     // AI-designed bodies can be tall, wide or big-headed: frame the biggest one like a normal-sized character
@@ -61,7 +61,7 @@ export class Renderer2D {
     if (scene.camera === 'pan') cx += (e - 0.5) * 2.2;
     camX = cx;
     const ppu = unit * zoom * 1.0;
-    const gy = H * shot.gy + (scene.shot === 'closeup' ? ppu * 0.2 : 0);
+    const gy = H * shot.gy + (scene.shot === 'closeup' || scene.shot === 'extreme' ? ppu * 0.2 : 0);
     const cam = { W, H, ppu, gy, x: camX, t, pal, time };
 
     if (sc) drawCustomScenery(ctx, cam, sc, fixedLook);

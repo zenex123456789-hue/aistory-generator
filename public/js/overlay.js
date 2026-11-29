@@ -1,5 +1,8 @@
 // Captions, HUD counter pill and transition dip drawn on top of the rendered frame (2D canvas).
 import { clamp } from './anim.js';
+import { BANNER_BOTTOM } from './gfx.js';
+
+const EM_COLORS = ['#ff4d4d', '#ffd23f'];   // emphasis words: red, then yellow (like the videos this app copies the look of)
 
 export const CAPTION_FONT = '"Archivo Black", Impact, "Arial Black", sans-serif';
 const UI_FONT = 'Poppins, "Segoe UI", Roboto, Arial, sans-serif';
@@ -70,7 +73,7 @@ export function drawCaptions(ctx, W, H, words, t, opts) {
     if (mw > maxW) { size *= maxW / mw; ctx.font = `${size}px ${CAPTION_FONT}`; }
     const pop = 1 + 0.16 * (1 - age) * (1 - age);
     ctx.translate(W / 2, H * 0.64); ctx.scale(pop, pop);
-    strokeText(ctx, w.w, 0, 0, size, isAccent(w.w, idx) ? accent : '#fff', size * 0.2);
+    strokeText(ctx, w.w, 0, 0, size, w.em !== undefined ? EM_COLORS[w.em] : isAccent(w.w, idx) ? accent : '#fff', size * 0.2);
   } else {
     const groups = groupPhrases(words);
     const g = groups.find(gr => gr.includes(idx)) || groups[0];
@@ -80,13 +83,13 @@ export function drawCaptions(ctx, W, H, words, t, opts) {
     const measure = ids => ids.reduce((a, i) => a + ctx.measureText(words[i].w).width, 0) + space * (ids.length - 1);
     let lines = [g];
     if (measure(g) > W * 0.9) { const h = Math.ceil(g.length / 2); lines = [g.slice(0, h), g.slice(h)]; }
-    const lh = size * 1.25, y0 = H * 0.13;
+    const lh = size * 1.25, y0 = H * (opts.bannerOn ? BANNER_BOTTOM + 0.1 : 0.13);
     lines.forEach((ids, li) => {
       let x = W / 2 - measure(ids) / 2; const y = y0 + li * lh;
       ctx.textAlign = 'left';
       ids.forEach(i => {
         const cur = i === idx; const ww = ctx.measureText(words[i].w).width;
-        strokeText(ctx, words[i].w, x, y, size, cur ? accent : '#fff', size * 0.2);
+        strokeText(ctx, words[i].w, x, y, size, words[i].em !== undefined ? EM_COLORS[words[i].em] : cur ? accent : '#fff', size * 0.2);
         x += ww + space;
       });
     });
@@ -94,10 +97,10 @@ export function drawCaptions(ctx, W, H, words, t, opts) {
   ctx.restore();
 }
 
-export function drawHud(ctx, W, H, hud, accentHud = '#ffb347') {
+export function drawHud(ctx, W, H, hud, accentHud = '#ffb347', banner = false) {
   if (!hud || !(hud.label || hud.value)) return;
   if (hud.style === 'readout') return drawReadout(ctx, W, H, hud);
-  const x = W * 0.04, y = H * 0.045, h = H * 0.052, pad = W * 0.03;
+  const x = W * 0.04, y = H * (banner ? BANNER_BOTTOM + 0.012 : 0.045), h = H * 0.052, pad = W * 0.03;
   ctx.save();
   ctx.font = `${W * 0.034}px ${CAPTION_FONT}`;
   const lw = ctx.measureText(String(hud.label || '')).width;

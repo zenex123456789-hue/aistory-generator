@@ -2,13 +2,14 @@
 // plus strict validation of whatever the AI returns, and an offline fallback writer.
 import { sanitizeDesign, sanitizeScenery, sceneryKey } from './design.js';
 import { cleanSceneFx, cleanProjectEffects, suggestedSfx } from './fx-schema.js';
+import { cleanSceneGraphics, cleanBanner, cleanEmphasis } from './gfx-schema.js';
 
 let LIB = null;
 export async function loadLibrary() {
   if (!LIB) {
     const get = (u) => fetch(u, { cache: 'no-cache' }).then(r => r.json());
-    const [lib, effects] = await Promise.all([get('/data/library.json'), get('/data/effects.json').catch(() => null)]);
-    LIB = { ...lib, effects };       // effects = the building blocks and presets (public/data/effects.json)
+    const [lib, effects, graphics] = await Promise.all([get('/data/library.json'), get('/data/effects.json').catch(() => null), get('/data/graphics.json').catch(() => null)]);
+    LIB = { ...lib, effects, graphics };       // effects = the building blocks and presets (public/data/effects.json); graphics = on-screen infographic types (public/data/graphics.json)
   }
   return LIB;
 }
@@ -50,6 +51,7 @@ function stripForAI(s) {
   if (keys.size) out.places = places;
   if (s.effects && Object.keys(s.effects).length) out.effects = s.effects;     // the script's own invented effects
   if (s.captions) out.captions = s.captions;
+  if (s.banner) out.banner = s.banner;
   return out;
 }
 
@@ -119,12 +121,15 @@ export function sanitizeScript(raw, lib) {
       if (s.sfx === undefined) { const sg = suggestedSfx(fx, schema); if (lib.sfx.includes(sg)) out.sfx = sg; }   // a preset can bring its own sound
     }
     const pace = cleanPace(s.pace); if (pace) out.pace = pace;
+    const graphics = lib.graphics ? cleanSceneGraphics(s.graphics, lib.graphics) : []; if (graphics.length) out.graphics = graphics;
+    const emphasis = cleanEmphasis(s.emphasis); if (emphasis.length) out.emphasis = emphasis;
     if (scenery) out.scenery = scenery;
     return out;
   }).filter(s => s.text);
   if (!scenes.length) throw new Error('The AI did not return any scenes. Try again.');
   const format = String(raw.format || '').toLowerCase().replace(/[^a-z\- ]/g, '').trim().slice(0, 24);
-  return { title: txt(raw.title, 80, 'My video'), format, note: txt(raw.note, 240), ...(raw.captions === 'cinema' ? { captions: 'cinema' } : {}), ...(Object.keys(effects).length ? { effects } : {}), cast, scenes };
+  const banner = cleanBanner(raw.banner);
+  return { title: txt(raw.title, 80, 'My video'), format, note: txt(raw.note, 240), ...(raw.captions === 'cinema' ? { captions: 'cinema' } : {}), ...(banner ? { banner } : {}), ...(Object.keys(effects).length ? { effects } : {}), cast, scenes };
 }
 
 /** "pace": how fast a walking or running character moves over the scene, as [start, end] multipliers (1 = normal). [1, 3] = speeds up to triple. */

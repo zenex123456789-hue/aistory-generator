@@ -90,6 +90,23 @@ const REALITY = (() => {
   return s;
 })();
 
+// "Choose your power": a banner, extreme / drone shots, emphasised words, on-screen graphics (some of them junk), a continuing countdown
+const CREATIVE = (() => {
+  const s = JSON.parse(JSON.stringify(STORY)), tpl = JSON.parse(JSON.stringify(STORY.scenes[0]));
+  s.title = 'Choose Your Power'; s.format = 'story'; s.note = 'A 4-scene power-choice video. Want a darker ending?';
+  s.cast = [s.cast[0]]; s.banner = { text: 'What If You Could Stop Time?', sub: 'Part 1', junk: 1 };
+  const mk = (text, extra) => Object.assign(JSON.parse(JSON.stringify(tpl)), { text, chars: [{ id: s.cast[0].id, emote: 'talk', face: 'shock', pos: 'center', move: 'none' }], hud: null, sfx: 'none' }, extra);
+  s.scenes = [
+    mk('Pick one power, but only one. Choose carefully.', { shot: 'extreme', emphasis: ['Pick', 'CAREFULLY', 'one', 'two', 'three'],
+      graphics: [{ type: 'choices', title: 'CHOOSE ONE', items: ['Time stop', 'Flight', 'Invisible', 'Strength', 'sixth'], icons: ['⏱', '🪽', '👻', '💪'], pick: 1, y: 0.4 }, { type: 'definitely-not-real' }, { type: 'title', text: '' }] }),
+    mk('You freeze the world. Ten seconds before the roof falls in.', { shot: 'drone', camera: 'pull', emphasis: ['freeze', 'roof'],
+      graphics: [{ type: 'counter', label: 'ROOF FALLS IN', from: 10, to: 4, decimals: 1, unit: 's', alert: 5, y: 0.22 }, { type: 'sticker', icon: '⏸', start: 0.1, end: 0.5, y: 0.42 }] }),
+    mk('But the clock keeps going without you.', { shot: 'low', graphics: [{ type: 'clock', label: 'TIME', from: 9, to: 12, y: 0.4 }, { type: 'chart', style: 'bars', title: 'ENERGY', values: [9, 6, 3, 1], labels: ['1', '2', '3', '4'], y: 0.78, size: 0.8 }] }),
+    mk('Access denied.', { shot: 'closeup', graphics: [{ type: 'title', style: 'stamp', text: 'DENIED', color: '#FF4D4D', start: 0.2, end: 0.9 }], emphasis: 'denied' }),
+  ];
+  return s;
+})();
+
 const server = http.createServer((req, res) => {
   let data = '';
   req.on('data', c => (data += c));
@@ -111,7 +128,7 @@ const server = http.createServer((req, res) => {
         lastRevise = (usr.split('Instruction:')[1] || '').trim();
         return json(200, reply(s));
       }
-      const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /bend(s|ing)? reality/i.test(usr) ? REALITY : /explain/i.test(usr) ? EXPLAINER : STORY));
+      const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /choose your power/i.test(usr) ? CREATIVE : /bend(s|ing)? reality/i.test(usr) ? REALITY : /explain/i.test(usr) ? EXPLAINER : STORY));
       if (/2D stick-figure/.test(usr)) s.title += ' (2D)';
       return json(200, reply(s));
     }

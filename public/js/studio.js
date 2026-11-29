@@ -1,6 +1,8 @@
 // The video studio: timeline, playback and real-time video export (canvas + audio -> MP4/WebM).
 import { Renderer2D } from './render2d.js';
 import { drawCaptions, drawHud, drawDip, timeWords, estimateDuration } from './overlay.js';
+import { GfxRunner, drawBanner } from './gfx.js';
+import { emphasisIndex } from './gfx-schema.js';
 import { FxRunner } from './fx.js';
 import { fetchTts } from './ai.js';
 
@@ -19,6 +21,7 @@ export class Studio {
     this.voiceBuffers = new Map();
     this.cast = new Map();
     this.fx = new FxRunner(); this.fxSchema = null;   // visual effects: schema = /data/effects.json, set by the app once loaded
+    this.gfx = new GfxRunner(); this.gfxSchema = null;   // on-screen graphics: schema = /data/graphics.json, set by the app once loaded
     this._loop = this._loop.bind(this);
   }
 
@@ -47,6 +50,7 @@ export class Studio {
       const buf = this.voiceFor(s.text);
       const dur = buf ? buf.duration + 0.45 : estimateDuration(s.text, settings.rate || 1);
       const words = timeWords(s.text, dur, buf ? 0.05 : 0.08, buf ? 0.4 : 0.3);
+      if (s.emphasis && s.emphasis.length) for (const w of words) { const em = emphasisIndex(w.w, s.emphasis); if (em >= 0) w.em = em; }   // narration words the script wants coloured
       const sc = { scene: s, start: at, dur, words, buf };
       at += dur; return sc;
     });
@@ -112,9 +116,12 @@ export class Studio {
       if (style.mode === '3d' && !this.has3d) { this.octx.fillStyle = 'rgba(0,0,0,0.6)'; this.octx.fillRect(0, H * 0.45, W, H * 0.1); this.octx.fillStyle = '#fff'; this.octx.font = `${W * 0.035}px Poppins, sans-serif`; this.octx.textAlign = 'center'; this.octx.fillText('3D is not available on this device - showing 2D', W / 2, H * 0.505); }
     }
     this.fx.render(this.octx, W, H, this.fx.layersFor(sc.scene.fx, this.project.effects, this.fxSchema), t, sc.dur);
-    drawHud(this.octx, W, H, sc.scene.hud);
+    const banner = this.project.banner || null;
+    if (sc.scene.graphics && sc.scene.graphics.length) this.gfx.render(this.octx, W, H, this.gfx.elementsFor(sc.scene.graphics, this.gfxSchema), t, sc.dur, !!banner);
+    if (banner) drawBanner(this.octx, W, H, banner, i === 0 ? t : 99);
+    drawHud(this.octx, W, H, sc.scene.hud, undefined, !!banner);
     // a script can ask for documentary subtitles; "Off" in the settings still switches captions off
-    const capOpts = this.project.captions === 'cinema' && this.settings.captionStyle !== 'off' ? { ...this.settings, captionStyle: 'cinema' } : this.settings;
+    const capOpts = { ...this.settings, bannerOn: !!banner, ...(this.project.captions === 'cinema' && this.settings.captionStyle !== 'off' ? { captionStyle: 'cinema' } : {}) };
     drawCaptions(this.octx, W, H, sc.words, t, capOpts);
     if (i > 0) drawDip(this.octx, W, H, t); // the first scene opens clean, so a paused frame 0 isn't dimmed
     this.hooks.onFrame && this.hooks.onFrame(time, this.total, i);
