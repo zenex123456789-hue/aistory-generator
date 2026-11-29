@@ -1,5 +1,6 @@
 'use strict';
 // Run the whole app against the offline mock AI (no real key needed): npm run dev:mock
+process.env.AI_RATE_PER_IP_10MIN = process.env.AI_RATE_PER_IP_10MIN || '500';   // tests make many AI calls from one address
 process.env.MOCK_PORT = process.env.MOCK_PORT || '4010';
 process.env.OPENAI_COMPAT_BASE_URL = `http://localhost:${process.env.MOCK_PORT}/v1beta/openai`;
 process.env.OPENAI_COMPAT_MODEL = 'mock';

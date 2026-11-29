@@ -32,8 +32,9 @@ export async function health() {
   try { const r = await fetch('/api/health', { cache: 'no-store' }); return await r.json(); } catch { return { ok: false, ai: false, tts: false }; }
 }
 export const fetchIdeas = (topic) => post('/api/ideas', { topic }).then(d => d.ideas);
-export async function writeScript(idea, length, mode) { const d = await post('/api/script', { idea, length, mode }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
-export async function reviseScript(script, instruction) { const d = await post('/api/revise', { script: stripForAI(script), instruction }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
+// refs = { images: [jpeg data URLs], imageNotes: [short labels] } from the reference tray (see refs.js); optional
+export async function writeScript(idea, length, mode, refs) { const d = await post('/api/script', { idea, length, mode, ...(refs && refs.images && refs.images.length ? refs : {}) }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
+export async function reviseScript(script, instruction, refs) { const d = await post('/api/revise', { script: stripForAI(script), instruction, ...(refs && refs.images && refs.images.length ? refs : {}) }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
 export const fetchTts = (text, voice, provider = 'gemini') => post('/api/tts', { text, voice, provider }, 60000);
 
 // The AI sees each distinct background once (as "places") instead of repeating it in every scene.

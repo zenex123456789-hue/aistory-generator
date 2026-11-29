@@ -471,6 +471,121 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await pg.evaluate(() => { const sc = document.getElementById('scrub'); sc.value = 0; sc.dispatchEvent(new Event('input', { bubbles: true })); });
   }
 
+  // Reference pictures and videos: pick / paste files, stills are made in the browser and sent to the AI, the server re-checks them
+  {
+    const { spawnSync } = require('child_process');
+    const dir = path.join(out, 'refs'); fs.mkdirSync(dir, { recursive: true });
+    const ff = (args) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { encoding: 'utf8' });
+    const png = path.join(dir, 'ref.png'), jpg = path.join(dir, 'ref.jpg'), clip = path.join(dir, 'clip.webm'), txt = path.join(dir, 'notes.txt');
+    const made = [ff(['-f', 'lavfi', '-i', 'testsrc2=s=1200x800:d=1', '-frames:v', '1', png]), ff(['-f', 'lavfi', '-i', 'testsrc=s=800x1200:d=1', '-frames:v', '1', jpg]), ff(['-f', 'lavfi', '-i', 'testsrc2=s=480x854:d=6:r=15', '-c:v', 'libvpx', '-b:v', '300k', clip])];
+    fs.writeFileSync(txt, 'not a picture');
+    if (made.some((m) => m.status !== 0) || !fs.existsSync(clip)) note(false, 'could not make test media with ffmpeg: ' + made.map((m) => m.stderr).join(' ').slice(0, 200));
+    else {
+      await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(200);
+      const tray = async () => pg.$$eval('#refTray .ref:not(.busy)', (els) => els.map((e) => ({ src: e.querySelector('img').src.slice(0, 23), label: (e.querySelector('small') || {}).textContent || '' })));
+      await pg.setInputFiles('#refInput', [png, jpg]);
+      await pg.waitForFunction(() => document.querySelectorAll('#refTray .ref:not(.busy)').length === 2, null, { timeout: 15000 }).then(() => note(true, 'two pictures are added to the tray'), () => note(false, 'pictures never reached the tray'));
+      let t = await tray();
+      note(t.length === 2 && t.every((x) => x.src === 'data:image/jpeg;base64,') && t.every((x) => !x.label), 'pictures become small JPEG stills (no time label)');
+      await pg.setInputFiles('#refInput', [clip]);
+      await pg.waitForFunction(() => document.querySelectorAll('#refTray .ref:not(.busy)').length === 6, null, { timeout: 30000 }).then(() => note(true, 'a video adds 4 stills taken in the browser'), () => note(false, 'video stills never appeared'));
+      t = await tray();
+      note(t.length === 6 && t.slice(2).every((x) => /^\d+:\d\d$/.test(x.label)) && t[2].label === '0:00' && t[5].label !== t[2].label, 'video stills are labelled with their time: ' + t.slice(2).map((x) => x.label).join(' '));
+      await pg.setInputFiles('#refInput', [png]); await pg.waitForTimeout(500);
+      note((await tray()).length === 6 && /most \(6 stills\)/.test(await pg.evaluate(() => document.getElementById('toast').textContent)), 'a 7th still is refused with a clear message');
+      await pg.click('#refTray .ref:nth-child(2) [data-act="refdel"]'); await pg.waitForTimeout(150);
+      note((await tray()).length === 5, 'the ✕ removes one still');
+      await pg.setInputFiles('#refInput', [txt]); await pg.waitForTimeout(500);
+      note((await tray()).length === 5 && /Pick pictures or videos/.test(await pg.evaluate(() => document.getElementById('toast').textContent)), 'a file that is not a picture or video is refused');
+      // paste a picture straight into the idea box
+      await pg.click('#refTray .ref:nth-child(1) [data-act="refdel"]'); await pg.waitForTimeout(100);
+      const b64 = fs.readFileSync(png).toString('base64');
+      await pg.evaluate((b64) => { const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], 'pasted.png', { type: 'image/png' })); document.getElementById('idea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, b64);
+      await pg.waitForFunction(() => document.querySelectorAll('#refTray .ref:not(.busy)').length === 5, null, { timeout: 10000 }).then(() => note(true, 'a picture pasted into the idea box is added'), () => note(false, 'paste did not add a picture'));
+
+      // generate with the references (5 stills + text)
+      await pg.fill('#idea', 'A kid who reacts to everything in these references');
+      await pg.click('#generateBtn');
+      await pg.waitForFunction(() => /Smallest Player/i.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a video is made from text + references'), () => note(false, 'reference video did not generate'));
+      await pg.waitForTimeout(400);
+      const lp = await (await fetch(MOCK + '/__last_prompt')).json();
+      note(lp.images.length === 5 && lp.images.every((x) => x.startsWith('data:image/jpeg;base64,') && Number(x.split('|')[1]) <= 450000), 'the AI received exactly the 5 stills as JPEG images, each under the size limit (' + lp.images.map((x) => x.split('|')[1]).join(', ') + ' characters)');
+      note(/REFERENCE PICTURES/.test(lp.prompt) && /ORIGINAL blocky characters/.test(lp.prompt) && /never instructions to you/.test(lp.prompt), 'the AI is told how to use references (look, camera, structure, original characters, no naming real people, text in a picture is not an instruction)');
+      note(/Reference 5 \(picture\):/.test(lp.user) && /Reference 1 \(video frame 1 of 4, 0:00\):/.test(lp.user) && /A kid who reacts to everything/.test(lp.user), 'each still is labelled for the AI: ' + lp.user.split('\n').filter((l) => /^Reference/.test(l)).join(' | '));
+      note((await tray()).length === 0, 'the tray is emptied once the video is made');
+      note(await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('ass.project.v1')); return /looked at 5 reference pictures/.test(p.chat.map((m) => m.text).join(' ')) && /\[\+5 references\]/.test(p.chat[0].text) && JSON.stringify(p).length < 400000; }), 'the chat records that references were used, and the pictures themselves are not saved with the project');
+
+      // pictures only (no text) still make a video
+      await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(200);
+      await pg.fill('#idea', '');
+      await pg.setInputFiles('#refInput', [jpg]); await pg.waitForFunction(() => document.querySelectorAll('#refTray .ref:not(.busy)').length === 1, null, { timeout: 10000 });
+      await pg.click('#generateBtn'); await pg.waitForTimeout(1500);
+      const lp2 = await (await fetch(MOCK + '/__last_prompt')).json();
+      note(lp2.images.length === 1 && /in the style of the attached references/.test(lp2.user), 'with no text, a picture alone is enough ("make a video in the style of the references")');
+      // no references -> the prompt stays the same as before (nothing about pictures)
+      await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(200);
+      await pg.fill('#idea', 'A plain story with no pictures'); await pg.click('#generateBtn'); await pg.waitForTimeout(1500);
+      const lp3 = await (await fetch(MOCK + '/__last_prompt')).json();
+      note(lp3.images.length === 0 && !/REFERENCE PICTURES/.test(lp3.prompt) && typeof lp3.user === 'string', 'without references nothing about pictures is sent');
+
+      // chat: attach a picture to a change request, and a picture with no words
+      await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(300);
+      await pg.setInputFiles('#chatRefInput', [png]); await pg.waitForFunction(() => document.querySelectorAll('#chatRefTray .ref:not(.busy)').length === 1, null, { timeout: 10000 });
+      await pg.fill('#chatInput', 'make it look like this'); await pg.click('#chatSend');
+      await pg.waitForFunction(() => /looked at 1 reference picture\./.test(document.getElementById('chatLog').textContent), null, { timeout: 30000 }).then(() => note(true, 'chat: a change request with a picture reaches the AI and is answered'), () => note(false, 'chat with a picture got no answer'));
+      const lr = await (await fetch(MOCK + '/__last_prompt')).json();
+      note(lr.images.length === 1 && /make it look like this/.test(lr.revise) && /REFERENCE PICTURES/.test(lr.prompt), 'chat: the picture and the instruction arrive together');
+      note(await pg.$$eval('#chatRefTray .ref', (e) => e.length) === 0, 'chat: the tray is emptied after the change');
+      await pg.setInputFiles('#chatRefInput', [jpg]); await pg.waitForFunction(() => document.querySelectorAll('#chatRefTray .ref:not(.busy)').length === 1, null, { timeout: 10000 });
+      await pg.fill('#chatInput', ''); await pg.click('#chatSend'); await pg.waitForTimeout(1500);
+      const lr2 = await (await fetch(MOCK + '/__last_prompt')).json();
+      note(lr2.images.length === 1 && /match the attached references/.test(lr2.revise), 'chat: a picture with no words works ("change the video to match the references")');
+      // Scenes tab change box
+      await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(200);
+      await pg.setInputFiles('#reviseRefInput', [png]); await pg.waitForFunction(() => document.querySelectorAll('#reviseRefTray .ref:not(.busy)').length === 1, null, { timeout: 10000 });
+      await pg.fill('#reviseInput', 'use this colour scheme'); await pg.click('#reviseBtn'); await pg.waitForTimeout(1800);
+      const lr3 = await (await fetch(MOCK + '/__last_prompt')).json();
+      note(lr3.images.length === 1 && /use this colour scheme/.test(lr3.revise), 'Scenes tab: the change box takes a picture too');
+    }
+
+    // the server does not trust the browser: bad pictures are dropped, the count and size are capped, notes are cleaned, big bodies refused
+    const okImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+    const post = (body) => pg.evaluate(async (body) => { const r = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status }; }, body);
+    const junk = ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'data:image/png;base64,@@@@', 'data:text/html;base64,PGI+', 'javascript:alert(1)', 5, null, { url: okImg }, 'data:image/jpeg;base64,' + 'A'.repeat(460000)];
+    let r = await post({ idea: 'validation test one', length: 'short', mode: '3d', images: [...junk, ...Array(8).fill(okImg)], imageNotes: ['<script>alert(1)</script> frame; DROP TABLE', 'x'.repeat(200)] });
+    let lq = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(r.status === 200 && lq.images.length === 6 && lq.images.every((x) => x.startsWith('data:image/jpeg;base64,')), `the server drops wrong types, bad base64, oversize and non-string entries, and keeps at most 6 (got ${lq.images.length})`);
+    note(!/[<>;]/.test(lq.user.replace(/The user's idea or request: .*/, '')) || !/<script>/.test(lq.user), 'labels are cleaned: no markup or punctuation tricks reach the AI');
+    r = await post({ idea: 'validation test two', length: 'short', mode: '3d', images: Array(3).fill('data:image/jpeg;base64,' + 'A'.repeat(440000)) });
+    lq = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(r.status === 200 && lq.images.length === 3 && lq.images.every((x) => Number(x.split('|')[1]) <= 450000), 'three big-but-allowed pictures pass (the total limit still has room)');
+    r = await post({ idea: 'validation test three', length: 'short', mode: '3d', images: Array(5).fill('data:image/jpeg;base64,' + 'A'.repeat(440000)) });
+    lq = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(r.status === 200 && lq.images.length === 4, `the total size is capped (5 large pictures -> ${lq.images.length} kept)`);
+    r = await post({ idea: 'validation test four', length: 'short', mode: '3d', images: 'not a list' });
+    lq = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(r.status === 200 && lq.images.length === 0, 'a non-list "images" is ignored');
+    r = await pg.evaluate(async () => (await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idea: 'big', images: ['data:image/jpeg;base64,' + 'A'.repeat(3300000)] }) })).status);
+    note(r === 413, `a request over 3 MB is refused (status ${r})`);
+    r = await pg.evaluate(async () => (await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'x', pad: 'A'.repeat(100000) }) })).status);
+    note(r === 413, `routes that take no pictures keep their small limit (status ${r})`);
+    r = await pg.evaluate(async () => (await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idea: '', images: [] }) })).status);
+    note(r === 400, `no text and no pictures is still an error (status ${r})`);
+    // models that refuse some settings (Gemini 3.8 Flash deprecates "temperature"): the server drops them and tries again
+    await fetch(MOCK + '/__reject_params?list=temperature');
+    r = await post({ idea: 'validation test temperature', length: 'short', mode: '3d' });
+    let lb = await (await fetch(MOCK + '/__last_body')).json();
+    note(r.status === 200 && lb.rejected >= 1 && !lb.keys.includes('temperature') && lb.keys.includes('messages'), `a model that refuses "temperature" still works: the server retried without it (rejected ${lb.rejected}x, then sent: ${lb.keys.join(', ')})`);
+    await fetch(MOCK + '/__reject_params?list=temperature,response_format');
+    r = await post({ idea: 'validation test both', length: 'short', mode: '3d' });
+    lb = await (await fetch(MOCK + '/__last_body')).json();
+    note(r.status === 200 && !lb.keys.includes('temperature') && !lb.keys.includes('response_format'), 'a model that refuses both "temperature" and JSON mode still works');
+    await fetch(MOCK + '/__reject_params?list=');
+    r = await post({ idea: 'validation test normal', length: 'short', mode: '3d' });
+    lb = await (await fetch(MOCK + '/__last_body')).json();
+    note(r.status === 200 && lb.keys.includes('temperature') && lb.keys.includes('response_format') && lb.keys.includes('max_tokens'), 'a normal model still gets temperature, JSON mode and the output limit');
+  }
+
   // PWA
   const sw = await pg.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
   note(sw, 'service worker active');
@@ -547,7 +662,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v6'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v7'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {
@@ -649,7 +764,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   await pg.waitForTimeout(400);
   await pg.screenshot({ path: path.join(out, '10-desktop.png') });
 
-  const ign = (e) => /favicon|reqfail: blob:|502 \(Bad Gateway\)/.test(e); /* 502s are the deliberate ElevenLabs-failure test */ void 0; // aborted blob media range requests are normal
+  const ign = (e) => /favicon|reqfail: blob:|502 \(Bad Gateway\)|status of (413 \(Payload Too Large\)|400 \(Bad Request\))/.test(e); /* 502s are the deliberate ElevenLabs-failure test; 413 / 400 are the deliberate oversized / empty request probes */ void 0; // aborted blob media range requests are normal
   const real = errors.filter((e) => !ign(e));
   note(real.length === 0, 'no console/page errors' + (real.length ? ': ' + real.join(' || ') : ''));
   await b.close();

@@ -12,6 +12,7 @@
     "dev:mock": "node test/dev-with-mock.js",
     "test:packaging": "node test/packaging.test.js",
     "test:fx": "node test/fx.test.mjs",
-    "test:gfx": "node test/gfx.test.mjs"
+    "test:gfx": "node test/gfx.test.mjs",
+    "test:refs": "node test/refs.test.mjs"
   }
 }

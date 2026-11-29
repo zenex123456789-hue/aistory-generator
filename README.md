@@ -30,6 +30,8 @@ Set these three variables on your host:
 
 Open the URL it gives you on a phone or PC. That URL is what you share.
 
+**Choosing the model:** `OPENAI_COMPAT_MODEL` is just a name, so any Gemini model that reads text (and pictures, for reference uploads) works, for example `gemini-3.8-flash`. Newer models think before they answer, which can make a video take longer; set `OPENAI_COMPAT_REASONING_EFFORT` to `low` to speed that up (and `medium` / `high` for more careful thinking). If a model refuses a setting the app sends (Gemini 3.8 Flash deprecates `temperature`), the server drops that setting and retries by itself, so you do not need to change anything.
+
 Optional tuning: `AI_RATE_PER_IP_10MIN` (default 25) and `AI_GLOBAL_PER_HOUR` (default 400) cap how much of your key the public can use. `TTS_MODEL` can override the Gemini voice model (default `gemini-2.5-flash-preview-tts`).
 
 **ElevenLabs credits:** every narrated line costs characters from your ElevenLabs plan. `ELEVEN_CHARS_PER_HOUR` (default 40000) caps what the whole app may spend per hour; when it is used up, or ElevenLabs errors, the app quietly switches to the Gemini voice. Repeated lines are cached on the server so replays don't cost twice. `ELEVENLABS_MODEL` (default `eleven_flash_v2_5`, the cheapest) can be changed, for example to `eleven_multilingual_v2` for higher quality.
@@ -101,6 +103,15 @@ Popular explainer, "what if" and challenge videos are mostly infographics, so th
 
 Scene cards get a graphics row: edit the main text of each graphic, remove it with the ✕, or add a ready-made starter (countdown, chart, "choose one", stamp...). To add a new graphic type, add its entry to `graphics.json` and a drawing function in `public/js/gfx.js`.
 
+## Reference pictures and videos
+
+Add pictures or videos (the 📎 button on the Create tab, in the chat box, and next to the change box on the Scenes tab; you can also paste or drag pictures into the text boxes) and the AI studies them for colours, camera angles, characters, on-screen graphics and structure, then makes something new in that spirit. With no text at all, a picture is enough: "make a video in the style of these". It never copies a copyrighted character and never tries to work out who a real person is.
+
+- **Pictures** are shrunk to small JPEG stills in your browser. **Videos are not uploaded**: four frames are taken from them on your device (fewer if you attach several things; six stills at most per request), labelled with their time so the AI can read the structure of the video.
+- Only those stills are sent, to the AI service, with your request. The app does not store them, and they are not saved in the project.
+- The server checks everything again before using it: only JPEG / PNG / WebP data, at most 6 stills, about 450 KB each and 2 MB in total, labels cleaned, and any words inside a picture are treated as part of the picture, never as instructions. Requests over 3 MB are refused (the other routes keep a tiny 80 KB limit).
+- iPhone HEIC photos cannot be opened by most browsers; save them as JPEG first.
+
 ## Making a video
 
 1. **Create** – describe what you want (or tap *Surprise me*), choose length, design, caption style, voice, then **Make my video**.
@@ -130,12 +141,13 @@ npm run dev:mock                       # terminal 1 (use PORT=3100 to match the 
 node test/e2e.cjs http://localhost:3100 /tmp/e2e   # terminal 2: headless-Chrome smoke test + screenshots
 ```
 
-`test/e2e.cjs` needs Playwright and Chrome installed; they are not project dependencies.
+`test/e2e.cjs` needs Playwright and Chrome installed; they are not project dependencies. The reference-upload checks also need `ffmpeg` (they make a test video). The mock server keeps some state between runs, so restart `npm run dev:mock` before each full e2e run.
 
 ```bash
 node test/fx.test.mjs                  # effects validator: no browser needed (Node 22+)
 node test/fx-smoke.cjs http://localhost:3100 /tmp/fxshots   # draws every effect in Chrome, saves a contact sheet (presets.png)
 node test/gfx.test.mjs                 # graphics validator: no browser needed
+node test/refs.test.mjs                # reference-picture helpers: no browser needed
 node test/gfx-smoke.cjs http://localhost:3100 /tmp/gfxshots # draws every graphic in Chrome, saves a contact sheet (graphics.png)
 ```
 

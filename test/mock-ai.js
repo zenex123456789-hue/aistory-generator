@@ -31,7 +31,8 @@ const STORY = {
 };
 
 const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
-let lastRevise = '', lastPrompt = '', lastUser = '', failCode = 0, ttsRate = { n: 0, delay: 1 }, ttsCalls = 0;
+let rejectParams = [], lastBodyKeys = [], rejectedCount = 0;
+let lastRevise = '', lastPrompt = '', lastUser = '', lastImages = [], failCode = 0, ttsRate = { n: 0, delay: 1 }, ttsCalls = 0;
 
 function reply(body) {
   return { id: 'mock', object: 'chat.completion', model: 'mock', choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(body) }, finish_reason: 'stop' }] };
@@ -116,9 +117,15 @@ const server = http.createServer((req, res) => {
       if (process.env.MOCK_FAIL || failCode) return json(Number(process.env.MOCK_FAIL || failCode), { error: { message: 'mock failure' } });
       let b; try { b = JSON.parse(data); } catch { return json(400, { error: 'bad json' }); }
       if (req.headers.authorization !== 'Bearer ' + (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });
+      const rej = rejectParams.find((k) => Object.prototype.hasOwnProperty.call(b, k));
+      if (rej) { rejectedCount++; return json(400, { error: { message: `Unsupported parameter: ${rej} is not supported by this model.` } }); }
+      lastBodyKeys = Object.keys(b);
       const sys = (b.messages[0] && b.messages[0].content) || '';
-      const usr = (b.messages[b.messages.length - 1] && b.messages[b.messages.length - 1].content) || '';
-      if (/script|creative director/.test(sys)) { lastPrompt = sys; lastUser = usr; }
+      const lastContent = (b.messages[b.messages.length - 1] && b.messages[b.messages.length - 1].content) || '';
+      // a message with pictures is a list of parts; the mock reads the text and counts / records the pictures it was sent
+      const usr = Array.isArray(lastContent) ? lastContent.filter((p) => p && p.type === 'text').map((p) => p.text).join('\n') : lastContent;
+      const pics = Array.isArray(lastContent) ? lastContent.filter((p) => p && p.type === 'image_url') : [];
+      if (/script|creative director/.test(sys)) { lastPrompt = sys; lastUser = usr; lastImages = pics.map((p) => String(p.image_url && p.image_url.url).slice(0, 40) + '|' + String(p.image_url && p.image_url.url).length); }
       if (/suggest prompts for short vertical video/.test(sys)) return json(200, reply({ ideas: ['A kid trains in secret to beat the school champion.', 'Two rivals get stuck in an elevator.', 'A robot learns to dance for the talent show.', 'The last bus home leaves in 60 seconds.', 'A shy cat café owner finds a mysterious customer.', 'A boy races a train to save his dog.'] }));
       if (/EDITING an existing script/.test(sys)) {
         const m = /Current script:\n([\s\S]*)\n\nInstruction:/.exec(usr);
@@ -126,10 +133,12 @@ const server = http.createServer((req, res) => {
         s.title = s.title + ' (revised)';
         s.note = 'I changed it: ' + (usr.split('Instruction:')[1] || '').trim().slice(0, 60);
         lastRevise = (usr.split('Instruction:')[1] || '').trim();
+        if (pics.length) s.note = `I looked at ${pics.length} reference picture${pics.length > 1 ? 's' : ''}.`;
         return json(200, reply(s));
       }
       const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /choose your power/i.test(usr) ? CREATIVE : /bend(s|ing)? reality/i.test(usr) ? REALITY : /explain/i.test(usr) ? EXPLAINER : STORY));
       if (/2D stick-figure/.test(usr)) s.title += ' (2D)';
+      if (pics.length) s.note = `I looked at ${pics.length} reference picture${pics.length > 1 ? 's' : ''}.`;
       return json(200, reply(s));
     }
     // ElevenLabs text-to-speech stand-in: POST /v1/text-to-speech/<voice>?output_format=pcm_24000 -> raw 16-bit PCM
@@ -137,7 +146,9 @@ const server = http.createServer((req, res) => {
     { const fm2 = /^\/__fail\?code=(\d+)$/.exec(req.url); if (fm2) { failCode = Number(fm2[1]); return json(200, { failCode }); } }
     { const tr = /^\/__tts_rate\?n=(\d+)&delay=(\d+)$/.exec(req.url); if (tr) { ttsRate = { n: Number(tr[1]), delay: Number(tr[2]) }; ttsCalls = 0; return json(200, ttsRate); } }
     if (req.url === '/__tts_calls') return json(200, { calls: ttsCalls });
-    if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise, user: lastUser });
+    { const rp = /^\/__reject_params\?list=([\w,]*)$/.exec(req.url); if (rp) { rejectParams = rp[1].split(',').filter(Boolean); rejectedCount = 0; return json(200, { rejectParams }); } }
+    if (req.url === '/__last_body') return json(200, { keys: lastBodyKeys, rejected: rejectedCount });
+    if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise, user: lastUser, images: lastImages });
     const fm = /^\/__eleven_fail\?code=(\d+)(?:&status=(\w+))?$/.exec(req.url); if (fm) { elevenStats.fail = Number(fm[1]); elevenStats.status = fm[2] || ''; return json(200, elevenStats); }
     const em = /^\/v1\/text-to-speech\/([^/?]+)\?(.*)$/.exec(req.url);
     if (em) {

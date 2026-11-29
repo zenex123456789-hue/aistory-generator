@@ -46,6 +46,10 @@
           <label class="lbl" for="idea">What do you want to make?</label>
           <textarea id="idea" maxlength="4000" placeholder="Describe anything, like you would to an assistant. e.g. “Explain how black holes work, taught by a funny robot”, “A tiny kid trains in secret and shocks the whole town”, or “An ad for a lemonade stand, sunny day, upbeat”."></textarea>
           <p class="hint" style="margin:8px 0 0">A story, an explainer, a how-to, an ad, a joke… add details like characters, place, mood or language and the AI follows them. After it makes the video you can chat to change anything.</p>
+          <div class="row" style="margin-top:10px;gap:8px;align-items:center"><button class="btn small" id="refAdd" type="button">📎 Add pictures or videos</button><span class="hint" style="margin:0">optional, up to 6 stills</span></div>
+          <input type="file" id="refInput" accept="image/*,video/*" multiple hidden>
+          <div class="refs" id="refTray" hidden></div>
+          <p class="hint" style="margin:6px 0 0">Show the AI what you mean: a style, a look, a scene, a video you like. It studies them for colours, camera, characters and structure, then makes something new. Videos become a few still frames on your device (the video itself is not uploaded). The stills are sent to the AI service to look at and are not kept by this app.</p>
           <div class="row between" style="margin-top:10px">
             <button class="btn ghost small" id="surpriseBtn" type="button">🎲 Surprise me</button>
             <span class="hint" id="ideaCount" style="margin:0">0 / 1200</span>
@@ -112,8 +116,11 @@
             <label class="lbl" for="reviseInput">Ask the AI to change something</label>
             <div class="row" style="flex-wrap:nowrap">
               <input type="text" id="reviseInput" maxlength="1500" placeholder="e.g. make it funnier">
+              <button class="btn" id="reviseAttach" type="button" aria-label="Attach pictures or videos">📎</button>
               <button class="btn" id="reviseBtn" type="button">Apply</button>
             </div>
+            <input type="file" id="reviseRefInput" accept="image/*,video/*" multiple hidden>
+            <div class="refs refs-sm" id="reviseRefTray" hidden></div>
           </div>
           <div class="card"><div class="row between"><h3>Characters</h3><button class="btn small" id="addCastBtn" type="button">＋ Add</button></div><div id="castList" style="margin-top:10px"></div></div>
           <div id="sceneList"></div>
@@ -139,7 +146,10 @@
           <h3 class="chat-title">Ask the AI for changes</h3>
           <div class="chat-log" id="chatLog" aria-live="polite"></div>
           <div class="chips chat-chips" id="chatChips"></div>
+          <div class="refs refs-sm" id="chatRefTray" hidden></div>
+          <input type="file" id="chatRefInput" accept="image/*,video/*" multiple hidden>
           <form class="chat-form" id="chatForm" autocomplete="off">
+            <button class="btn" id="chatAttach" type="button" aria-label="Attach pictures or videos">📎</button>
             <textarea id="chatInput" rows="1" maxlength="1500" placeholder="Ask for a change: make it funnier, add a dragon, set it at night…" aria-label="Ask the AI to change the video"></textarea>
             <button class="btn primary" id="chatSend" type="submit" aria-label="Send">➤</button>
           </form>

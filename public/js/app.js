@@ -4,6 +4,7 @@ import { Studio } from './studio.js';
 import { Renderer2D } from './render2d.js';
 import { effectLabel, suggestedSfx } from './fx-schema.js';
 import { cleanGraphic, primaryOf } from './gfx-schema.js';
+import { RefTray } from './refs.js';
 import { health, fetchTts, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
 import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
 import { initInstall } from './install.js';
@@ -147,17 +148,31 @@ async function surprise() {
   renderChips();
 }
 
+// Reference pictures / videos waiting to be sent with the next request (see refs.js). Three trays: Create tab, chat, Scenes-tab change box.
+let createRefs = null, chatRefs = null, reviseRefs = null;
+function initRefs() {
+  const mk = (host, button, input) => new RefTray({ host: $(host), button: $(button), input: $(input), toast });
+  createRefs = mk('refTray', 'refAdd', 'refInput'); createRefs.bindDrop($('idea'));
+  chatRefs = mk('chatRefTray', 'chatAttach', 'chatRefInput'); chatRefs.bindDrop($('chatInput'));
+  reviseRefs = mk('reviseRefTray', 'reviseAttach', 'reviseRefInput'); reviseRefs.bindDrop($('reviseInput'));
+}
+const refLabel = (n) => (n ? ` [+${n} reference${n > 1 ? 's' : ''}]` : '');
+
 async function generate() {
-  const idea = $('idea').value.trim();
+  const typed = $('idea').value.trim();
   const err = $('genError'); err.hidden = true;
-  if (idea.length < 3) { toast('Type your idea first.', 'err'); $('idea').focus(); return; }
+  if (createRefs && createRefs.busy) { toast('Still reading your files. One moment.', 'err'); return; }
+  const refs = createRefs ? createRefs.payload() : { images: [], imageNotes: [] };
+  if (typed.length < 3 && !refs.images.length) { toast('Type your idea first, or add a picture or video.', 'err'); $('idea').focus(); return; }
+  const idea = typed.length >= 3 ? typed : 'A video in the style of my references';
   const btn = $('generateBtn'); btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span> Making your video…';
   try {
     studio.pause(); audio.ensure();
-    const script = await writeScript(idea, settings.length, STYLE_BY_ID[settings.styleId].mode);
+    const script = await writeScript(typed.length >= 3 ? typed : '', settings.length, STYLE_BY_ID[settings.styleId].mode, refs);
     undoStack = [];
-    project = { ...script, idea, chat: [{ role: 'user', text: idea.slice(0, 400) }, { role: 'ai', text: script.note || `Here is your ${script.format || 'video'}: “${script.title}”. Press play, or tell me what to change.` }] };
+    if (createRefs) createRefs.clear();
+    project = { ...script, idea, chat: [{ role: 'user', text: (typed || '(from the attached references)').slice(0, 400) + refLabel(refs.images.length) }, { role: 'ai', text: script.note || `Here is your ${script.format || 'video'}: “${script.title}”. Press play, or tell me what to change.` }] };
     activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
     renderAll(); refresh();
     toast(`“${script.title}” is ready. Press play!`);
@@ -402,7 +417,7 @@ function wireScenes() {
   $('bannerInput').addEventListener('input', (e) => { const t = e.target.value.trim(); if (t) project.banner = { ...(project.banner || {}), text: t.slice(0, 70) }; else delete project.banner; refresh(); });
   $('reviseBtn').onclick = async () => {
     const b = $('reviseBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
-    const ok = await applyChange($('reviseInput').value);
+    const ok = await applyChange($('reviseInput').value, reviseRefs);
     if (ok) { $('reviseInput').value = ''; const last = (project.chat || []).slice(-1)[0]; toast(last ? last.text : 'Updated.'); }
     b.disabled = false; b.textContent = 'Apply';
   };
@@ -431,17 +446,20 @@ function renderChat(thinking) {
 }
 
 // Sends one change request to the AI and swaps in the updated video. Returns true if it worked.
-async function applyChange(text) {
+async function applyChange(text, tray) {
   const ins = String(text || '').trim();
-  if (ins.length < 2) { toast('Tell the AI what to change.', 'err'); return false; }
+  if (tray && tray.busy) { toast('Still reading your files. One moment.', 'err'); return false; }
+  const refs = tray ? tray.payload() : { images: [], imageNotes: [] };
+  if (ins.length < 2 && !refs.images.length) { toast('Tell the AI what to change.', 'err'); return false; }
   if (chatBusy || !project) return false;
   chatBusy = true;
   const before = clone(project);
-  addChat('user', ins); renderChat('Updating your video…');
+  addChat('user', (ins || '(use the attached references)') + refLabel(refs.images.length)); renderChat('Updating your video…');
   let ok = false;
   try {
     studio.pause();
-    const next = await reviseScript(project, ins);
+    const next = await reviseScript(project, ins, refs);
+    if (tray) tray.clear();
     undoStack.push(before); if (undoStack.length > 5) undoStack.shift();
     project = { ...next, idea: project.idea, format: next.format || project.format, chat: project.chat };
     activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
@@ -474,7 +492,7 @@ function initChat() {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit(); } });
   $('chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const ok = await applyChange(input.value);
+    const ok = await applyChange(input.value, chatRefs);
     if (ok) { input.value = ''; grow(); }
   });
   $('chatChips').addEventListener('click', async (e) => { const b = e.target.closest('.chip'); if (!b) return; await applyChange(CHAT_IDEAS[Number(b.dataset.i)]); });
@@ -562,6 +580,7 @@ function openSettings() {
 // ---------- init ----------
 async function init() {
   applyTheme();
+  initRefs();
   lib = await loadLibrary();
   // fonts must be ready before canvas text is drawn
   try { await Promise.all([document.fonts.load('900 40px "Archivo Black"'), document.fonts.load('700 20px Poppins')]); } catch { /* fall back to system fonts */ }
