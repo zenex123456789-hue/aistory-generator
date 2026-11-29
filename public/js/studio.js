@@ -62,8 +62,25 @@ export class Studio {
   voiceKey(text) { const s = this.settings || {}; return `${s.voiceMode}|${s.voiceId || ''}|${text}`; }
   voiceFor(text) { const m = this.settings && this.settings.voiceMode; return m === 'ai' || m === 'eleven' ? this.voiceBuffers.get(this.voiceKey(text)) || null : null; }
 
-  /** Generate AI narration for every scene (cached). Throws if the AI voice is unavailable. */
-  async prepareVoices(onProgress) {
+  /** Generate AI narration for every scene (cached). Throws if the AI voice is unavailable.
+   *  Only one run exists at a time: asking again while one is running joins it (shares its progress and its result)
+   *  instead of starting a second run that would fight the first one over the voice's rate limit. */
+  prepareVoices(onProgress) {
+    const key = `${this.settings.voiceMode}|${this.settings.voiceId || ''}`;
+    const cur = this._voiceRun;
+    if (cur && cur.key === key) {
+      if (onProgress) { cur.listeners.add(onProgress); if (cur.last) onProgress(...cur.last); }
+      return cur.promise;
+    }
+    const run = { key, listeners: new Set(onProgress ? [onProgress] : []), last: null, promise: null };
+    const emit = (...a) => { run.last = a; run.listeners.forEach((f) => f(...a)); };
+    const after = cur ? cur.promise.catch(() => {}) : Promise.resolve();       // another voice is still running: wait for it
+    run.promise = after.then(() => this._prepareVoices(emit)).finally(() => { if (this._voiceRun === run) this._voiceRun = null; });
+    this._voiceRun = run;
+    return run.promise;
+  }
+  get preparingVoices() { return !!this._voiceRun; }
+  async _prepareVoices(onProgress) {
     const need = [...new Set(this.project.scenes.map(s => s.text).filter(t => !this.voiceBuffers.has(this.voiceKey(t))))];
     let done = 0; const total = need.length;
     onProgress && onProgress(0, total);

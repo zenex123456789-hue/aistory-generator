@@ -167,6 +167,8 @@ node test/refs.test.mjs                # reference-picture helpers: no browser n
 node test/gfx-smoke.cjs http://localhost:3100 /tmp/gfxshots # draws every graphic in Chrome, saves a contact sheet (graphics.png)
 node test/assets.test.mjs              # scenery assets, ambient life, props, custom builds: no browser needed
 node test/assets-smoke.cjs http://localhost:3100 /tmp/assetshots # draws every asset and prop in 2D and 3D, saves contact sheets
+node test/export-pause.cjs                # leaving the app mid-export: the recording pauses and carries on (needs the mock server running)
+node test/voice-double-tap.cjs          # tapping play twice while the narration is made must not start two runs (needs the mock server running)
 npm run sync:library                   # after adding scenery types or props: updates public/data/library.json (the AI's toolkit)
 ```
 

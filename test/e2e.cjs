@@ -244,6 +244,28 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await fetch(MOCK + '/__tts_rate?n=0&delay=1');
   }
 
+  // Tapping play (or export) again while the narration is still being made must not start a second run
+  // (a friend's recording showed 0/23 and 1/24 flickering as two runs fought over the rate limit)
+  {
+    await pg.evaluate(() => { const sel = document.getElementById('voiceId'); sel.value = sel.options[sel.options.length - 2].value; sel.dispatchEvent(new Event('change')); });
+    await fetch(MOCK + '/__tts_rate?n=1&delay=3');                        // the first request is rate-limited, so the run lasts a few seconds
+    await pg.click('#playBtn');
+    await pg.waitForFunction(() => /Preparing the narration/.test(document.getElementById('stageMsg').textContent), null, { timeout: 10000 });
+    await pg.click('#playBtn'); await pg.click('#playBtn');
+    await pg.click('#exportBtn', { force: true }).catch(() => {});
+    const toastTxt = await pg.evaluate(() => document.getElementById('toast') ? document.getElementById('toast').textContent : document.body.textContent);
+    note(/Still preparing the narration/.test(toastTxt), 'tapping play/export again while the narration is made says "still preparing" instead of starting another run');
+    const totals = new Set(); const t0 = Date.now();
+    while (Date.now() - t0 < 2500) { const m = await pg.evaluate(() => (/(\d+)\/(\d+)/.exec(document.getElementById('stageMsg').textContent) || [])[2] || ''); if (m) totals.add(m); await pg.waitForTimeout(100); }
+    note(totals.size === 1, `the narration counter shows one steady total, not two runs flickering (${[...totals].join(' / ') || 'none'})`);
+    await pg.waitForFunction(() => document.getElementById('playBtn').textContent.trim() === '⏸', null, { timeout: 90000 }).then(() => note(true, 'playback starts once, after the single narration run'), () => note(false, 'playback did not start after the narration run'));
+    const total = Number([...totals][0]);
+    const n = (await (await fetch(MOCK + '/__tts_calls')).json()).calls;
+    note(total > 0 && n <= total + 1, `every scene was asked for once (${n} voice requests for ${total} scenes, one of them rate-limited)`);
+    await pg.click('#playBtn');
+    await fetch(MOCK + '/__tts_rate?n=0&delay=1');
+  }
+
   // The AI is not boxed in: the message is the whole brief, long briefs are accepted, narrator is a default
   {
     const pr = await (await fetch(MOCK + '/__last_prompt')).json();

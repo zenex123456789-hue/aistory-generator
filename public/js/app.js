@@ -559,17 +559,26 @@ const voiceAvailable = (m) => (m === 'eleven' ? !!info.eleven : m === 'ai' ? !!i
 
 /** Makes sure narration audio exists for the chosen voice. If a cloud voice fails it falls back
  *  ElevenLabs -> Gemini -> device voice (for this session only, so the saved choice is kept). */
+let voicesBusy = false;
 async function ensureVoices() {
+  voicesBusy = true;
+  try { return await ensureVoicesNow(); } finally { voicesBusy = false; }
+}
+async function ensureVoicesNow() {
+  const missing = () => project.scenes.some((s) => !studio.voiceBuffers.has(studio.voiceKey(s.text)));
+  let rounds = 0;
   while (cloudVoice(settings.voiceMode)) {
     const mode = settings.voiceMode;
     let reason = 'not available right now';
     if (voiceAvailable(mode)) {
-      if (!project.scenes.some((s) => !studio.voiceBuffers.has(studio.voiceKey(s.text)))) return true;
+      if (!missing()) return true;
       try {
         const msg = (d, t, note) => showStageMsg(`<div><span class="spin"></span><div>Preparing the narration…${t ? ` ${d}/${t}` : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</div></div>`);
         msg(0, 0);
         await studio.prepareVoices(msg);
-        hideStageMsg(); updateTimeUI(studio.time, studio.total); return true;
+        hideStageMsg(); updateTimeUI(studio.time, studio.total);
+        if (missing() && ++rounds < 3) continue;                            // the story was edited while the narration was being made
+        return true;
       } catch (e) { hideStageMsg(); reason = e.message || 'failed'; }
     }
     const next = mode === 'eleven' && info.tts ? 'ai' : 'device';
@@ -579,8 +588,10 @@ async function ensureVoices() {
   return false;
 }
 
+const stillPreparing = () => { if (!voicesBusy) return false; toast('Still preparing the narration. One moment.', 'err'); return true; };
 async function togglePlay(forcePlay) {
   if (!project) return;
+  if (stillPreparing()) return;          // a second tap must not start a second narration run
   if (studio.playing && !forcePlay) { studio.pause(); syncPlay(); return; }
   if (studio.playing) return;
   audio.ensure();
@@ -600,6 +611,7 @@ let lastUrl = null;
 async function doExport() {
   if (!project) return toast('Write a story first.', 'err');
   if (studio.exporting) { studio.cancelExport(); return; }
+  if (stillPreparing()) return;
   const btn = $('exportBtn'); const prog = $('expProg'), hint = $('expHint');
   audio.ensure();
   btn.disabled = true;
