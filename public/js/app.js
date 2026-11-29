@@ -5,9 +5,10 @@ import { Renderer2D } from './render2d.js';
 import { effectLabel, suggestedSfx } from './fx-schema.js';
 import { cleanGraphic, primaryOf } from './gfx-schema.js';
 import { RefTray } from './refs.js';
-import { health, fetchTts, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
+import { health, fetchTts, fetchIdeas, writeScript, reviseScript, pendingJob, finishJob, clearJob, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
 import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
 import { initInstall } from './install.js';
+import { propName } from './props.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -169,20 +170,59 @@ async function generate() {
   btn.innerHTML = '<span class="spin"></span> Making your video…';
   try {
     studio.pause(); audio.ensure();
-    const script = await writeScript(typed.length >= 3 ? typed : '', settings.length, STYLE_BY_ID[settings.styleId].mode, refs);
-    undoStack = [];
+    toast('Making your video. You can switch to another app: it keeps going and will be here when you come back.');
+    const meta = { idea, typed: typed.slice(0, 400), nRefs: refs.images.length };
+    const script = await writeScript(typed.length >= 3 ? typed : '', settings.length, STYLE_BY_ID[settings.styleId].mode, refs, meta, genTick);
     if (createRefs) createRefs.clear();
-    project = { ...script, idea, chat: [{ role: 'user', text: (typed || '(from the attached references)').slice(0, 400) + refLabel(refs.images.length) }, { role: 'ai', text: script.note || `Here is your ${script.format || 'video'}: “${script.title}”. Press play, or tell me what to change.` }] };
-    activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
-    renderAll(); refresh();
-    toast(`“${script.title}” is ready. Press play!`);
-    setView('preview');
-  } catch (e) {
-    err.hidden = false;
-    err.innerHTML = `<b>Couldn’t make the video.</b> ${esc(e.message)}<div class="row"><button class="btn small" id="retryGen" type="button">Try again</button><button class="btn small" id="offlineGen" type="button">Make a basic draft offline</button></div>`;
-    $('retryGen').onclick = generate;
-    $('offlineGen').onclick = () => { undoStack = []; project = { ...localScript(idea, lib), idea, chat: [{ role: 'user', text: idea.slice(0, 400) }, { role: 'ai', text: 'The AI could not be reached, so this is a basic draft built from your words. Edit the scenes, or ask me for changes once the AI is back.' }] }; activeScene = 0; studio.time = 0; err.hidden = true; renderAll(); refresh(); toast('Basic draft created. Edit the scenes to improve it.'); setView('scenes'); };
-  } finally { btn.disabled = false; btn.textContent = '✨ Make my video'; }
+    showGenerated(script, meta);
+  } catch (e) { genFailed(e, idea); }
+  finally { btn.disabled = false; btn.textContent = '✨ Make my video'; }
+}
+
+// Shows how long the video has been in the making (the work itself happens on the server).
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function genTick(sec) { const b = $('generateBtn'); if (b && b.disabled) b.innerHTML = `<span class="spin"></span> Making your video… ${clock(sec)}`; }
+
+function showGenerated(script, meta) {
+  const { idea, typed, nRefs } = meta;
+  undoStack = [];
+  project = { ...script, idea, chat: [{ role: 'user', text: (typed || '(from the attached references)').slice(0, 400) + refLabel(nRefs) }, { role: 'ai', text: script.note || `Here is your ${script.format || 'video'}: “${script.title}”. Press play, or tell me what to change.` }] };
+  activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
+  clearDraft();
+  renderAll(); refresh();
+  toast(`“${script.title}” is ready. Press play!`);
+  setView('preview');
+}
+function genFailed(e, idea) {
+  const err = $('genError');
+  err.hidden = false;
+  err.innerHTML = `<b>Couldn’t make the video.</b> ${esc(e.message)}<div class="row"><button class="btn small" id="retryGen" type="button">Try again</button><button class="btn small" id="offlineGen" type="button">Make a basic draft offline</button></div>`;
+  $('retryGen').onclick = generate;
+  $('offlineGen').onclick = () => { undoStack = []; project = { ...localScript(idea, lib), idea, chat: [{ role: 'user', text: idea.slice(0, 400) }, { role: 'ai', text: 'The AI could not be reached, so this is a basic draft built from your words. Edit the scenes, or ask me for changes once the AI is back.' }] }; activeScene = 0; studio.time = 0; err.hidden = true; renderAll(); refresh(); toast('Basic draft created. Edit the scenes to improve it.'); setView('scenes'); };
+}
+
+// What was typed but not yet sent is kept, so leaving the app (or the phone closing the page) never loses it.
+const KEY_D = 'ass.draft.v1';
+const saveDraft = (idea) => { try { idea ? localStorage.setItem(KEY_D, JSON.stringify({ idea })) : localStorage.removeItem(KEY_D); } catch { /* storage full or blocked */ } };
+const clearDraft = () => saveDraft('');
+const loadDraft = () => { const d = load(KEY_D); return d && typeof d.idea === 'string' ? d.idea : ''; };
+
+// If the page was closed or thrown away while a video was being made, the server kept working: pick the result up again.
+async function resumeJobs() {
+  const job = pendingJob(); if (!job) return;
+  if (job.kind === 'script') {
+    const btn = $('generateBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Finishing your video…';
+    toast('Welcome back! Your video was still being made, picking it up now.');
+    try { const script = await finishJob(job.id, job.startedAt, genTick); showGenerated(script, { idea: job.idea || 'My video', typed: job.typed || '', nRefs: job.nRefs || 0 }); }
+    catch (e) { genFailed(e, job.idea || $('idea').value.trim() || 'My video'); }
+    finally { btn.disabled = false; btn.textContent = '✨ Make my video'; }
+  } else if (job.kind === 'revise' && project && !project.sample) {
+    chatBusy = true; renderChat('Updating your video…');
+    const before = clone(project);
+    try { applyRevision(await finishJob(job.id, job.startedAt), before); addChat('ai', 'Done. I updated the video.'); }
+    catch (e) { addChat('ai', `I could not apply that: ${e.message} Try again, or word it differently.`); }
+    chatBusy = false; renderChat();
+  } else clearJob();
 }
 
 // ---------- style cards ----------
@@ -223,7 +263,9 @@ function sceneHtml(s, i) {
       <div><label class="mini">Moves</label><select data-cf="move">${opt(lib.moves, c.move)}</select></div>
       ${s.chars.length > 1 ? `<button class="btn small danger" data-act="delchar" data-ci="${ci}" type="button" style="grid-column:1/-1">Remove ${esc(castName(c.id))} from this scene</button>` : ''}
     </div>`).join('');
-  const props = lib.props.map((p) => `<button type="button" class="tgl" data-act="prop" data-p="${p}" aria-pressed="${s.props.includes(p)}">${esc(pretty(p))}</button>`).join('');
+  const propChips = s.props.map((p, k) => `<button type="button" class="tgl" data-act="propdel" data-k="${k}" aria-pressed="true" title="Take this prop away">🎒 ${esc(pretty(propName(p)))} ✕</button>`).join('');
+  const propAdd = s.props.length >= 3 ? '' : `<select data-propadd aria-label="Give a character a prop" style="width:auto;padding:6px 8px"><option value="">＋ Add prop…</option>${lib.props.map((p) => `<option value="${esc(p)}">${esc(pretty(p))}</option>`).join('')}</select>`;
+  const props = propChips + propAdd;
   const hud = s.hud ? `<div class="grid2" style="margin-top:8px"><div><label class="mini">Counter label</label><input type="text" data-hf="label" maxlength="14" value="${esc(s.hud.label)}"></div><div><label class="mini">Counter value</label><input type="text" data-hf="value" maxlength="18" value="${esc(s.hud.value)}"></div><div style="grid-column:1/-1"><label class="mini">Bar progress ${Math.round((s.hud.progress || 0) * 100)}%</label><input type="range" min="0" max="100" data-hf="progress" value="${Math.round((s.hud.progress || 0) * 100)}"></div></div>` : '';
   const dur = studio.scenes[i] ? studio.scenes[i].dur : 0;
   return `<div class="scene${i === activeScene ? ' active' : ''}" data-sid="${s.id}">
@@ -353,6 +395,11 @@ function wireScenes() {
       if (v) { s.fx = [...(Array.isArray(s.fx) ? s.fx : []), v].slice(0, 5); if (s.sfx === 'none') { const sg = suggestedSfx([v], lib.effects); if (lib.sfx.includes(sg)) s.sfx = sg; } }
       renderScenes(); refresh(); seekScene(i, 99); return;   // jump to the middle of the scene so the new effect is on screen
     }
+    if (e.target.dataset.propadd !== undefined) {
+      const v = e.target.value;
+      if (v && lib.props.includes(v)) s.props = [...s.props, v].slice(0, 3);
+      renderScenes(); refresh(); seekScene(i); return;
+    }
     if (e.target.dataset.gfxadd !== undefined) {
       const g = GFX_STARTERS[e.target.value] && cleanGraphic(clone(GFX_STARTERS[e.target.value]), lib.graphics);
       if (g) s.graphics = [...(Array.isArray(s.graphics) ? s.graphics : []), g].slice(0, 8);
@@ -376,7 +423,7 @@ function wireScenes() {
     else if (act === 'del') { if (project.scenes.length <= 1) return toast('A story needs at least one scene.', 'err'); project.scenes.splice(i, 1); activeScene = Math.max(0, i - 1); }
     else if (act === 'addchar') { const used = new Set(s.chars.map((c) => c.id)); const next = project.cast.find((c) => !used.has(c.id)) || project.cast[0]; s.chars.push({ id: next.id, emote: 'talk', face: 'smile', pos: s.chars.length ? 'right' : 'center', move: 'none' }); }
     else if (act === 'delchar') s.chars.splice(Number(b.dataset.ci), 1);
-    else if (act === 'prop') { const p = b.dataset.p; s.props = s.props.includes(p) ? s.props.filter((x) => x !== p) : [...s.props, p].slice(-2); }
+    else if (act === 'propdel') s.props = s.props.filter((_, k) => k !== Number(b.dataset.k));
     else if (act === 'crowd') s.crowd = !s.crowd;
     else if (act === 'clearscenery') { delete s.scenery; toast('Using the built-in place “' + pretty(s.setting) + '”.'); }
     else if (act === 'twin') { s.shadowTwin = !s.shadowTwin; if (s.shadowTwin && !['cafe', 'room'].includes(s.setting)) { s.setting = 'cafe'; toast('Dancing shadows need a wall, so the place was set to Café.'); } if (s.shadowTwin && settings.styleId.startsWith('2d')) toast('Dancing shadows only show in the 3D designs.'); }
@@ -451,19 +498,17 @@ async function applyChange(text, tray) {
   if (tray && tray.busy) { toast('Still reading your files. One moment.', 'err'); return false; }
   const refs = tray ? tray.payload() : { images: [], imageNotes: [] };
   if (ins.length < 2 && !refs.images.length) { toast('Tell the AI what to change.', 'err'); return false; }
-  if (chatBusy || !project) return false;
+  if (!project) return false;
+  if (chatBusy) { toast('Still updating your video. One moment.', 'err'); return false; }
   chatBusy = true;
   const before = clone(project);
   addChat('user', (ins || '(use the attached references)') + refLabel(refs.images.length)); renderChat('Updating your video…');
   let ok = false;
   try {
     studio.pause();
-    const next = await reviseScript(project, ins, refs);
+    const next = await reviseScript(project, ins, refs, { instruction: ins.slice(0, 300) });
     if (tray) tray.clear();
-    undoStack.push(before); if (undoStack.length > 5) undoStack.shift();
-    project = { ...next, idea: project.idea, format: next.format || project.format, chat: project.chat };
-    activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
-    renderScenes(); refresh();
+    applyRevision(next, before);
     chatBusy = false;
     addChat('ai', next.note || 'Done. I updated the video.');
     ok = true;
@@ -473,6 +518,14 @@ async function applyChange(text, tray) {
   }
   chatBusy = false; renderChat();
   return ok;
+}
+
+// Swaps in the AI's updated video (keeping the chat and the idea) and remembers the old one for Undo.
+function applyRevision(next, before) {
+  undoStack.push(before); if (undoStack.length > 5) undoStack.shift();
+  project = { ...next, idea: project.idea, format: next.format || project.format, chat: project.chat };
+  activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
+  renderScenes(); refresh();
 }
 
 function undoChange() {
@@ -554,7 +607,7 @@ async function doExport() {
   btn.disabled = false;
   const [w, h] = sizeFor($('qualitySel').value);
   btn.textContent = '✖ Cancel export'; prog.hidden = false; prog.firstElementChild.style.width = '0%'; hint.hidden = false;
-  hint.textContent = `Recording in real time (about ${Math.ceil(studio.total)}s). Keep this screen open.` + (settings.voiceMode === 'device' ? ' Device voice can’t be recorded, so this video will have music and effects only.' : '');
+  hint.textContent = `Recording in real time (about ${Math.ceil(studio.total)}s). If you switch apps it pauses and carries on when you come back.` + (settings.voiceMode === 'device' ? ' Device voice can’t be recorded, so this video will have music and effects only.' : '');
   $('result').hidden = true; syncPlay();
   try {
     const r = await studio.exportVideo({ w, h, onProgress: (p) => { prog.firstElementChild.style.width = (p * 100).toFixed(1) + '%'; } });
@@ -594,7 +647,7 @@ async function init() {
   studio.setSize(540, 960);
 
   // controls
-  $('idea').addEventListener('input', () => { $('ideaCount').textContent = `${$('idea').value.length} / 1200`; });
+  $('idea').addEventListener('input', () => { $('ideaCount').textContent = `${$('idea').value.length} / 1200`; saveDraft($('idea').value.trim() === (project && project.idea || '').trim() ? '' : $('idea').value); });
   $('surpriseBtn').onclick = surprise;
   $('ideaChips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (!c) return; $('idea').value = chipIdeas[Number(c.dataset.i)]; $('idea').dispatchEvent(new Event('input')); $('ideaChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); });
   bindSeg('lengthSeg', 'length'); segSync('lengthSeg', settings.length);
@@ -664,7 +717,7 @@ async function init() {
   if (project.sample === undefined && project.title === SAMPLE.title && !saved) project.sample = true;
   if (!project.chat || !project.chat.length) project.chat = [{ role: 'ai', text: project.sample ? 'This is a sample video. Describe your own idea on the Create tab, or ask me for a change here, like “make it funnier”.' : 'Ask me to change anything about this video.' }];
   placeChat(); initChat();
-  $('idea').value = project.idea || ''; $('ideaCount').textContent = `${$('idea').value.length} / 1200`;
+  $('idea').value = loadDraft() || project.idea || ''; $('ideaCount').textContent = `${$('idea').value.length} / 1200`;
   renderAll(); refresh();
   if (new URLSearchParams(location.search).get('source') === 'shortcut') { setView('create'); $('idea').focus(); }
 
@@ -680,6 +733,7 @@ async function init() {
   surprise();
   document.documentElement.dataset.ready = '1';
   drawThumbs();
+  resumeJobs();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 init().catch((e) => { console.error(e); toast('Something went wrong starting the app: ' + e.message, 'err'); });

@@ -32,6 +32,7 @@ const STORY = {
 
 const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
 let rejectParams = [], lastBodyKeys = [], rejectedCount = 0;
+let slowMs = 0;   // /__slow?ms=N makes story answers take N ms (to test leaving the app while a video is being made)
 let lastRevise = '', lastPrompt = '', lastUser = '', lastImages = [], failCode = 0, ttsRate = { n: 0, delay: 1 }, ttsCalls = 0;
 
 function reply(body) {
@@ -112,7 +113,7 @@ const server = http.createServer((req, res) => {
   let data = '';
   req.on('data', c => (data += c));
   req.on('end', () => {
-    const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    const json = (code, obj) => { const go = () => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); }; if (slowMs && req.url.endsWith('/chat/completions')) setTimeout(go, slowMs); else go(); };
     if (req.url.endsWith('/chat/completions')) {
       if (process.env.MOCK_FAIL || failCode) return json(Number(process.env.MOCK_FAIL || failCode), { error: { message: 'mock failure' } });
       let b; try { b = JSON.parse(data); } catch { return json(400, { error: 'bad json' }); }
@@ -143,6 +144,7 @@ const server = http.createServer((req, res) => {
     }
     // ElevenLabs text-to-speech stand-in: POST /v1/text-to-speech/<voice>?output_format=pcm_24000 -> raw 16-bit PCM
     if (req.url === '/__eleven_stats') return json(200, elevenStats);
+    { const sl = /^\/__slow\?ms=(\d+)$/.exec(req.url); if (sl) { slowMs = Number(sl[1]); return json(200, { slowMs }); } }
     { const fm2 = /^\/__fail\?code=(\d+)$/.exec(req.url); if (fm2) { failCode = Number(fm2[1]); return json(200, { failCode }); } }
     { const tr = /^\/__tts_rate\?n=(\d+)&delay=(\d+)$/.exec(req.url); if (tr) { ttsRate = { n: Number(tr[1]), delay: Number(tr[2]) }; ttsCalls = 0; return json(200, ttsRate); } }
     if (req.url === '/__tts_calls') return json(200, { calls: ttsCalls });

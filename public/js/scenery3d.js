@@ -3,11 +3,13 @@
 import { mk, tree, pineTree, lamp, cloud, house, fenceRow } from './sets3d.js';
 import { DEFAULT_Y, expandScenery } from './design.js';
 import { COSMIC_SIZE, COSMIC_DEFAULTS } from './cosmic.js';
+import { R3 } from './assets3d.js';
+import { lifeAt, isLive, TIMED, FLOATERS, SKYLIFE } from './life.js';
 
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
 const SKY = new Set(['cloud', 'moon', 'sun', 'star', ...COSMIC]);
-const NO_SHADOW_TYPES = new Set(['cloud', 'moon', 'sun', 'star', 'mountain', ...COSMIC]);
+const NO_SHADOW_TYPES = new Set(['cloud', 'moon', 'sun', 'star', 'mountain', 'water', 'pond', 'rainbow', 'aurora', 'smoke', 'bubble', 'snow', 'ember', 'firefly', 'butterfly', 'leaf', ...COSMIC, ...SKYLIFE, ...FLOATERS]);
 
 function shadeHex(c, k) {
   const n = parseInt(c.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k)));
@@ -104,6 +106,8 @@ const R = {
   },
 };
 
+Object.assign(R, R3);
+
 /** Copy a locally-built item list into the set, applying scale, yaw and position. */
 function emit(into, local, o) {
   const s = o.s, cy = Math.cos(o.ry), sy = Math.sin(o.ry);
@@ -120,7 +124,24 @@ function emit(into, local, o) {
   }
 }
 
-function build(sc, time) {
+// Like emit, but for an object that moves: life (from life.js) shifts, tilts, grows or turns it for this instant.
+function emitLife(into, local, o, L, baseY, budget) {
+  const s = o.s * L.grow, yaw = L.face ? (L.face > 0 ? Math.PI / 2 : -Math.PI / 2) : o.ry, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const tilt = L.rot + L.roll, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const far = o.z < -26 || Math.abs(o.x) > 28 || NO_SHADOW_TYPES.has(o.type);
+  for (const it of local) {
+    let X = it.x * s * cy + it.z * s * sy, Y = it.y * s;
+    if (tilt) { const nx = X * ct - Y * st; Y = X * st + Y * ct; X = nx; }   // lean about the base (sway, rocking)
+    const copy = { ...it, x: o.x + L.dx + X, y: baseY + L.dy + Y, z: o.z + L.dz - it.x * s * sy + it.z * s * cy };
+    if (it.k === 'quad') { copy.w = it.w * s; copy.h = it.h * s; copy.late = true; } else { copy.sx = it.sx * s; copy.sy = it.sy * s; copy.sz = it.sz * s; }
+    if (yaw) copy.ry = (it.ry || 0) + yaw;
+    if (L.alpha < 1) copy.alpha = (it.alpha ?? 1) * L.alpha;
+    if (it.k !== 'quad') copy.shadow = !far && !!(it.shadow || o.shadowAll) && budget.n-- > 0 && !(copy.alpha < 1) && copy.y < 14;
+    into.push(copy);
+  }
+}
+
+function build(sc, time, only) {
   const night = time === 'night';
   const items = [];
   const planes = [];
@@ -128,7 +149,9 @@ function build(sc, time) {
   const gc = sc.ground.color, g2 = sc.ground.color2;
   let wallZ, groundH, charZ = 0;
   const b = mk();
-  if (room) {
+  if (only) {
+    groundH = 0.03;                                  // objects only: the place underneath supplies the floor and the sky
+  } else if (room) {
     b.box(0, -0.06, -1, 28, 0.12, 16, gc);
     if (sc.ground.kind === 'checker') b.quad(0, 0.012, -1, 28, 16, 'checker', { rx: -Math.PI / 2, u: 14, v: 8, c1: gc, c2: g2 || shadeHex(gc, 0.78) });
     const wz = -5.5, wc = room.wall;
@@ -151,10 +174,12 @@ function build(sc, time) {
   // translucent glows only blend correctly over what is already drawn, so far sky objects go first, farthest first
   const far = (o) => SKY.has(o.type);
   const objs = expandScenery(sc).sort((a, c) => (far(a) && far(c) ? a.z - c.z : far(a) ? -1 : far(c) ? 1 : 0));
+  const dyn = [];
   for (const o of objs) {
     const recipe = R[o.type]; if (!recipe) continue;
-    const lb = mk(); recipe(lb, { c: o.c, c2: o.c2, text: o.text, shape: o.shape, size: o.size, glow: o.glow, grow: o.grow, seed: o.seed }, night);
     const baseY = o.y !== undefined ? o.y : (DEFAULT_Y[o.type] ?? 0);
+    if (isLive(o)) { dyn.push({ o, baseY, timed: TIMED.has(o.type), local: null }); continue; }   // moves: drawn every frame (see set.dyn below)
+    const lb = mk(); recipe(lb, { ...o, t: 0 }, night);
     emit(items, lb.items, { type: o.type, s: o.s, ry: o.ry, x: o.x, y: baseY, z: o.z, shadowAll: true });
   }
 
@@ -166,6 +191,18 @@ function build(sc, time) {
     items, planes, groundY: groundH + 0.01, charZ,
     crowd: { n: 0, area: () => [0, 0], face: () => 0 }, name: 'custom', time,
   };
+  if (dyn.length) {
+    set.dyn = (t) => {
+      const out = [], budget = { n: 36 };
+      for (const d of dyn) {
+        const o = d.o;
+        let local = d.local;
+        if (!local) { const lb = mk(); R[o.type](lb, { ...o, t }, night); local = lb.items; if (!d.timed) d.local = local; }
+        emitLife(out, local, o, lifeAt(o, t), d.baseY, budget);
+      }
+      return out;
+    };
+  }
   if (room) { set.wallZ = wallZ; set.indoor = true; }
   else set.crowd = { n: 24, area: (rr) => [(rr() - 0.5) * 26, -3 - rr() * 14], face: () => 0 };
   return set;
@@ -173,12 +210,12 @@ function build(sc, time) {
 
 const CACHE = new Map();
 /** Build (and cache) the 3D set for a sanitized scenery. `time` = day|sunset|night. */
-export function getCustomSet(sc, time) {
-  const key = hash(JSON.stringify(sc)) + '|' + time;
+export function getCustomSet(sc, time, only) {
+  const key = hash(JSON.stringify(sc)) + '|' + time + (only ? '|o' : '');
   let set = CACHE.get(key);
   if (!set) {
     if (CACHE.size > 12) CACHE.delete(CACHE.keys().next().value);
-    set = build(sc, time); set.name = 'custom:' + key; CACHE.set(key, set);
+    set = build(sc, time, only); set.name = 'custom:' + key; CACHE.set(key, set);
   }
   return set;
 }

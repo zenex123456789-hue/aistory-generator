@@ -2,6 +2,8 @@
 // with parallax and perspective so the same JSON works in both the 2D and 3D styles.
 import { expandScenery, DEFAULT_Y } from './design.js';
 import { COSMIC_SIZE, cosmicSprite, starCanvas } from './cosmic.js';
+import { drawAsset } from './assets2d.js';
+import { lifeAt, isLive, SKYLIFE } from './life.js';
 const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -90,16 +92,20 @@ function drawObject(ctx, o, u, T, night, haze) {
       else box(ctx, -w / 2, -h, w, h, f);
       break;
     }
-    default: break;
+    default: drawAsset(ctx, o, u, (c, d) => haze(T(c || d)), night); break;
   }
   void sc;
 }
+
+// how far an object reaches sideways (in world units at scale 1); used to skip ones that are off screen
+const REACH = { water: 14, rainbow: 14, aurora: 26, train: 20, bus: 5, bridge: 7, stage: 6, pond: 4, goal: 4, banner: 5, billboard: 4, ferris: 6, volcano: 8, pyramid: 5, barn: 4, igloo: 4, windmill: 4, balloon: 3, plane: 4, birds: 4, helicopter: 5, ufo: 4, build: 14, sofa: 2.5, bed: 2.5, desk: 2.5, table: 2.5, tv: 2, stall: 2.5, spotlight: 8 };
+const GROUND_FLAT = new Set(['water', 'pond']); // lie on the floor: always drawn after the ground
 
 /**
  * Paint the whole custom background. c = camera info from Renderer2D (W, H, ppu, gy, x, t, pal, time).
  * fixedLook: the user forced day/sunset/night, so the sky follows the style palette and the AI colours are re-tinted.
  */
-export function drawCustomScenery(ctx, c, sc, fixedLook) {
+export function drawCustomScenery(ctx, c, sc, fixedLook, only) {
   const { W, H, ppu: p, gy, pal } = c;
   const room = !!sc.room, K = room ? 0.04 : 0.1;
   const hz = room ? gy - H * 0.07 : gy - H * 0.14;
@@ -109,6 +115,7 @@ export function drawCustomScenery(ctx, c, sc, fixedLook) {
   const hazeCol = sc.fog && !fixedLook ? sc.fog : skyBot;
 
   // sky
+  if (!only) {
   const sg = ctx.createLinearGradient(0, 0, 0, hz + 2); sg.addColorStop(0, skyTop); sg.addColorStop(1, skyBot);
   ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
   const glowCol = fixedLook ? (time === 'sunset' ? '#ffb070' : null) : sc.glow;
@@ -116,9 +123,10 @@ export function drawCustomScenery(ctx, c, sc, fixedLook) {
     const gg = ctx.createRadialGradient(W * 0.7, hz - p * 0.3, 10, W * 0.7, hz - p * 0.3, W * 0.9);
     gg.addColorStop(0, glowCol + 'cc'); gg.addColorStop(1, glowCol + '00'); ctx.fillStyle = gg; ctx.fillRect(0, 0, W, hz + 2);
   }
+  }
 
   const space = sc.ground.kind === 'none';
-  if (space) ctx.drawImage(starCanvas(W, H, 11), 0, 0, W, H);
+  if (space && !only) ctx.drawImage(starCanvas(W, H, 11), 0, 0, W, H);
   const objs = expandScenery(sc);
   const proj = (o) => { const d = -o.z, ps = 1 / (1 + K * d); return { ps, sx: W / 2 + (o.x - c.x) * p * ps, base: hz + (gy - hz) * ps }; };
 
@@ -126,26 +134,30 @@ export function drawCustomScenery(ctx, c, sc, fixedLook) {
     for (const o of list) {
       let { ps, sx, base } = proj(o);
       if (COSMIC.has(o.type)) sx = W / 2 + (sx - W / 2) * 0.66; // flat 2D spreads far things 1.5x wider than the 3D camera does
-      const u = p * ps * o.s, extent = (COSMIC.has(o.type) ? COSMIC_SIZE[o.type] * 0.5 * (1 + (o.grow || 0) * (c.t || 0)) : o.type === 'mountain' ? 8 : o.type === 'castle' || o.type === 'building' ? 6 : 3.4) * u;
+      const L = isLive(o) ? lifeAt(o, c.t) : null;              // ambient life: sway, drift, fall, rise...
+      if (L) sx += L.dx * p * ps;
+      const u = p * ps * o.s * (L ? L.grow : 1), extent = (COSMIC.has(o.type) ? COSMIC_SIZE[o.type] * 0.5 * (1 + (o.grow || 0) * (c.t || 0)) : o.type === 'mountain' ? 8 : o.type === 'castle' || o.type === 'building' ? 6 : (REACH[o.type] || 3.4)) * u;
       if (sx + extent < 0 || sx - extent > W) continue;
-      let lift = (o.y !== undefined ? o.y : (DEFAULT_Y[o.type] ?? 0));
+      let lift = (o.y !== undefined ? o.y : (DEFAULT_Y[o.type] ?? 0)) + (L ? L.dy : 0);
       if (COSMIC.has(o.type)) lift *= 0.66;
       if (o.type === 'block' && o.size) lift -= o.size[1] / 2; // 3D blocks are positioned by their centre
       const k = clamp(-o.z / 220, 0, 0.55);
       const haze = (col) => (k > 0.02 ? mixHex(col, hazeCol, k) : col);
       ctx.save(); ctx.translate(sx, base - lift * p * ps);
-      drawObject(ctx, COSMIC.has(o.type) ? { ...o, t: c.t } : o, u, T, night, haze);
+      if (L) { if (L.rot || L.roll) ctx.rotate(L.rot + L.roll); if (L.flip) ctx.scale(-1, 1); if (L.alpha < 1) ctx.globalAlpha *= Math.max(0, L.alpha); }
+      drawObject(ctx, { ...o, t: c.t }, u, T, night, haze);
       ctx.restore();
     }
   };
 
   // ground (drawn after far sky objects, before nearer scenery so mountains rise from the horizon)
-  const skyObjs = objs.filter(o => ['sun', 'moon', 'star', 'cloud', ...COSMIC].includes(o.type));
+  const skyObjs = objs.filter(o => ['sun', 'moon', 'star', 'cloud', ...COSMIC, ...SKYLIFE].includes(o.type));
   paintObjects(skyObjs);
-  const farObjs = objs.filter(o => !skyObjs.includes(o) && o.z <= -45);
-  const nearObjs = objs.filter(o => !skyObjs.includes(o) && o.z > -45);
+  const farObjs = objs.filter(o => !skyObjs.includes(o) && o.z <= -45 && !GROUND_FLAT.has(o.type));
+  const nearObjs = objs.filter(o => !skyObjs.includes(o) && (o.z > -45 || GROUND_FLAT.has(o.type)));
   paintObjects(farObjs);
 
+  if (!only) {
   const gcol = T(sc.ground.color), g2 = T(sc.ground.color2 || shade2(sc.ground.color, 0.82));
   if (room) {
     box(ctx, 0, 0, W, hz, T(sc.room.wall)); box(ctx, 0, hz - p * 0.28, W, p * 0.28, shade2(T(sc.room.wall), 0.9));
@@ -170,7 +182,8 @@ export function drawCustomScenery(ctx, c, sc, fixedLook) {
       }
     }
   }
+  }
   paintObjects(nearObjs);
-  if (room) box(ctx, 0, hz, W, Math.max(2, p * 0.05), shade2(T(sc.room.wall), 0.78));
+  if (room && !only) box(ctx, 0, hz, W, Math.max(2, p * 0.05), shade2(T(sc.room.wall), 0.78));
   return { hz };
 }

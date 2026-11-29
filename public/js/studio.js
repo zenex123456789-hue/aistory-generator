@@ -201,10 +201,29 @@ export class Studio {
     const t0 = performance.now(); this.playing = true; this.t0 = t0;
     if (this.settings.music) a.startMusic(this._look());
     const tail = 0.5, endAt = this.total + tail;
+    // A phone stops drawing (and may stop recording) when the person switches to another app. Instead of recording a frozen gap,
+    // the export pauses with the app (recorder, sound and clock) and carries on from the same moment when it comes back.
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.hidden) {
+        if (hiddenAt) return;
+        hiddenAt = performance.now();
+        try { if (rec.state === 'recording') rec.pause(); } catch { /* ignore */ }
+        try { a.ctx && a.ctx.state === 'running' && a.ctx.suspend(); } catch { /* ignore */ }
+      } else if (hiddenAt) {
+        this.t0 += performance.now() - hiddenAt; hiddenAt = 0;
+        try { if (rec.state === 'paused') rec.resume(); } catch { /* ignore */ }
+        try { a.ctx && a.ctx.resume(); } catch { /* ignore */ }
+        try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {}); } catch { /* optional */ }
+        if (this.onExportResume) this.onExportResume();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
     try {
       await new Promise((resolve, reject) => {
         const tick = (now) => {
           if (!this.exporting) return reject(new Error('Export cancelled'));
+          if (hiddenAt) return requestAnimationFrame(tick);
           const t = (now - this.t0) / 1000; this.time = Math.min(t, this.total);
           const i = this.renderAt(Math.min(t, this.total - 0.001));
           if (i !== this.lastScene) this._enter(i, true);
@@ -215,6 +234,7 @@ export class Studio {
         requestAnimationFrame(tick);
       });
     } finally {
+      document.removeEventListener('visibilitychange', onVis);
       this.playing = false; this.exporting = false; a.stopAll();
       try { rec.state !== 'inactive' && rec.stop(); } catch { /* already stopped */ }
       await stopped.catch(() => {});

@@ -13,6 +13,9 @@
     "test:packaging": "node test/packaging.test.js",
     "test:fx": "node test/fx.test.mjs",
     "test:gfx": "node test/gfx.test.mjs",
-    "test:refs": "node test/refs.test.mjs"
+    "test:refs": "node test/refs.test.mjs",
+    "test:assets": "node test/assets.test.mjs && node test/assets-smoke.cjs",
+    "test:export-pause": "node test/export-pause.cjs",
+    "sync:library": "node test/sync-library.mjs"
   }
 }

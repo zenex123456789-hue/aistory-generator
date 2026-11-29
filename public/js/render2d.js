@@ -2,6 +2,8 @@
 import { pose, MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
 import { rng } from './sets3d.js';
 import { drawCustomScenery, shade2 } from './scenery2d.js';
+import { ambientScenery } from './ambient.js';
+import { propParts2d } from './props.js';
 
 const PAL = {
   day: { top: '#8fb8e3', bot: '#e8f1f4', far: '#b6c6d8', mid: '#9db0c6', near: '#8497b0', ground: '#c8c3b6', road: '#6c7079', grass: '#86b872', ink: '#14141a', rim: 'rgba(255,236,200,0.55)', warm: '#f6d79a', glass: '#7fa6cf', wall: '#e9dcc4' },
@@ -65,7 +67,7 @@ export class Renderer2D {
     const cam = { W, H, ppu, gy, x: camX, t, pal, time };
 
     if (sc) drawCustomScenery(ctx, cam, sc, fixedLook);
-    else { this.sky(ctx, cam); this.scenery(ctx, cam, scene.setting || 'street'); }
+    else { this.sky(ctx, cam); const am = ambientScenery(scene.setting || 'street', time); if (am) drawCustomScenery(ctx, cam, am, false, true); this.scenery(ctx, cam, scene.setting || 'street'); }
     if (scene.crowd) this.crowd(ctx, cam, scene.setting || 'street');
     // characters back-to-front
     placed.sort((a, b) => b.depth - a.depth);
@@ -298,7 +300,7 @@ export class Renderer2D {
         cap(ctx, sx, sy, sx + ex, sy + ey, u * (stroke ? 0.19 : 0.16), stroke ? rim : shirt);
         if (!stroke) {
           circle(ctx, sx + ex, sy + ey, u * 0.09, ink);
-          if (prop && s === 1) this.prop(ctx, prop, sx + ex, sy + ey, u, dir, st.emote, t);
+          if (prop && s === 1) { const pp = propParts2d(prop); if (pp) { const PD = { parts: pp }; this.parts2d(ctx, PD, 'handR', sx + ex, sy + ey, u, dir, 'back', 1, -ang); this.parts2d(ctx, PD, 'handR', sx + ex, sy + ey, u, dir, 'front', 1, -ang); } else if (typeof prop === 'string') this.prop(ctx, prop, sx + ex, sy + ey, u, dir, st.emote, t); }
           if (hasParts) { const an = s > 0 ? 'handR' : 'handL'; this.parts2d(ctx, D, an, sx + ex, sy + ey, u, dir, 'back', 1, -ang); this.parts2d(ctx, D, an, sx + ex, sy + ey, u, dir, 'front', 1, -ang); }
         }
       }

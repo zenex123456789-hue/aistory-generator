@@ -1,6 +1,7 @@
 // Blocky (Roblox-like) 3D characters built from boxes, drawn with the GL3D engine.
 import { Stack, hex } from './gl3d.js';
 import { pose } from './anim.js';
+import { propParts } from './props.js';
 
 const S = new Stack();
 const EYE = '#17171c', MOUTH = '#3b1f24';
@@ -220,7 +221,7 @@ export function drawCharacter(g, ch, st, at, t, prop) {
     limb(g, 0.3, 0.8, 0.32, shirt, skin, 0.78);
     S.push(); S.translate(0, -0.8, 0);
     if (D && D.parts.length) drawParts(g, D.parts, sx > 0 ? 'handR' : 'handL');
-    if (sx > 0 && prop && !(emote === 'dribble' && prop === 'ball')) heldProp(g, prop);
+    if (sx > 0 && prop) { const pp = propParts(prop); if (pp) drawParts(g, pp, 'handR'); else if (typeof prop === 'string' && !(emote === 'dribble' && prop === 'ball')) heldProp(g, prop); }
     S.pop();
     S.pop();
   }

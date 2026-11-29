@@ -77,6 +77,14 @@ The AI does not just pick from the built-in places. For every story it also writ
 
 The same description is drawn by both the 3D and the 2D renderer (`public/js/scenery3d.js`, `scenery2d.js`, `design.js`). Everything the AI sends is validated and clamped before drawing, so odd answers can't crash the app. In the **Scenes** tab you can tweak the body sliders and outfit, remove the AI's extra parts, or switch a scene back to a built-in place. Choose the **3D · AI designs** or **2D · AI designs** style to let the AI also choose each scene's time of day and sky; the fixed day / sunset / night styles keep the AI's objects but use their own lighting.
 
+## A living world: assets, ambient life and props
+
+- **About 90 scenery objects**: nature (grass, flowers, cactus, mushrooms, ponds, snowmen, windmills, volcanoes…), sky life (birds, butterflies, fireflies, falling leaves and snow, bubbles, embers, smoke, planes, hot-air balloons, UFOs, rainbows, auroras), structures and furniture (benches, sofas, beds, desks, TVs, traffic lights, lighthouses, bridges, market stalls, neon and billboard signs, fountains, ferris wheels, stages, campfires…), vehicles (bus, train, bike, rocket, helicopter) and living things (people, dogs, cows). Each has a flat 2D drawing (`assets2d.js`) and a low-poly 3D model (`assets3d.js`).
+- **Nothing is static.** Trees, grass and flags sway, clouds drift, birds fly across, buses, people and dogs pass by, smoke rises, fires flicker, water flows, wheels and blades turn. The motion is one shared model (`life.js`) that depends only on time, so scrubbing, playing and exporting always agree. The AI can override it per object with `life` (`none`, `sway`, `drift`, `bob`, `patrol`, `wander`, `fall`, `rise`), `speed`, `span` and `dir`.
+- **Build-your-own assets**: the AI can compose a new object from up to 24 simple parts (`{ "type": "build", "parts": [...] }`), e.g. a spaceship or a hover-cart, drawn in both 2D and 3D.
+- **The built-in places are alive too** (`ambient.js`): drifting clouds and birds, butterflies and falling leaves in the park, fireflies at night, a plane and helicopter over the city.
+- **44 held props** (swords, shields, wands, staffs, guitars, cameras, food, tools, potions, a flag, a bomb, a gift…) listed in `props.js`, and the AI can build its own prop from up to 10 parts (`{ "name": "lollipop", "parts": [...] }`). Both renderers draw the same part list. After adding objects or props run `npm run sync:library` so the AI is told about them.
+
 ## Visual effects library
 
 Any scene can carry spectacle: power-ups, shockwaves, lightning, portals, time freezes, reality cracking apart, glitches, speed lines, rain, magic circles, and so on. There are three layers to it, all in plain JSON, so nothing the AI writes can run code:
@@ -119,6 +127,14 @@ Add pictures or videos (the 📎 button on the Create tab, in the chat box, and 
 3. **Scenes** – edit narration, places, camera, characters, props, crowds, counters by hand.
 4. **Preview** – play it, scrub, then **Export video**.
 
+## Leaving the app while it works
+
+Phones put a page to sleep (or throw it away) when you switch to another app, so nothing important depends on the page staying open:
+
+- **Making or changing a video runs on the server as a background job.** The app starts it, saves the job id on your device and then just asks for the result. If you switch apps, lose signal or the phone closes the page, the job keeps going; when you come back the app picks it up and shows the finished video. A job is kept for about 40 minutes. If the server restarted in the meantime, the app says so and offers *Try again*.
+- **What you typed is kept**: the idea box is saved as you type, and your video, chat and settings are saved on the device as before.
+- **Exporting records in real time in the page**, so it cannot run while the app is hidden. Instead of recording a frozen gap, the export **pauses when you leave and carries on from the same moment when you return** (recorder, sound and clock together). If the phone closes the page completely, the recording is lost and has to be started again; the story itself is safe.
+
 ## Voice troubleshooting
 
 Open **Settings → Test the voices**. It tries each voice once and says what is wrong in plain words. Common causes:
@@ -129,10 +145,10 @@ Open **Settings → Test the voices**. It tries each voice once and says what is
 
 ## Limitations (please read)
 
-- Export records the video **in real time** in your browser, so a 40-second story takes about 40 seconds and the tab must stay open. Output is MP4 where the browser supports it (Safari, recent Chrome), otherwise WebM. Some WebM files show no length in a few players.
+- Export records the video **in real time** in your browser, so a 40-second story takes about 40 seconds. It pauses while the app is in the background and carries on when you return (see *Leaving the app while it works*). Output is MP4 where the browser supports it (Safari, recent Chrome), otherwise WebM. Some WebM files show no length in a few players.
 - The **ElevenLabs and Gemini voices** are recorded into the video. The **device voice** (your phone's built-in voice) can be heard in the preview but browsers can't record it, so a video exported with the device voice has music and effects only. If the AI voice is unavailable the app switches to the device voice and tells you.
 - 3D needs WebGL. If a device has no WebGL the app falls back to the 2D designs.
-- Rate limits are kept in memory, so they reset when the server restarts, and are per server instance.
+- Rate limits and background jobs are kept in memory, so they reset when the server restarts (a job in progress is then lost and the app asks you to try again), and are per server instance.
 
 ## Tests
 
@@ -149,6 +165,9 @@ node test/fx-smoke.cjs http://localhost:3100 /tmp/fxshots   # draws every effect
 node test/gfx.test.mjs                 # graphics validator: no browser needed
 node test/refs.test.mjs                # reference-picture helpers: no browser needed
 node test/gfx-smoke.cjs http://localhost:3100 /tmp/gfxshots # draws every graphic in Chrome, saves a contact sheet (graphics.png)
+node test/assets.test.mjs              # scenery assets, ambient life, props, custom builds: no browser needed
+node test/assets-smoke.cjs http://localhost:3100 /tmp/assetshots # draws every asset and prop in 2D and 3D, saves contact sheets
+npm run sync:library                   # after adding scenery types or props: updates public/data/library.json (the AI's toolkit)
 ```
 
 `node test/packaging.test.js` checks the desktop wrapper (against a fake Electron), the build workflow and the Android asset-links endpoint. It needs nothing installed.

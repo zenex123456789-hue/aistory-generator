@@ -34,6 +34,18 @@ const TEX = {
   cosmic: (g, kind, c1, c2, seed) => (kind === 'stars'
     ? g.texture(`cosmic:stars:${seed}`, 2048, 1024, (c, w, h) => drawCosmicTexture(c, w, h, kind, c1, c2, seed))
     : g.texture(`cosmic:${kind}:${c1}:${c2}:${seed}`, kind === 'planet' ? 1024 : 512, kind === 'planet' ? 1024 : 512, (c, w, h) => drawCosmicTexture(c, w, h, kind, c1, c2, seed))),
+  // sky art for the extra scenery: a rainbow arc (its bottom edge is the ground line) and curtains of aurora light
+  rainbow: (g) => g.texture('rainbow', 1024, 512, (c, w, h) => {
+    const cs = ['#ff3b30', '#ff9500', '#ffd60a', '#34c759', '#32ade6', '#5e5ce6', '#af52de'];
+    cs.forEach((col, i) => { c.beginPath(); c.arc(w / 2, h, h * (0.97 - i * 0.052), Math.PI, 0); c.lineWidth = h * 0.056; c.strokeStyle = col; c.stroke(); });
+  }),
+  aurora: (g, c1, c2, seed) => g.texture(`aurora:${c1}:${c2}:${seed}`, 512, 256, (c, w, h) => {
+    for (let x = 0; x < w; x += 3) {
+      const top = h * (0.16 + 0.1 * Math.sin(x * 0.021 + seed * 2.3) + 0.06 * Math.sin(x * 0.067 + seed)), bot = h * (0.8 + 0.06 * Math.sin(x * 0.03 + seed));
+      const gr = c.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.35, seed % 2 ? c2 : c1); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.globalAlpha = 0.55 + 0.35 * Math.sin(x * 0.045 + seed * 1.7); c.fillStyle = gr; c.fillRect(x, top, 3, bot - top);
+    }
+  }),
   sign: (g, text, bg, fg) => g.texture(`sign:${text}:${bg}:${fg}`, 512, 128, (c, w, h) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     c.strokeStyle = fg; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
@@ -308,28 +320,37 @@ export function getSet(name, time) {
   return CACHE.get(key);
 }
 
+function drawItem(g, it, t) {
+  S.reset();
+  if (it.k === 'quad') {
+    S.translate(it.x, it.y, it.z); S.rotY(it.ry || 0); S.rotX(it.rx || 0);
+    let tex;
+    if (it.tex === 'sign') tex = TEX.sign(g, it.text, it.bg, it.fg);
+    else if (it.tex === 'checker') tex = TEX.checker(g, it.c1, it.c2);
+    else if (it.tex === 'cosmic') tex = TEX.cosmic(g, it.kind, it.c1, it.c2, it.seed || 0);
+    else if (it.tex === 'aurora') tex = TEX.aurora(g, it.c1, it.c2, it.seed || 0);
+    else tex = TEX[it.tex](g);
+    const grow = it.grow ? 1 + it.grow * t : 1;   // objects the viewer is "falling towards" swell over the scene
+    g.quad(S.m, it.w * grow, it.h * grow, tex, { u: it.u, v: it.v, em: it.em, tint: it.tint, alpha: it.alpha });
+    return;
+  }
+  const drift = it.drift ? (((t * it.drift + 200) % 400) - 200) * 0.2 : 0;
+  S.translate(it.x + drift, it.y, it.z); S.rotY(it.ry || 0); S.rotX(it.rx || 0); S.rotZ(it.rz || 0);
+  g.mode.shadow = !!it.shadow;
+  g.prim(it.k, S.m, it.sx, it.sy, it.sz, it.c, { em: it.em, alpha: it.alpha });
+}
+
 export function drawSet(g, set, t) {
-  const items = set.items;
+  // moving objects (set.dyn) are rebuilt every frame; everything see-through is drawn last, farthest first,
+  // so glass, smoke and glows blend over what is behind them instead of cutting holes in it
+  const items = set.dyn ? set.items.concat(set.dyn(t)) : set.items, late = [];
   g.mode.shadow = false;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    S.reset();
-    if (it.k === 'quad') {
-      S.translate(it.x, it.y, it.z); S.rotY(it.ry || 0); S.rotX(it.rx || 0);
-      let tex;
-      if (it.tex === 'sign') tex = TEX.sign(g, it.text, it.bg, it.fg);
-      else if (it.tex === 'checker') tex = TEX.checker(g, it.c1, it.c2);
-      else if (it.tex === 'cosmic') tex = TEX.cosmic(g, it.kind, it.c1, it.c2, it.seed || 0);
-      else tex = TEX[it.tex](g);
-      const grow = it.grow ? 1 + it.grow * t : 1;   // objects the viewer is "falling towards" swell over the scene
-      g.quad(S.m, it.w * grow, it.h * grow, tex, { u: it.u, v: it.v, em: it.em, tint: it.tint });
-      continue;
-    }
-    const drift = it.drift ? (((t * it.drift + 200) % 400) - 200) * 0.2 : 0;
-    S.translate(it.x + drift, it.y, it.z); S.rotY(it.ry || 0); S.rotX(it.rx || 0); S.rotZ(it.rz || 0);
-    g.mode.shadow = !!it.shadow;
-    g.prim(it.k, S.m, it.sx, it.sy, it.sz, it.c, { em: it.em, alpha: it.alpha });
+    if (it.late || (it.alpha !== undefined && it.alpha < 1)) { late.push(it); continue; }
+    drawItem(g, it, t);
   }
+  if (late.length) { late.sort((a, b) => a.z - b.z); for (const it of late) drawItem(g, it, t); }
   g.mode.shadow = false;
 }
 

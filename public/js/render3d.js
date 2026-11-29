@@ -3,6 +3,7 @@ import { GL3D } from './gl3d.js';
 import { drawCharacter, drawBench } from './chars3d.js';
 import { getSet, drawSet, drawCrowd } from './sets3d.js';
 import { getCustomSet } from './scenery3d.js';
+import { ambientScenery } from './ambient.js';
 import { MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
 
 const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
@@ -108,6 +109,7 @@ export class Renderer3D {
     const cam = this.camera(scene, placed, t, dur, set, w / h);
     g.begin(look, cam);
     drawSet(g, set, t);
+    if (!sc) { const am = ambientScenery(setName, time); if (am) drawSet(g, getCustomSet(am, time, true), t); }   // the place's own ambient life (clouds, birds...)
 
     // characters (record shadows)
     g.mode = { shadow: true, visible: true, list: 'main' };

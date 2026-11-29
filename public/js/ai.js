@@ -1,6 +1,6 @@
 // Client for the built-in AI (served by this app's own server; the key never reaches the browser)
 // plus strict validation of whatever the AI returns, and an offline fallback writer.
-import { sanitizeDesign, sanitizeScenery, sceneryKey } from './design.js';
+import { sanitizeDesign, sanitizeScenery, sanitizeProp, sceneryKey } from './design.js';
 import { cleanSceneFx, cleanProjectEffects, suggestedSfx } from './fx-schema.js';
 import { cleanSceneGraphics, cleanBanner, cleanEmphasis } from './gfx-schema.js';
 
@@ -33,8 +33,64 @@ export async function health() {
 }
 export const fetchIdeas = (topic) => post('/api/ideas', { topic }).then(d => d.ideas);
 // refs = { images: [jpeg data URLs], imageNotes: [short labels] } from the reference tray (see refs.js); optional
-export async function writeScript(idea, length, mode, refs) { const d = await post('/api/script', { idea, length, mode, ...(refs && refs.images && refs.images.length ? refs : {}) }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
-export async function reviseScript(script, instruction, refs) { const d = await post('/api/revise', { script: stripForAI(script), instruction, ...(refs && refs.images && refs.images.length ? refs : {}) }, 170000); return sanitizeScript(d.script, await loadLibrary()); }
+// ---- long AI requests run as background jobs on the server -------------------------------------------------------
+// A phone may put the page to sleep (or throw it away) when the person switches to another app. The server keeps the job
+// going, and the job id is saved here, so the app can ask for the result again when it is opened or comes back to the front.
+const JOB_KEY = 'ass.job.v1', JOB_MAX_AGE = 38 * 60 * 1000;
+export function pendingJob() {
+  try { const j = JSON.parse(localStorage.getItem(JOB_KEY) || 'null'); return j && j.id && Date.now() - j.startedAt < JOB_MAX_AGE ? j : null; } catch { return null; }
+}
+const saveJob = (j) => { try { localStorage.setItem(JOB_KEY, JSON.stringify(j)); } catch { /* storage full or blocked */ } };
+export const clearJob = () => { try { localStorage.removeItem(JOB_KEY); } catch { /* ignore */ } };
+const jobError = (msg, code, status) => { const e = new Error(msg || 'The AI failed. Try again.'); e.code = code; e.status = status; return e; };
+
+/** Asks for a job's result until it is ready. Being offline or asleep is not a failure: it keeps asking (and asks again at once when the app comes back). */
+export function waitForJob(id, startedAt = Date.now(), onTick) {
+  return new Promise((resolve, reject) => {
+    let stopped = false, timer = null, busyAt = 0, polls = 0;
+    const finish = (fn, v) => {
+      if (stopped) return; stopped = true; clearTimeout(timer);
+      document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); window.removeEventListener('pageshow', wake);
+      fn(v);
+    };
+    const poll = async () => {
+      if (stopped || (busyAt && Date.now() - busyAt < 20000)) return;
+      busyAt = Date.now(); clearTimeout(timer); polls++;
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+      try {
+        const res = await fetch('/api/job/' + encodeURIComponent(id), { cache: 'no-store', signal: ctl.signal });
+        let d = {}; try { d = await res.json(); } catch { /* not JSON */ }
+        if (res.status === 404 || d.status === 'gone') return finish(reject, jobError(d.error || 'The video was lost. Try again.', 'job_gone', 404));
+        if (res.ok && d.status === 'done') return finish(resolve, d.script);
+        if (res.ok && d.status === 'error') return finish(reject, jobError(d.error, d.code, d.http));
+        if (onTick) onTick(Math.round((Date.now() - startedAt) / 1000));
+      } catch { /* offline, or the page was asleep: ask again */ }
+      finally { clearTimeout(to); busyAt = 0; }
+      if (stopped) return;
+      if (Date.now() - startedAt > JOB_MAX_AGE) return finish(reject, jobError('This took too long. Try again.', 'timeout'));
+      timer = setTimeout(poll, document.hidden ? 6000 : Math.min(2000, 500 + polls * 400));   // quick at first, then every 2 s
+    };
+    const wake = () => { if (!document.hidden) poll(); };
+    document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake); window.addEventListener('pageshow', wake);
+    poll();
+  });
+}
+/** Waits for a job that was already started (also used to pick one up again after the page was reloaded). */
+export async function finishJob(id, startedAt, onTick) {
+  try { const script = await waitForJob(id, startedAt, onTick); return sanitizeScript(script, await loadLibrary()); }
+  finally { clearJob(); }
+}
+async function runJob(path, body, kind, meta, onTick) {
+  const d = await post(path, { ...body, job: true }, 60000);
+  if (!d.job) return sanitizeScript(d.script, await loadLibrary());     // an older server answered straight away
+  const startedAt = Date.now();
+  saveJob({ id: d.job, kind, startedAt, ...meta });
+  return finishJob(d.job, startedAt, onTick);
+}
+const refPart = (refs) => (refs && refs.images && refs.images.length ? refs : {});
+// refs = { images: [jpeg data URLs], imageNotes: [short labels] } from the reference tray (see refs.js); optional
+export const writeScript = (idea, length, mode, refs, meta, onTick) => runJob('/api/script', { idea, length, mode, ...refPart(refs) }, 'script', meta, onTick);
+export const reviseScript = (script, instruction, refs, meta, onTick) => runJob('/api/revise', { script: stripForAI(script), instruction, ...refPart(refs) }, 'revise', meta, onTick);
 export const fetchTts = (text, voice, provider = 'gemini') => post('/api/tts', { text, voice, provider }, 60000);
 
 // The AI sees each distinct background once (as "places") instead of repeating it in every scene.
@@ -113,7 +169,7 @@ export function sanitizeScript(raw, lib) {
     const scenery = (typeof s.place === 'string' && places[s.place] ? JSON.parse(JSON.stringify(places[s.place])) : null) || sanitizeScenery(s.scenery, lib);
     const out = {
       id: rid(), text: txt(s.text, 600), setting: pick(s.setting, lib.settings, 'street'), time: pick(s.time, lib.times, 'day'), shot: pick(s.shot, lib.shots, 'medium'),
-      camera: pick(s.camera, lib.cameras, 'static'), chars, props: (Array.isArray(s.props) ? s.props : []).filter(p => lib.props.includes(p)).slice(0, 2),
+      camera: pick(s.camera, lib.cameras, 'static'), chars, props: (Array.isArray(s.props) ? s.props : []).map(p => sanitizeProp(p, lib)).filter(Boolean).slice(0, 3),
       crowd: s.crowd === true, hud, sfx: pick(s.sfx, lib.sfx, 'none'), shadowTwin: s.shadowTwin === true,
     };
     const fx = schema ? cleanSceneFx(s.fx, schema, effects) : [];

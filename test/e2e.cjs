@@ -294,6 +294,39 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   }
 
 
+  // Leaving the app while a video is being made: the server keeps working, the page asks again when it is back
+  {
+    await pg.click('#nav button[data-view="create"]');
+    await fetch(MOCK + '/__slow?ms=5000');
+    await pg.fill('#idea', 'A baker who finds a map inside a loaf of bread');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => !!localStorage.getItem('ass.job.v1'), null, { timeout: 8000 }).then(() => note(true, 'a started video is saved as a background job (so it survives the page going away)'), () => note(false, 'job was not saved'));
+    const job = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.job.v1') || '{}'));
+    note(/^[0-9a-f]{28}$/.test(job.id || '') && job.kind === 'script' && job.idea === 'A baker who finds a map inside a loaf of bread', 'the saved job has an id, a kind and the idea');
+    const early = await (await fetch('http://localhost:3100/api/job/' + job.id)).json();
+    note(early.status === 'running' || early.status === 'done', 'asking the server about the job answers while it is working (' + early.status + ')');
+    const goneBody = await (await fetch('http://localhost:3100/api/job/' + 'f'.repeat(28))).json();
+    note(goneBody.status === 'gone' && goneBody.code === 'job_gone', 'an unknown job says it is gone (e.g. after a server restart)');
+    await pg.reload(); await pg.waitForSelector('html[data-ready="1"]', { timeout: 15000 });   // the phone threw the page away
+    note((await pg.$eval('#idea', (e) => e.value)) === 'A baker who finds a map inside a loaf of bread', 'what was typed is still in the box after the page came back');
+    await pg.waitForFunction(() => !localStorage.getItem('ass.job.v1') && document.querySelector('#layout').dataset.view === 'preview', null, { timeout: 30000 }).then(() => note(true, 'after the page came back, the finished video was picked up and shown'), () => note(false, 'resume did not finish'));
+    await pg.waitForTimeout(800);
+    const rp = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    note(rp && rp.idea === 'A baker who finds a map inside a loaf of bread' && rp.scenes.length >= 2 && !rp.sample, 'the resumed video is the saved project');
+    note((await pg.$eval('#generateBtn', (b) => b.disabled)) === false, 'the make button works again');
+    note(await pg.evaluate(() => !localStorage.getItem('ass.draft.v1')), 'the draft is cleared once the video exists');
+    // an unfinished idea is kept too
+    await pg.click('#nav button[data-view="create"]'); await pg.fill('#idea', 'A half written idea about a dragon'); await pg.waitForTimeout(150);
+    await pg.reload(); await pg.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+    note((await pg.$eval('#idea', (e) => e.value)) === 'A half written idea about a dragon', 'a half-written idea survives the page being thrown away');
+    // a job the server lost (restart) ends with a clear message instead of waiting forever
+    await pg.evaluate(() => localStorage.setItem('ass.job.v1', JSON.stringify({ id: 'f'.repeat(28), kind: 'script', startedAt: Date.now(), idea: 'x', typed: 'x', nRefs: 0 })));
+    await pg.reload(); await pg.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+    await pg.waitForFunction(() => !document.getElementById('genError').hidden, null, { timeout: 15000 }).then(() => note(true, 'a job the server lost shows a clear message and a retry button'), () => note(false, 'lost job showed no message'));
+    note(await pg.evaluate(() => !localStorage.getItem('ass.job.v1')), 'the lost job is forgotten');
+    await fetch(MOCK + '/__slow?ms=0');
+  }
+
   // Visual effects library: ready-made presets, effects the AI invents (with junk mixed in), a speed ramp, the editor chips
   {
     await pg.click('#nav button[data-view="create"]');
@@ -348,6 +381,14 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     }
     // the script's own effect shows up in the menu of its own video and draws (scene 3 = void-pulse + speedlines)
     await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(150);
+    // props: the menu lists the whole library, a chip shows the choice and takes it away again
+    const propOpts = await pg.$$eval('#sceneList .scene:nth-child(1) select[data-propadd] option', (o) => o.length);
+    note(propOpts > 40, `the add-prop menu lists the whole library (${propOpts} entries)`);
+    await pg.selectOption('#sceneList .scene:nth-child(1) select[data-propadd]', 'sword'); await pg.waitForTimeout(300);
+    note(await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).scenes[0].props.includes('sword')), 'choosing a prop from the menu gives the scene that prop');
+    note(await pg.$eval('#sceneList .scene:nth-child(1) [data-act="propdel"]:has-text("Sword")', (b) => /Sword/.test(b.textContent)), 'the prop shows as a chip');
+    await pg.click('#sceneList .scene:nth-child(1) [data-act="propdel"]:has-text("Sword")'); await pg.waitForTimeout(250);
+    note(await pg.evaluate(() => !JSON.parse(localStorage.getItem('ass.project.v1')).scenes[0].props.includes('sword')), 'the chip takes the prop away again');
     note(await pg.$eval('#sceneList .scene:nth-child(3) select[data-fxadd]', (s) => [...s.options].some((o) => o.value === 'void-pulse')), 'effects the AI made for this video are offered in the menu');
     const ch3 = await pg.$$eval('#sceneList .scene:nth-child(3) [data-act="fxdel"]', (b) => b.map((x) => x.textContent.trim()));
     note(ch3.length === 2 && /void-pulse/.test(ch3[0]) && /speedlines/.test(ch3[1]), 'scene 3 shows both effects as chips: ' + ch3.join(' | '));
@@ -537,7 +578,8 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       note(lr.images.length === 1 && /make it look like this/.test(lr.revise) && /REFERENCE PICTURES/.test(lr.prompt), 'chat: the picture and the instruction arrive together');
       note(await pg.$$eval('#chatRefTray .ref', (e) => e.length) === 0, 'chat: the tray is emptied after the change');
       await pg.setInputFiles('#chatRefInput', [jpg]); await pg.waitForFunction(() => document.querySelectorAll('#chatRefTray .ref:not(.busy)').length === 1, null, { timeout: 10000 });
-      await pg.fill('#chatInput', ''); await pg.click('#chatSend'); await pg.waitForTimeout(1500);
+      await pg.fill('#chatInput', ''); await pg.click('#chatSend');
+      await pg.waitForTimeout(300); await pg.waitForFunction(() => !document.getElementById('chatSend').disabled, null, { timeout: 30000 });
       const lr2 = await (await fetch(MOCK + '/__last_prompt')).json();
       note(lr2.images.length === 1 && /match the attached references/.test(lr2.revise), 'chat: a picture with no words works ("change the video to match the references")');
       // Scenes tab change box
@@ -662,7 +704,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v7'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v8'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/js/life.js', '/js/props.js', '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {
