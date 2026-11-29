@@ -3,6 +3,8 @@
 // so a strange or oversized answer can never crash the app or draw something huge.
 
 import { LIFE_KINDS, profileOf, FLOATERS, SKYLIFE } from './life.js';
+import { FLOOR_KINDS, FLOOR_DEFAULTS } from './floors.js';
+import { CROWD_LEVELS, crowdEntries } from './crowd.js';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const col = (v, def) => (typeof v === 'string' && HEX.test(v.trim()) ? v.trim().toLowerCase() : def);
@@ -19,18 +21,20 @@ const range = (v, min, max, def) => {
 export const DESIGN_DEFAULTS = {
   outfits: ['tee', 'hoodie', 'dress', 'suit', 'armor', 'robe', 'overalls'], bottoms: ['pants', 'shorts'],
   partShapes: ['box', 'sph', 'cone', 'cyl', 'prism'], partAnchors: ['head', 'torso', 'hips', 'handL', 'handR'],
-  groundKinds: ['plain', 'checker', 'none'], lights: ['day', 'sunset', 'night'],
+  groundKinds: ['plain', 'checker', 'none', ...FLOOR_KINDS], lights: ['day', 'sunset', 'night'],
   sceneryTypes: ['tree', 'pine', 'palm', 'bush', 'rock', 'mountain', 'cloud', 'house', 'building', 'tower', 'castle', 'tent', 'fence', 'lamp', 'crate', 'column', 'arch', 'flag', 'car', 'boat', 'crystal', 'sign', 'moon', 'sun', 'star', 'blackhole', 'planet', 'nebula', 'block',
     'grass', 'flowers', 'cactus', 'mushroom', 'log', 'pond', 'water', 'snowman', 'igloo', 'windmill', 'barn', 'volcano', 'pyramid',
     'birds', 'butterfly', 'firefly', 'leaf', 'snow', 'bubble', 'ember', 'smoke', 'plane', 'balloon', 'ufo', 'rainbow', 'aurora',
     'bench', 'table', 'chair', 'sofa', 'bed', 'desk', 'tv', 'bookshelf', 'window', 'door', 'plant', 'trafficlight', 'lighthouse', 'bridge', 'stall', 'billboard', 'neon', 'fountain', 'statue', 'ferris', 'hoop', 'goal', 'stage', 'spotlight', 'banner', 'campfire', 'torch', 'lantern', 'vending',
-    'bus', 'train', 'bike', 'rocket', 'helicopter', 'person', 'dog', 'cow', 'build'],
+    'bus', 'train', 'bike', 'rocket', 'helicopter', 'person', 'dog', 'cow', 'build',
+    'stander', 'sitter', 'chatters', 'jogger', 'kid', 'huddle',
+    'mailbox', 'hydrant', 'trashcan', 'cone', 'barrier', 'busstop', 'phonebooth', 'fridge', 'stove', 'sink', 'bathtub', 'rug', 'floorlamp', 'wallclock', 'painting', 'piano', 'fireplace', 'counter', 'wardrobe', 'whiteboard', 'lockers', 'umbrella', 'sandcastle', 'swing', 'slide', 'haystack', 'well', 'scarecrow', 'pool', 'chest', 'portal', 'robot', 'hologram', 'server', 'icecream', 'signpost', 'arcade'],
 };
 const SKY_TYPES = new Set(['cloud', 'moon', 'sun', 'star', 'blackhole', 'planet', 'nebula', ...SKYLIFE]);
 const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
 export const DEFAULT_Z = { cloud: -60, moon: -110, sun: -110, star: -130, mountain: -90, blackhole: -110, planet: -100, nebula: -125, birds: -40, plane: -80, balloon: -45, ufo: -45, rainbow: -115, aurora: -120, helicopter: -40, volcano: -70, pyramid: -60, ferris: -40, lighthouse: -40, windmill: -25 };
 export const DEFAULT_S = { mountain: 4, cloud: 3, star: 1.5, sun: 1.5, moon: 1.5, blackhole: 2, planet: 4, nebula: 2, birds: 1.5, plane: 1.4, balloon: 1.2, ufo: 1.2, rainbow: 2, aurora: 1.5, butterfly: 0.9, firefly: 1, leaf: 1, snow: 1, bubble: 1, ember: 1, smoke: 1 };
-export const DEFAULT_Y = { cloud: 22, moon: 38, sun: 34, star: 50, blackhole: 12, planet: 0, nebula: 22, birds: 14, plane: 20, balloon: 9, ufo: 11, aurora: 22, helicopter: 8, butterfly: 1.4, firefly: 1.5, leaf: 0.2, snow: 0.2, bubble: 0.3, ember: 0.5, smoke: 2.6, window: 2.2, door: 0, lantern: 4, banner: 0, neon: 2.5, billboard: 0 };
+export const DEFAULT_Y = { cloud: 22, moon: 38, sun: 34, star: 50, blackhole: 12, planet: 0, nebula: 22, birds: 14, plane: 20, balloon: 9, ufo: 11, aurora: 22, helicopter: 8, butterfly: 1.4, firefly: 1.5, leaf: 0.2, snow: 0.2, bubble: 0.3, ember: 0.5, smoke: 2.6, window: 2.2, wallclock: 2.6, painting: 2.3, door: 0, lantern: 4, banner: 0, neon: 2.5, billboard: 0 };
 const ANCHOR_ALIAS = { back: 'torso', chest: 'torso', body: 'torso', tail: 'hips', hip: 'hips', hand: 'handR', handr: 'handR', handl: 'handL', 'hand-l': 'handL', 'hand-r': 'handR', hat: 'head' };
 
 /** Custom character appearance (all fields optional). Returns null when nothing was designed. */
@@ -76,6 +80,14 @@ export function sanitizeProp(raw, lib) {
   return { name: txt(raw.name, 24) || 'custom', parts };
 }
 
+// the ground: a plain colour, a checker board, open space, or one of the real floors (see floors.js)
+function groundOf(g, D) {
+  const kind = pick(g.kind, D.groundKinds, 'plain'), fd = FLOOR_DEFAULTS[kind];
+  const ground = { color: col(g.color, fd ? fd[0] : '#7ec850'), color2: col(g.color2, fd ? fd[1] : null), kind };
+  const verge = col(g.verge, null); if (verge && fd) ground.verge = verge;   // the earth around a road, court, deck or room-less floor
+  return ground;
+}
+
 /** Custom background. Returns null when the input is not a usable scenery description. */
 export function sanitizeScenery(raw, lib) {
   if (!raw || typeof raw !== 'object') return null;
@@ -87,8 +99,9 @@ export function sanitizeScenery(raw, lib) {
     name: txt(raw.name, 40),
     sky: [col(sky[0], '#2f86e6'), col(sky[1], '#bfe4ff')],
     glow: col(raw.glow, null), light, fog: col(raw.fog, null),
-    ground: { color: col(g.color, '#7ec850'), color2: col(g.color2, null), kind: pick(g.kind, D.groundKinds, 'plain') },
+    ground: groundOf(g, D),
     room: raw.room ? { wall: col(raw.room && raw.room.wall, '#e9dcc4') } : null,
+    crowd: pick(typeof raw.crowd === 'string' ? raw.crowd.trim().toLowerCase() : raw.crowd && raw.crowd.density, CROWD_LEVELS, null),   // how many background people (null = chosen from the place)
     objects: [],
   };
   let budget = 160; // total instances across all scatter groups
@@ -108,6 +121,7 @@ export function sanitizeScenery(raw, lib) {
     if (o.speed !== undefined) { const v = num(o.speed, 0.1, 6, 1); if (v !== 1) e.speed = v; }
     if (o.span !== undefined) e.span = num(o.span, 2, 240, 60);
     if (o.dir !== undefined) e.dir = Number(o.dir) < 0 ? -1 : 1;
+    if (o.axis === 'z' || o.axis === 'x') { if (o.axis === 'z') e.axis = 'z'; }   // walk towards / away from the camera instead of across
     if (type === 'build') {
       e.parts = [];
       for (const p of (Array.isArray(o.parts) ? o.parts : []).slice(0, 24)) {
@@ -133,7 +147,7 @@ export function sanitizeScenery(raw, lib) {
     }
     budget -= e.count;
     // keep the middle of the frame clear so characters are never hidden behind scenery
-    const flat = (type === 'block' && e.size[1] < 0.2) || FLOATERS.has(type) || type === 'water' || type === 'pond' || type === 'grass' || type === 'flowers';
+    const flat = (type === 'block' && e.size[1] < 0.2) || FLOATERS.has(type) || type === 'water' || type === 'pond' || type === 'grass' || type === 'flowers' || type === 'pool' || type === 'rug';
     if (!sky_ && !flat && e.count === 1 && Math.abs(e.x) < 2.8 && e.z > -1.4) e.z = -1.8;
     if (!sky_ && !flat && e.count > 1) e.zr = [Math.min(e.zr[0], -1.8), Math.min(e.zr[1], -1.8)];
     out.objects.push(e);
@@ -156,8 +170,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const FIXED_YAW = new Set(['birds', 'butterfly']);
 export function expandScenery(sc) {
   const out = [];
-  sc.objects.forEach((o, idx) => {
-    const base = { type: o.type, c: o.color, c2: o.color2, text: o.text, shape: o.shape, size: o.size, glow: o.glow, grow: o.grow, seed: o.seed ?? (idx * 13 + 3), parts: o.parts, speed: o.speed, span: o.span, dir: o.dir, prof: profileOf(o.type, o.life) };
+  sc.objects.concat(crowdEntries(sc)).forEach((o, idx) => {
+    const base = { type: o.type, c: o.color, c2: o.color2, text: o.text, shape: o.shape, size: o.size, glow: o.glow, grow: o.grow, seed: o.seed ?? (idx * 13 + 3), parts: o.parts, speed: o.speed, span: o.span, dir: o.dir, axis: o.axis, prof: profileOf(o.type, o.life) };
     // a separate random stream gives every instance its own phase (so a row of trees does not sway in step) without moving anything
     const rp = rngSeed((o.seed || 7) * 3 + idx * 57 + 11);
     if (o.count > 1 && o.xr) {

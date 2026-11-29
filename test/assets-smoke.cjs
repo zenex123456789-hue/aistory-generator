@@ -49,8 +49,9 @@ let fail = 0; const note = (ok, msg) => { if (!ok) fail++; console.log(ok ? 'PAS
     const COLS = 8, per = 32, sheets = [];
     const out = { types, per: {}, errs: [], has3 };
     const mk = (n) => { const s = sheet(n, COLS); return { c: s, x: s.getContext('2d') }; };
-    const S2 = [mk(types.length), mk(types.length)];
-    const S3 = [mk(types.length), mk(types.length)];
+    const nSheets = Math.ceil(types.length / per);
+    const S2 = Array.from({ length: nSheets }, () => mk(per));
+    const S3 = Array.from({ length: nSheets }, () => mk(per));
     const EMPTY2 = (() => { frame(r2, { chars: [], scenery: sanitizeScenery({ light: 'day', sky: ['#3b8be0', '#cfeaff'], ground: { color: '#6fbf5a' }, objects: [] }, lib), shot: 'wide', camera: 'static' }, 1); return px(cv2); })();
     for (let i = 0; i < types.length; i++) {
       const type = types[i], sc = place(type);

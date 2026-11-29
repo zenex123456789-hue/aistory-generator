@@ -5,11 +5,12 @@ import { DEFAULT_Y, expandScenery } from './design.js';
 import { COSMIC_SIZE, COSMIC_DEFAULTS } from './cosmic.js';
 import { R3 } from './assets3d.js';
 import { lifeAt, isLive, TIMED, FLOATERS, SKYLIFE } from './life.js';
+import { floorPlan, addFloor3d } from './floors.js';
 
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
 const SKY = new Set(['cloud', 'moon', 'sun', 'star', ...COSMIC]);
-const NO_SHADOW_TYPES = new Set(['cloud', 'moon', 'sun', 'star', 'mountain', 'water', 'pond', 'rainbow', 'aurora', 'smoke', 'bubble', 'snow', 'ember', 'firefly', 'butterfly', 'leaf', ...COSMIC, ...SKYLIFE, ...FLOATERS]);
+const NO_SHADOW_TYPES = new Set(['rug', 'pool', 'wallclock', 'painting', 'cloud', 'moon', 'sun', 'star', 'mountain', 'water', 'pond', 'rainbow', 'aurora', 'smoke', 'bubble', 'snow', 'ember', 'firefly', 'butterfly', 'leaf', ...COSMIC, ...SKYLIFE, ...FLOATERS]);
 
 function shadeHex(c, k) {
   const n = parseInt(c.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k)));
@@ -126,7 +127,7 @@ function emit(into, local, o) {
 
 // Like emit, but for an object that moves: life (from life.js) shifts, tilts, grows or turns it for this instant.
 function emitLife(into, local, o, L, baseY, budget) {
-  const s = o.s * L.grow, yaw = L.face ? (L.face > 0 ? Math.PI / 2 : -Math.PI / 2) : o.ry, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const s = o.s * L.grow, yaw = L.face ? (L.face > 0 ? Math.PI / 2 : -Math.PI / 2) : L.faceZ ? (L.faceZ > 0 ? 0 : Math.PI) : o.ry, cy = Math.cos(yaw), sy = Math.sin(yaw);
   const tilt = L.rot + L.roll, ct = Math.cos(tilt), st = Math.sin(tilt);
   const far = o.z < -26 || Math.abs(o.x) > 28 || NO_SHADOW_TYPES.has(o.type);
   for (const it of local) {
@@ -152,21 +153,25 @@ function build(sc, time, only) {
   if (only) {
     groundH = 0.03;                                  // objects only: the place underneath supplies the floor and the sky
   } else if (room) {
-    b.box(0, -0.06, -1, 28, 0.12, 16, gc);
-    if (sc.ground.kind === 'checker') b.quad(0, 0.012, -1, 28, 16, 'checker', { rx: -Math.PI / 2, u: 14, v: 8, c1: gc, c2: g2 || shadeHex(gc, 0.78) });
+    const plan = floorPlan(sc.ground.kind, gc, g2, { room: true, light: sc.light, verge: sc.ground.verge });
+    b.box(0, -0.06, -1, 28, 0.12, 16, plan ? plan.base : gc);
+    if (plan) addFloor3d(b, plan);
+    else if (sc.ground.kind === 'checker') b.quad(0, 0.012, -1, 28, 16, 'checker', { rx: -Math.PI / 2, u: 14, v: 8, c1: gc, c2: g2 || shadeHex(gc, 0.78) });
     const wz = -5.5, wc = room.wall;
     b.box(0, 3.5, wz, 28, 7, 0.3, wc); b.box(-14, 3.5, -1, 0.3, 7, 16, shadeHex(wc, 0.94)); b.box(14, 3.5, -1, 0.3, 7, 16, shadeHex(wc, 0.94));
     b.box(0, 0.25, wz + 0.17, 28, 0.5, 0.06, shadeHex(wc, 0.85)); b.box(0, 6.95, wz + 0.17, 28, 0.2, 0.06, shadeHex(wc, 0.88));
-    wallZ = wz + 0.2; groundH = 0.02; charZ = -0.8;
+    wallZ = wz + 0.2; groundH = plan ? plan.standH : 0.02; charZ = -0.8;
     planes.push({ type: 'ground', h: groundH }, { type: 'wallZ', z: wallZ, list: 'main' }, { type: 'wallZ', z: wallZ, list: 'twin', twin: true });
   } else if (sc.ground.kind === 'none') {
     // open space: no floor, no shadows; a dense starfield sits far behind everything
     b.quad(0, 28, -140, 300, 150, 'cosmic', { kind: 'stars', seed: 11, em: 1 });
     groundH = 0.03;
   } else {
-    b.box(0, -0.1, -60, 420, 0.2, 420, gc);
-    if (sc.ground.kind === 'checker') b.quad(0, 0.012, -60, 360, 360, 'checker', { rx: -Math.PI / 2, u: 120, v: 120, c1: gc, c2: g2 || shadeHex(gc, 0.8) });
-    groundH = 0.03;
+    const plan = floorPlan(sc.ground.kind, gc, g2, { light: sc.light, verge: sc.ground.verge });
+    b.box(0, -0.1, -60, 420, 0.2, 420, plan ? plan.base : gc);
+    if (plan) addFloor3d(b, plan);
+    else if (sc.ground.kind === 'checker') b.quad(0, 0.012, -60, 360, 360, 'checker', { rx: -Math.PI / 2, u: 120, v: 120, c1: gc, c2: g2 || shadeHex(gc, 0.8) });
+    groundH = plan ? plan.standH : 0.03;
     planes.push({ type: 'ground', h: groundH });
   }
   items.push(...b.items);

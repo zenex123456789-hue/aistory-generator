@@ -22,6 +22,35 @@ function kit(ctx, u) {
 const T = (o) => o.t || 0, PH = (o) => o.ph || 0, SP = (o) => o.speed || 1;
 const flick = (o, f = 13) => 0.78 + 0.22 * Math.sin(T(o) * f + PH(o)) * Math.sin(T(o) * f * 0.53 + PH(o) * 2.1);
 
+
+const PANTS = ['#2f3a5c', '#3b3b44', '#51493e', '#2f4a6b', '#5a3b3b', '#3f5a3f'];
+const CAPS = ['#e8453c', '#2d3b8f', '#222222', '#f2b632', '#ffffff'];
+/** One flat background person (front view). Same looks as the 3D one: o.v picks skin, hair, clothes and a cap / long hair / dress / backpack / scarf. */
+function npc2d(o, col, kt, mode, ox = 0, sc = 1, vv = o.v) {
+  const v = vv || 0, f = (m) => (v * m) % 1, t = T(o) * SP(o) + PH(o);
+  const sk = at(SKIN, f(3.7)), hr = at(HAIR, f(5.3)), top = col(o.c, at(PAL, v)), pa = col(o.c2, at(PANTS, f(9.1))), style = Math.floor(f(11.3) * 6), phone = f(7.7) > 0.55;
+  const walk = mode === 'walk' || mode === 'jog' || mode === 'run', sw = Math.sin(t * (mode === 'walk' ? 5.2 : 9)) * (mode === 'walk' ? 0.6 : 0.9), sit = mode === 'sit';
+  const hop = mode === 'cheer' ? Math.abs(Math.sin(t * 4.5)) * 0.14 : 0, Y = (y) => (y + hop) * sc, X = (x) => ox + x * sc;
+  const r = (cx, yb, w, h, c) => kt.r(X(cx), Y(yb), w * sc, h * sc, c), rr = (cx, yb, w, h, rad, c) => kt.rr(X(cx), Y(yb), w * sc, h * sc, rad * sc, c);
+  const e = (cx, cy, rx, ry, c) => kt.e(X(cx), Y(cy), rx * sc, ry * sc, c), l = (x1, y1, x2, y2, w, c) => kt.l(X(x1), Y(y1), X(x2), Y(y2), w * sc, c);
+  const dy = sit ? -0.12 : 0, skirt = style === 3;
+  e(0, 0.03, 0.42, 0.07, 'rgba(0,0,0,0.2)');
+  if (sit) { for (const s of [-1, 1]) { rr(s * 0.12, 0.45, 0.2, 0.2, 0.06, pa); l(s * 0.12, 0.5, s * 0.12 + 0.12, 0.1, 0.17, skirt ? sk : pa); } }
+  else for (const s of [-1, 1]) l(s * 0.1, 0.8, s * 0.1 + (walk ? s * sw * 0.35 : 0), 0.05, skirt ? 0.13 : 0.2, skirt ? sk : pa);
+  if (skirt && !sit) kt.p([[-0.3, 0.8], [0.3, 0.8], [0.4, 0.42], [-0.4, 0.42]].map(([x, y]) => [X(x), Y(y)]), top);
+  const arm = style === 5 ? top : sk, up = mode === 'cheer' || mode === 'talk' || (phone && mode === 'idle');
+  if (style === 4) r(0.0, 0.88 + dy, 0.62, 0.55, at(PAL, f(4.1)));
+  rr(0, 0.8 + dy, 0.5, 0.75, 0.1, top);
+  for (const s of [-1, 1]) {
+    const a = up && (s > 0 || mode === 'cheer') ? [s * (mode === 'cheer' ? 0.3 : 0.4), 1.95 + Math.sin(t * 5 + s) * 0.1] : [-s * (walk ? sw * 0.3 : 0.02), 0.85];
+    l(s * 0.27, 1.45 + dy, s * 0.27 + a[0], a[1] + dy * 0.5, 0.14, arm);
+  }
+  e(0, 1.75 + dy, 0.2, 0.21, sk); e(0, 1.86 + dy, 0.21, 0.12, hr);
+  if (style === 2) rr(0, 1.45 + dy, 0.42, 0.45, 0.08, hr), e(0, 1.75 + dy, 0.19, 0.2, sk);
+  if (style === 1) { const cc = at(CAPS, f(2.9)); rr(0, 1.88 + dy, 0.42, 0.12, 0.05, cc); r(0.2, 1.86 + dy, 0.26, 0.05, cc); }
+  if (style === 5) r(0, 1.42 + dy, 0.4, 0.09, '#f2f2f2');
+}
+
 /**
  * A2[type](ctx, o, u, col, night, k): col(c, default) tints a colour for the time of day and distance haze.
  * Returns nothing; unknown types are simply not drawn.
@@ -120,10 +149,16 @@ export const A2 = {
   rocket: (ctx, o, u, col, night, k) => { const c = col(o.c, '#f4f6fa'), c2 = col(o.c2, '#e8453c'), f = flick(o, 17); k.p([[-0.5, -0.1], [0.5, -0.1], [0.2, -0.1 - 2.2 * f], [0, -0.1 - 1.2 * f]].map(([x, y]) => [x, -y + 0.3 - 0.4]), '#ff9a1f'); k.rr(0, 0.5, 2.2, 5.6, 1.0, c); k.p([[-1.1, 5.6], [1.1, 5.6], [0, 8.4]], c2); k.p([[-1.1, 2.4], [-2.2, 0.5], [-1.1, 0.5]], c2); k.p([[1.1, 2.4], [2.2, 0.5], [1.1, 0.5]], c2); k.e(0, 4.2, 0.45, 0.45, '#7fd3ff'); k.r(0, 0, 1.6, 0.5, '#3b3d46'); },
   helicopter: (ctx, o, u, col, night, k) => { const c = col(o.c, '#d9453c'), a = T(o) * 22; k.e(0, 1.4, 1.7, 1.0, c); k.e(0.7, 1.5, 0.9, 0.65, '#9fd0ee'); k.r(-3.0, 1.2, 3.4, 0.4, c); k.r(-4.4, 1.3, 0.12, 1.2, c); k.r(0, 2.3, 0.2, 0.5, '#3b3d46'); k.r(0, 2.8, 6.4 * Math.abs(Math.cos(a)) + 0.4, 0.07, 'rgba(42,45,54,0.85)'); k.l(-1.2, 0.2, 1.5, 0.2, 0.08, '#3b3d46'); k.l(-0.6, 0.2, -0.6, 0.8, 0.06, '#3b3d46'); k.l(0.7, 0.2, 0.7, 0.8, 0.06, '#3b3d46'); },
 
-  person: (ctx, o, u, col, night, k) => {
-    const t = T(o) * 5.2 * SP(o) + PH(o), sw = Math.sin(t), shc = col(o.c, at(PAL, o.v)), pa = col(o.c2, '#2f3a5c'), sk = at(SKIN, (o.v || 0) * 3.7 % 1), hr = at(HAIR, (o.v || 0) * 5.3 % 1);
-    for (const s of [-1, 1]) { k.l(0, 0.8, s * sw * 0.35, 0.05, 0.2, pa); k.l(0, 1.45, -s * sw * 0.3, 0.85, 0.14, sk); }
-    k.rr(0, 0.8, 0.5, 0.75, 0.1, shc); k.e(0, 1.75, 0.2, 0.21, sk); k.e(0, 1.86, 0.21, 0.12, hr);
+  person: (ctx, o, u, col, night, k) => npc2d(o, col, k, 'walk'),
+  stander: (ctx, o, u, col, night, k) => npc2d(o, col, k, 'idle'),
+  jogger: (ctx, o, u, col, night, k) => npc2d(o, col, k, 'jog'),
+  kid: (ctx, o, u, col, night, k) => npc2d(o, col, k, 'run', 0, 0.66),
+  chatters: (ctx, o, u, col, night, k) => { npc2d(o, col, k, 'talk', -0.5, 1, (o.v || 0) + 0.07); npc2d({ ...o, ph: (o.ph || 0) + 2 }, col, k, 'idle', 0.5, 1, (o.v || 0) + 0.43); },
+  huddle: (ctx, o, u, col, night, k) => { for (const [i, [x, sc]] of [[-1.1, 0.95], [1.1, 0.95], [-0.5, 1.0], [0.55, 1.0], [0, 1.04], [-1.7, 0.9]].entries()) npc2d({ ...o, ph: (o.ph || 0) + i * 1.7 }, col, k, 'cheer', x, sc, ((o.v || 0) + i * 0.173) % 1); },
+  sitter: (ctx, o, u, col, night, k) => {
+    const c = col(o.c, '#8a5a3c'); k.r(0, 0.45, 2.2, 0.1, c); k.r(0, 0.52, 2.2, 0.5, sh(c, 0.85)); for (const s of [-1, 1]) k.r(s * 1.0, 0, 0.1, 0.5, '#3b3d46');
+    const two = ((o.v || 0) * 3.3) % 1 > 0.45;
+    for (const [i, x] of (two ? [-0.5, 0.5] : [0]).entries()) npc2d({ ...o, ph: (o.ph || 0) + i * 2 }, col, k, 'sit', x, 1, ((o.v || 0) + i * 0.37) % 1);
   },
   dog: (ctx, o, u, col, night, k) => { const c = col(o.c, '#b9843f'), t = T(o) * 7 * SP(o) + PH(o), sw = Math.sin(t); k.rr(0, 0.42, 1.0, 0.45, 0.15, c); k.rr(0.62, 0.62, 0.4, 0.4, 0.12, c); k.r(0.9, 0.66, 0.26, 0.18, sh(c, 0.7)); k.l(-0.5, 0.8, -0.8, 0.8 + Math.sin(t * 2) * 0.2 + 0.2, 0.09, c); k.e(0.55, 0.98, 0.08, 0.16, sh(c, 0.7)); for (const [x, p] of [[-0.35, 1], [-0.1, -1], [0.3, -1], [0.5, 1]]) k.l(x, 0.45, x + p * sw * 0.18, 0.02, 0.11, sh(c, 0.85)); },
   cow: (ctx, o, u, col, night, k) => { const c = col(o.c, '#ffffff'), sp = col(o.c2, '#222222'); k.rr(0, 0.7, 2.2, 1.0, 0.3, c); k.e(-0.3, 1.45, 0.3, 0.2, sp); k.e(0.5, 1.15, 0.25, 0.2, sp); k.r(1.45, 1.1, 0.7, 0.7, c); k.r(1.85, 1.1, 0.35, 0.3, '#f2a6a0'); k.l(1.4, 1.75, 1.45, 2.05, 0.07, '#e8e0cf'); for (const x of [-0.8, -0.4, 0.5, 0.9]) k.r(x, 0, 0.2, 0.75, c); k.l(-1.1, 1.5, -1.2, 0.7, 0.07, sh(c, 0.9)); },
@@ -149,3 +184,44 @@ export function drawAsset(ctx, o, u, col, night) {
   const f = A2[o.type]; if (!f) return false;
   f(ctx, o, u, col, night, kit(ctx, u)); return true;
 }
+
+// ---------- more props and furniture (3D versions in assets3d.js) ----------
+Object.assign(A2, {
+  mailbox: (ctx, o, u, col, night, k) => { const c = col(o.c, '#2f5fd0'); k.r(0, 0, 0.14, 1.0, '#5b4a3a'); k.rr(0, 0.95, 0.9, 0.5, 0.22, c); k.r(0.55, 1.1, 0.06, 0.38, '#e8453c'); k.r(0, 1.05, 0.32, 0.04, '#16161c'); },
+  hydrant: (ctx, o, u, col, night, k) => { const c = col(o.c, '#e8453c'), c2 = col(o.c2, '#d8d8e0'); k.rr(0, 0.05, 0.7, 0.8, 0.12, c); k.e(0, 0.86, 0.34, 0.26, c); k.r(0, 1.0, 0.28, 0.12, c2); for (const s of [-1, 1]) k.r(s * 0.4, 0.45, 0.22, 0.2, c2); k.r(0, 0, 0.88, 0.14, sh(c, 0.8)); },
+  trashcan: (ctx, o, u, col, night, k) => { const c = col(o.c, '#3f6f55'); k.rr(0, 0, 1.2, 0.92, 0.1, c); k.r(0, 0.9, 1.36, 0.1, sh(c, 0.8)); for (const y of [0.25, 0.6]) k.r(0, y, 1.2, 0.05, sh(c, 0.75)); },
+  cone: (ctx, o, u, col, night, k) => { k.r(0, 0, 0.7, 0.06, '#2a2a2e'); k.p([[-0.3, 0.06], [0.3, 0.06], [0.05, 0.85], [-0.05, 0.85]], col(o.c, '#ff7a1f')); k.p([[-0.17, 0.4], [0.17, 0.4], [0.12, 0.55], [-0.12, 0.55]], col(o.c2, '#ffffff')); },
+  barrier: (ctx, o, u, col, night, k) => { k.r(0, 0.58, 2.4, 0.34, '#f4f4f4'); for (let i = 0; i < 6; i++) if (i % 2 === 0) k.r(-1.0 + i * 0.4, 0.58, 0.2, 0.34, col(o.c, '#e8453c')); for (const s of [-1, 1]) { k.r(s * 1.0, 0, 0.1, 0.6, '#6b6f7a'); k.r(s * 1.0, 0, 0.5, 0.08, '#6b6f7a'); } },
+  busstop: (ctx, o, u, col, night, k) => { k.r(0, 2.4, 3.5, 0.14, col(o.c, '#3b4a5a')); k.r(0, 0.2, 3.1, 2.2, 'rgba(159,200,232,0.5)'); for (const s of [-1, 1]) k.r(s * 1.6, 0, 0.1, 2.4, '#8e9099'); k.r(0, 0.45, 2.6, 0.1, '#8a5a3c'); k.r(2.0, 0, 0.1, 3.0, '#8e9099'); k.r(2.0, 2.6, 0.72, 0.72, col(o.c2, '#2f6bd9')); k.r(2.0, 2.78, 0.4, 0.4, '#ffffff'); },
+  phonebooth: (ctx, o, u, col, night, k) => { const c = col(o.c, '#d9322a'); k.r(0, 0, 1.15, 2.4, 'rgba(191,228,240,0.55)'); for (const s of [-1, 1]) k.r(s * 0.52, 0, 0.1, 2.4, c); k.r(0, 2.35, 1.3, 0.2, c); k.r(0, 0, 1.2, 0.14, c); k.r(0, 1.0, 0.3, 0.5, '#2a2d36'); k.r(0, 1.6, 0.9, 0.6, 'rgba(255,255,255,0.18)'); if (night) k.glow(0, 2.1, 1.4, '#fff2b0', 0.4); },
+  fridge: (ctx, o, u, col, night, k) => { const c = col(o.c, '#e9edf2'); k.rr(0, 0, 1.0, 2.0, 0.1, c); k.r(0, 1.45, 0.98, 0.04, sh(c, 0.7)); k.r(0.38, 1.45, 0.06, 0.5, '#8e9099'); k.r(0.38, 0.8, 0.06, 0.5, '#8e9099'); k.r(-0.2, 1.8, 0.3, 0.1, '#e8453c'); },
+  stove: (ctx, o, u, col, night, k) => { const c = col(o.c, '#cfd3d9'); k.rr(0, 0, 1.0, 0.92, 0.06, c); k.r(0, 0.9, 1.04, 0.06, '#2a2d36'); k.r(0, 0.1, 0.8, 0.5, '#2a2d36'); k.r(0, 0.2, 0.55, 0.3, '#4a5060'); for (let i = 0; i < 4; i++) k.e(-0.3 + i * 0.2, 0.78, 0.08, 0.08, '#16161c'); k.r(0, 0.66, 0.8, 0.05, '#8e9099'); },
+  sink: (ctx, o, u, col, night, k) => { const c = col(o.c, '#e6dcc8'); k.r(0, 0, 1.4, 0.9, c); k.r(0, 0.9, 1.52, 0.08, '#b9b4aa'); k.r(-0.35, 0, 0.6, 0.8, sh(c, 0.9)); k.r(0.35, 0, 0.6, 0.8, sh(c, 0.9)); k.r(0, 0.96, 0.06, 0.34, '#d8d8e0'); k.r(0.08, 1.24, 0.24, 0.06, '#d8d8e0'); },
+  bathtub: (ctx, o, u, col, night, k) => { const c = col(o.c, '#f4f6f8'); k.rr(0, 0.12, 2.1, 0.75, 0.3, c); k.r(0, 0.78, 1.9, 0.05, '#9fd3ee'); for (const s of [-1, 1]) k.e(s * 0.5, 0.9, 0.25, 0.14, '#ffffff'); k.r(-0.95, 0.85, 0.07, 0.4, '#d8d8e0'); for (const s of [-1, 1]) k.r(s * 0.85, 0, 0.16, 0.14, '#c9a64a'); },
+  rug: (ctx, o, u, col, night, k) => { const c = col(o.c, '#c8554b'); k.e(0, 0.05, 1.9, 0.2, c); k.e(0, 0.05, 1.7, 0.16, col(o.c2, '#e0786b')); k.e(0, 0.05, 1.2, 0.1, sh(c, 0.92)); },
+  floorlamp: (ctx, o, u, col, night, k) => { k.e(0, 0.04, 0.3, 0.05, '#2a2d36'); k.r(0, 0.05, 0.07, 1.8, '#2a2d36'); k.p([[-0.4, 1.7], [0.4, 1.7], [0.22, 2.25], [-0.22, 2.25]], col(o.c, '#f4e6bf')); if (night) k.glow(0, 1.95, 1.8, '#ffe9a8', 0.55); },
+  wallclock: (ctx, o, u, col, night, k) => { const t = T(o) * 0.05 + 3, m = t * 12; k.e(0, 0, 0.5, 0.5, col(o.c2, '#2a2d36')); k.e(0, 0, 0.43, 0.43, col(o.c, '#f4f1e8')); for (let i = 0; i < 12; i++) { const a = i * TAU / 12; k.l(Math.sin(a) * 0.35, Math.cos(a) * 0.35, Math.sin(a) * 0.4, Math.cos(a) * 0.4, 0.04, '#2a2d36'); } k.l(0, 0, Math.sin(t) * 0.22, Math.cos(t) * 0.22, 0.05, '#16161c'); k.l(0, 0, Math.sin(m) * 0.32, Math.cos(m) * 0.32, 0.035, '#16161c'); },
+  painting: (ctx, o, u, col, night, k) => { k.r(0, -0.6, 1.7, 1.2, col(o.c2, '#7a5230')); k.r(0, -0.5, 1.5, 1.0, col(o.c, '#8fcdf2')); k.r(-0.1, -0.5, 1.5, 0.35, '#58a84a'); k.p([[-0.2, -0.15], [0.5, -0.15], [0.3, 0.2]], '#8a93a8'); k.e(-0.4, 0.2, 0.2, 0.2, '#ffd23f'); },
+  piano: (ctx, o, u, col, night, k) => { const c = col(o.c, '#1b1b22'); k.rr(0, 0.3, 2.0, 1.2, 0.1, c); k.r(0, 0.95, 1.9, 0.1, '#f4f4f4'); for (let i = 0; i < 8; i++) k.r(-0.8 + i * 0.23, 0.97, 0.1, 0.1, '#16161c'); for (const s of [-1, 1]) k.r(s * 0.9, 0, 0.12, 0.45, c); k.r(0, 0.4, 1.0, 0.1, '#2a2a2e'); k.r(0, 0, 0.08, 0.4, '#2a2a2e'); },
+  fireplace: (ctx, o, u, col, night, k) => { const c = col(o.c, '#8a5a4a'), f = 0.8 + 0.2 * Math.sin(T(o) * 11 + PH(o)) * Math.sin(T(o) * 6.3); k.r(0, 0, 2.4, 2.2, c); k.r(0, 2.2, 2.8, 0.16, sh(c, 0.75)); k.r(0, 0.05, 1.2, 1.0, '#1b1410'); k.glow(0, 0.5, 1.6, '#ff9a3f', 0.4 * f); k.p([[-0.3, 0.1], [0.3, 0.1], [0.05, 0.1 + 0.8 * f]], '#ff8a2f'); k.p([[-0.15, 0.1], [0.2, 0.1], [0.05, 0.1 + 0.5 * f]], '#ffd23f'); k.r(0, 0.05, 0.9, 0.12, '#5a3a22'); },
+  counter: (ctx, o, u, col, night, k) => { const c = col(o.c, '#8a5a3c'); k.r(0, 0, 3.2, 1.0, c); k.r(0, 1.0, 3.35, 0.1, col(o.c2, '#d8cdb8')); for (const x of [-1.0, 0, 1.0]) k.r(x, 0.12, 0.9, 0.76, sh(c, 0.88)); for (const x of [-1.0, 1.0]) { k.r(x, 0.5, 0.5, 0.1, '#2f2f38'); k.r(x, 0, 0.08, 0.5, '#8e9099'); } },
+  wardrobe: (ctx, o, u, col, night, k) => { const c = col(o.c, '#8a5a3c'); k.r(0, 0, 1.8, 2.5, sh(c, 0.85)); k.r(0, 0.05, 1.7, 2.35, c); k.r(0, 0.05, 0.04, 2.35, sh(c, 0.65)); for (const s of [-1, 1]) k.r(s * 0.12, 1.1, 0.06, 0.3, '#e6b422'); },
+  whiteboard: (ctx, o, u, col, night, k) => { k.r(0, 1.25, 2.8, 1.5, col(o.c2, '#9aa3ad')); k.r(0, 1.35, 2.6, 1.3, col(o.c, '#f8fafc')); for (const [x, y, w, c] of [[-0.5, 2.3, 1.2, '#2f6bd9'], [-0.3, 2.1, 1.5, '#2f6bd9'], [0.4, 1.8, 0.8, '#e8453c'], [-0.6, 1.7, 0.6, '#2f9e6e']]) k.r(x, y, w, 0.05, c); for (const s of [-1, 1]) k.r(s * 1.2, 0, 0.08, 1.25, '#6b6f7a'); },
+  lockers: (ctx, o, u, col, night, k) => { const c = col(o.c, '#3d6fd0'); for (let i = 0; i < 4; i++) { const x = -1.35 + i * 0.9; k.r(x, 0, 0.84, 2.0, i % 2 ? sh(c, 0.88) : c); for (let j = 0; j < 3; j++) k.r(x, 1.7 - j * 0.1, 0.5, 0.03, '#16161c'); k.r(x + 0.25, 0.88, 0.05, 0.25, '#d8d8e0'); } },
+  umbrella: (ctx, o, u, col, night, k) => { k.r(0, 0, 0.07, 2.3, '#f4f4f4'); k.p([[-1.3, 2.3], [1.3, 2.3], [0, 3.0]], col(o.c, '#e8453c')); k.p([[-0.45, 2.3], [0.45, 2.3], [0, 3.0]], col(o.c2, '#ffffff')); },
+  sandcastle: (ctx, o, u, col, night, k) => { const c = col(o.c, '#e3c488'); k.r(0, 0, 1.8, 0.6, c); for (const s of [-1, 1]) { k.r(s * 0.8, 0.3, 0.5, 1.0, sh(c, 0.94)); k.p([[s * 0.8 - 0.26, 1.3], [s * 0.8 + 0.26, 1.3], [s * 0.8, 1.7]], sh(c, 1.05)); } k.r(0, 0.5, 0.8, 0.8, sh(c, 1.04)); k.p([[-0.45, 1.3], [0.45, 1.3], [0, 1.85]], sh(c, 1.08)); k.r(0, 1.8, 0.03, 0.5, '#6b4a2c'); k.r(0.15, 2.05, 0.3, 0.18, '#e8453c'); },
+  swing: (ctx, o, u, col, night, k) => { const c = col(o.c, '#c9c9d4'), a = Math.sin(T(o) * 1.7 * SP(o) + PH(o)) * 0.5; k.r(0, 2.45, 3.8, 0.1, c); for (const s of [-1, 1]) { k.l(s * 1.85, 0, s * 1.6, 2.5, 0.1, c); } for (const [i, x] of [-0.7, 0.7].entries()) { const A = a * (i ? 0.85 : 1), sx = Math.sin(A) * 1.9, sy = -Math.cos(A) * 1.9; k.l(x, 2.5, x + sx, 2.5 + sy, 0.05, '#6b6f7a'); k.l(x + sx - 0.35, 2.45 + sy, x + sx + 0.35, 2.45 + sy, 0.1, i ? '#e8453c' : '#2f6bd9'); } },
+  slide: (ctx, o, u, col, night, k) => { const c = col(o.c, '#f2b632'), s2 = col(o.c2, '#3d9be0'); k.r(-1.1, 0, 0.9, 2.0, c); k.r(-1.1, 2.0, 1.1, 0.1, sh(c, 0.85)); k.p([[-0.6, 2.0], [-0.55, 1.85], [1.9, 0.12], [1.95, 0.28]], s2); k.l(1.95, 0.2, 2.5, 0.2, 0.08, s2); for (let i = 0; i < 5; i++) k.r(-1.62, 0.25 + i * 0.4, 0.08, 0.05, '#6b6f7a'); },
+  haystack: (ctx, o, u, col, night, k) => { const c = col(o.c, '#d9b44a'); k.rr(0, 0, 2.2, 1.1, 0.25, c); k.p([[-1.1, 1.0], [1.1, 1.0], [0, 2.3]], sh(c, 1.05)); for (const [x, y] of [[0.5, 0.5], [-0.5, 0.9], [0.1, 1.5]]) k.l(x - 0.35, y, x + 0.35, y + 0.1, 0.04, sh(c, 0.8)); },
+  well: (ctx, o, u, col, night, k) => { const c = col(o.c, '#8e9099'); k.rr(0, 0, 1.7, 1.0, 0.1, c); k.r(0, 0.9, 1.3, 0.12, '#1b2a3a'); for (const s of [-1, 1]) k.r(s * 0.78, 1.0, 0.12, 1.5, '#6b4a2c'); k.r(0, 2.4, 1.8, 0.1, '#6b4a2c'); k.p([[-1.2, 2.5], [1.2, 2.5], [0, 3.1]], col(o.c2, '#8a4a2f')); k.r(0, 1.55, 0.35, 0.3, '#7a5230'); },
+  scarecrow: (ctx, o, u, col, night, k) => { k.r(0, 0, 0.12, 2.4, '#6b4a2c'); k.r(0, 1.8, 1.9, 0.12, '#6b4a2c'); k.rr(0, 1.1, 0.7, 0.85, 0.08, col(o.c, '#c0503a')); k.r(0, 0.5, 0.55, 0.6, '#3b5bd0'); k.e(0, 2.35, 0.25, 0.25, '#e0b878'); k.r(0, 2.6, 0.8, 0.08, col(o.c2, '#5a4030')); k.r(0, 2.66, 0.45, 0.3, col(o.c2, '#5a4030')); for (const s of [-1, 1]) k.l(s * 0.95, 1.75, s * 1.15, 1.6, 0.1, '#d9b44a'); },
+  pool: (ctx, o, u, col, night, k) => { k.r(0, 0, 8.0, 0.25, '#d9d4c8'); k.r(0, 0.02, 7.0, 0.18, col(o.c, '#3fb6e8')); for (let i = 0; i < 4; i++) { const x = ((T(o) * 0.35 + i * 1.8 + PH(o)) % 7) - 3.5; k.r(x, 0.06 + (i % 2) * 0.06, 1.2, 0.03, 'rgba(255,255,255,0.55)'); } k.l(3.7, 0.2, 3.7, 1.0, 0.07, '#d8d8e0'); k.l(3.7, 1.0, 3.3, 1.0, 0.07, '#d8d8e0'); },
+  chest: (ctx, o, u, col, night, k) => { const c = col(o.c, '#8a5a2c'), g = col(o.c2, '#e6b422'); k.r(0, 0, 1.4, 0.8, c); k.e(0, 0.8, 0.7, 0.4, c); for (const x of [-0.5, 0.5]) { k.r(x, 0, 0.12, 0.9, g); } k.r(0, 0.5, 0.2, 0.22, g); k.glow(0, 1.0, 1.6, '#ffd23f', 0.28); },
+  portal: (ctx, o, u, col, night, k) => { const c = col(o.c, '#7a5cff'), pulse = 0.5 + 0.25 * Math.sin(T(o) * 3 + PH(o)); k.glow(0, 1.95, 2.8, c, 0.45); ctx.save(); ctx.globalAlpha *= pulse + 0.2; k.e(0, 1.95, 1.5, 1.5, col(o.c2, '#c8b6ff')); k.e(0, 1.95, 1.0, 1.0, '#ffffff'); ctx.restore(); for (let i = 0; i < 16; i++) { const a = i * TAU / 16; k.e(Math.sin(a) * 1.7, 1.95 + Math.cos(a) * 1.7, 0.22, 0.22, i % 2 ? c : sh(c, 1.25)); } k.r(0, 0, 2.0, 0.2, '#3b3d46'); },
+  robot: (ctx, o, u, col, night, k) => { const c = col(o.c, '#9aa3b2'), e = col(o.c2, '#46e0ff'); for (const s of [-1, 1]) { k.r(s * 0.25, 0, 0.28, 0.8, sh(c, 0.8)); k.r(s * 0.25, 0, 0.36, 0.08, '#2a2d36'); k.r(s * 0.62, 0.75, 0.22, 0.9, sh(c, 0.85)); } k.rr(0, 0.7, 0.9, 1.0, 0.1, c); k.rr(0, 1.7, 0.72, 0.55, 0.1, sh(c, 1.08)); for (const s of [-1, 1]) k.r(s * 0.16, 1.95, 0.14, 0.14, e); k.r(0, 2.25, 0.05, 0.3, '#2a2d36'); k.e(0, 2.6, 0.12, 0.12, '#e8453c'); k.r(0, 1.0, 0.4, 0.3, e); },
+  hologram: (ctx, o, u, col, night, k) => { const c = col(o.c, '#46e0ff'), t = T(o), bob = Math.sin(t * 1.8 + PH(o)) * 0.12; k.rr(0, 0, 1.3, 0.2, 0.06, '#2a2d36'); k.r(0, 0.2, 0.9, 0.05, c); ctx.save(); ctx.globalAlpha *= 0.22; k.p([[-0.45, 0.25], [0.45, 0.25], [0.6, 2.4], [-0.6, 2.4]], c); ctx.restore(); ctx.save(); ctx.globalAlpha *= 0.65; k.p([[0, 1.15 + bob], [0.38 * Math.cos(t * 1.3), 1.55 + bob], [0, 1.95 + bob], [-0.38 * Math.cos(t * 1.3), 1.55 + bob]], c); ctx.restore(); },
+  server: (ctx, o, u, col, night, k) => { const t = T(o); k.rr(0, 0, 1.0, 2.2, 0.06, '#2a2d36'); for (let i = 0; i < 8; i++) { const y = 0.22 + i * 0.24; k.r(0, y, 0.86, 0.18, '#3b4150'); for (let j = 0; j < 3; j++) { const on = Math.sin(t * (3 + j * 2) + i * 1.7 + j + PH(o)) > -0.2; k.r(-0.3 + j * 0.1, y + 0.065, 0.05, 0.05, on ? (j === 2 ? '#e8453c' : col(o.c, '#46e08a')) : '#1b1b22'); } k.r(0.2, y + 0.07, 0.4, 0.04, '#16171d'); } },
+  icecream: (ctx, o, u, col, night, k) => { const c = col(o.c, '#f7c6d9'), c2 = col(o.c2, '#ffffff'); k.r(0, 0.45, 2.0, 1.0, c); k.r(0, 1.45, 2.1, 0.1, c2); for (const s of [-1, 1]) k.e(s * 0.8, 0.35, 0.35, 0.35, '#2a2d36'); k.r(0, 1.5, 0.07, 1.6, '#f4f4f4'); k.p([[-1.3, 3.0], [1.3, 3.0], [0, 3.5]], c2); k.p([[-0.7, 3.0], [0.7, 3.0], [0, 3.5]], col(o.c3, '#e8453c')); k.p([[0.35, 1.75], [0.65, 1.75], [0.5, 1.3]], '#d9a95a'); k.e(0.5, 1.9, 0.17, 0.15, '#f7a8c8'); },
+  signpost: (ctx, o, u, col, night, k) => { k.r(0, 0, 0.14, 3.0, '#6b4a2c'); for (const [y, c, w, d] of [[2.55, col(o.c, '#c9a064'), 1.7, 1], [2.05, col(o.c2, '#d9b87a'), 1.5, -1], [1.55, '#b8905a', 1.6, 1]]) { k.r(0.15 * d, y, w, 0.36, c); k.p([[0.15 * d + d * w / 2, y - 0.0], [0.15 * d + d * (w / 2 + 0.3), y + 0.18], [0.15 * d + d * w / 2, y + 0.36]], c); } },
+  arcade: (ctx, o, u, col, night, k) => { const c = col(o.c, '#3d2b8f'), f = 0.8 + 0.2 * Math.sin(T(o) * 13 + PH(o)) * Math.sin(T(o) * 5.1), sc = ['#46e0ff', '#ff4fd8', '#9dffb0', '#ffd23f'][Math.floor(T(o) * 0.9 + PH(o)) % 4]; k.glow(0, 1.6, 1.8, sc, 0.3 * f); k.rr(0, 0, 0.95, 2.0, 0.08, c); k.r(0, 1.33, 0.7, 0.55, '#0b0b14'); ctx.save(); ctx.globalAlpha *= f; k.r(0, 1.37, 0.62, 0.47, sc); ctx.restore(); k.r(0, 0.95, 0.95, 0.12, sh(c, 0.8)); k.l(-0.2, 1.0, -0.2, 1.3, 0.05, '#e8453c'); k.e(-0.2, 1.4, 0.07, 0.07, '#e8453c'); for (const [i, x] of [0.05, 0.22, 0.38].entries()) k.e(x, 1.0, 0.05, 0.05, ['#ffd23f', '#2f9e6e', '#e86fa4'][i]); k.r(0, 1.9, 0.95, 0.28, sh(c, 1.25)); },
+});

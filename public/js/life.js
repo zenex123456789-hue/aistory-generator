@@ -25,16 +25,16 @@ export const AUTO = {
   cloud: { drift: 0.8, span: 110 }, birds: { drift: 4, span: 60 }, plane: { drift: 9, span: 90, face: true },
   balloon: { drift: 0.6, span: 80, bob: 0.35 }, ufo: { wander: [4, 1.2, 1], bob: 0.2 }, helicopter: { wander: [3, 0.4, 1], bob: 0.12 },
   bus: { drift: 5, span: 50, face: true, bob: 0.025 }, car: null, train: { drift: 7, span: 60, face: true }, bike: { drift: 2.6, span: 30, face: true, bob: 0.03 },
-  person: { drift: 1.1, span: 24, face: true, bob: 0.05 }, dog: { drift: 1.9, span: 22, face: true, bob: 0.05 }, cow: { wander: [0.5, 0, 0.3], bob: 0.02 },
+  person: { drift: 1.1, span: 24, face: true, bob: 0.05 }, jogger: { drift: 1.9, span: 40, face: true, bob: 0.07 }, kid: { wander: [2.6, 0, 1.4], bob: 0.1 }, dog: { drift: 1.9, span: 22, face: true, bob: 0.05 }, cow: { wander: [0.5, 0, 0.3], bob: 0.02 },
   boat: { bob: 0.14 }, fish: { drift: 2.4, span: 14, face: true, bob: 0.12 },
   butterfly: { wander: [2.6, 0.8, 1.8] }, firefly: { wander: [2.2, 1.0, 1.6] },
   leaf: { fall: 1.2, span: 12, lat: 1.0, tumble: 1 }, snow: { fall: 1.0, span: 14, lat: 0.5, tumble: 0 },
   bubble: { rise: 1.0, span: 6, lat: 0.4 }, ember: { rise: 2.2, span: 5, fade: 1, grow: 0.3, lat: 0.5 }, smoke: { rise: 0.9, span: 6, fade: 0.55, grow: 2.2, lat: 0.5 },
-  rocket: { bob: 0.05 },
+  rocket: { bob: 0.05 }, scarecrow: { sway: 0.03 }, robot: { bob: 0.04 }, umbrella: { sway: 0.015 }, signpost: { sway: 0.01 },
 };
 // objects whose drawing code uses the clock itself (spinning blades, blinking lights, waving cloth, water shine...)
 export const TIMED = new Set(['windmill', 'ferris', 'lighthouse', 'trafficlight', 'fountain', 'campfire', 'torch', 'tv', 'neon', 'spotlight', 'water', 'pond',
-  'flag', 'rainbow', 'aurora', 'volcano', 'helicopter', 'ufo', 'birds', 'butterfly', 'firefly', 'rocket', 'stage', 'person', 'dog', 'bus', 'bike', 'lantern', 'banner', 'billboard', 'vending']);
+  'flag', 'rainbow', 'aurora', 'volcano', 'helicopter', 'ufo', 'birds', 'butterfly', 'firefly', 'rocket', 'stage', 'wallclock', 'fireplace', 'swing', 'pool', 'portal', 'hologram', 'server', 'arcade', 'person', 'stander', 'sitter', 'chatters', 'jogger', 'kid', 'huddle', 'dog', 'bus', 'bike', 'lantern', 'banner', 'billboard', 'vending']);
 // small things that may float in front of the characters, and flying things that live in the sky (no "keep the middle clear" rule)
 export const FLOATERS = new Set(['butterfly', 'firefly', 'leaf', 'snow', 'ember']);
 export const SKYLIFE = new Set(['birds', 'plane', 'balloon', 'ufo', 'rainbow', 'aurora', 'helicopter']);
@@ -50,15 +50,16 @@ const TAU = Math.PI * 2;
 
 /** Motion of one object at time t (seconds). Offsets are in world units; rot is radians. */
 export function lifeAt(o, t) {
-  const L = { dx: 0, dy: 0, dz: 0, rot: 0, roll: 0, alpha: 1, grow: 1, face: 0, flip: false };
+  const L = { dx: 0, dy: 0, dz: 0, rot: 0, roll: 0, alpha: 1, grow: 1, face: 0, faceZ: 0, flip: false };
   const P = o.prof; if (!P) return L;
   const sp = o.speed || 1, ph = o.ph || 0, p01 = o.p01 ?? ph / TAU;   // p01: where in its loop it starts
   if (P.sway) L.rot = P.sway * (Math.sin(t * 1.5 * sp + ph) + 0.45 * Math.sin(t * 0.7 * sp + ph * 2.3));
   if (P.bob) { L.dy += P.bob * Math.sin(t * 1.7 * sp + ph); L.roll += P.bob * 0.25 * Math.sin(t * 1.3 * sp + ph * 1.7); }
   if (P.drift) {
     const span = o.span || P.span || 60, dir = o.dir || 1;
-    L.dx = wrap(t * P.drift * sp * dir + p01 * span, span) - span / 2;
-    if (P.face) { L.face = dir; L.flip = dir < 0; }
+    const d = wrap(t * P.drift * sp * dir + p01 * span, span) - span / 2;
+    if (o.axis === 'z') { L.dz = d; if (P.face) L.faceZ = dir; }   // walking towards (dir 1) or away from (dir -1) the camera
+    else { L.dx = d; if (P.face) { L.face = dir; L.flip = dir < 0; } }
   }
   if (P.wander) {
     const w = P.wander;

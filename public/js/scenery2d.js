@@ -4,6 +4,7 @@ import { expandScenery, DEFAULT_Y } from './design.js';
 import { COSMIC_SIZE, cosmicSprite, starCanvas } from './cosmic.js';
 import { drawAsset } from './assets2d.js';
 import { lifeAt, isLive, SKYLIFE } from './life.js';
+import { floorPlan, paintFloor2d } from './floors.js';
 const COSMIC = new Set(['blackhole', 'planet', 'nebula']);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -98,8 +99,8 @@ function drawObject(ctx, o, u, T, night, haze) {
 }
 
 // how far an object reaches sideways (in world units at scale 1); used to skip ones that are off screen
-const REACH = { water: 14, rainbow: 14, aurora: 26, train: 20, bus: 5, bridge: 7, stage: 6, pond: 4, goal: 4, banner: 5, billboard: 4, ferris: 6, volcano: 8, pyramid: 5, barn: 4, igloo: 4, windmill: 4, balloon: 3, plane: 4, birds: 4, helicopter: 5, ufo: 4, build: 14, sofa: 2.5, bed: 2.5, desk: 2.5, table: 2.5, tv: 2, stall: 2.5, spotlight: 8 };
-const GROUND_FLAT = new Set(['water', 'pond']); // lie on the floor: always drawn after the ground
+const REACH = { water: 14, rainbow: 14, aurora: 26, train: 20, bus: 5, bridge: 7, stage: 6, pond: 4, goal: 4, banner: 5, billboard: 4, ferris: 6, volcano: 8, pyramid: 5, barn: 4, igloo: 4, windmill: 4, balloon: 3, plane: 4, birds: 4, helicopter: 5, ufo: 4, build: 14, sofa: 2.5, bed: 2.5, desk: 2.5, table: 2.5, tv: 2, stall: 2.5, spotlight: 8, pool: 5, rug: 2.6, busstop: 3, slide: 3, swing: 2.6, portal: 3, icecream: 3, counter: 2.6, lockers: 2.6, whiteboard: 2.4, barrier: 1.8, signpost: 2.6, piano: 2.2, fireplace: 2.2, haystack: 1.8, chatters: 1.6, huddle: 2.4, sitter: 1.8 };
+const GROUND_FLAT = new Set(['water', 'pond', 'pool', 'rug']); // lie on the floor: always drawn after the ground
 
 /**
  * Paint the whole custom background. c = camera info from Renderer2D (W, H, ppu, gy, x, t, pal, time).
@@ -132,9 +133,9 @@ export function drawCustomScenery(ctx, c, sc, fixedLook, only) {
 
   const paintObjects = (list) => {
     for (const o of list) {
-      let { ps, sx, base } = proj(o);
-      if (COSMIC.has(o.type)) sx = W / 2 + (sx - W / 2) * 0.66; // flat 2D spreads far things 1.5x wider than the 3D camera does
       const L = isLive(o) ? lifeAt(o, c.t) : null;              // ambient life: sway, drift, fall, rise...
+      let { ps, sx, base } = proj(L && L.dz ? { ...o, z: Math.min(o.z + L.dz, 4) } : o);   // walking towards / away from the camera changes the depth
+      if (COSMIC.has(o.type)) sx = W / 2 + (sx - W / 2) * 0.66; // flat 2D spreads far things 1.5x wider than the 3D camera does
       if (L) sx += L.dx * p * ps;
       const u = p * ps * o.s * (L ? L.grow : 1), extent = (COSMIC.has(o.type) ? COSMIC_SIZE[o.type] * 0.5 * (1 + (o.grow || 0) * (c.t || 0)) : o.type === 'mountain' ? 8 : o.type === 'castle' || o.type === 'building' ? 6 : (REACH[o.type] || 3.4)) * u;
       if (sx + extent < 0 || sx - extent > W) continue;
@@ -158,13 +159,15 @@ export function drawCustomScenery(ctx, c, sc, fixedLook, only) {
   paintObjects(farObjs);
 
   if (!only) {
-  const gcol = T(sc.ground.color), g2 = T(sc.ground.color2 || shade2(sc.ground.color, 0.82));
+  const plan = floorPlan(sc.ground.kind, sc.ground.color, sc.ground.color2, { room, light: sc.light, verge: sc.ground.verge, zFar: -160 });
+  const gcol = T(plan ? plan.base : sc.ground.color), g2 = T(sc.ground.color2 || shade2(sc.ground.color, 0.82));
   if (room) {
     box(ctx, 0, 0, W, hz, T(sc.room.wall)); box(ctx, 0, hz - p * 0.28, W, p * 0.28, shade2(T(sc.room.wall), 0.9));
   }
   if (!space) { const gg2 = ctx.createLinearGradient(0, hz, 0, H); gg2.addColorStop(0, mixHex(gcol, hazeCol, room ? 0 : 0.35)); gg2.addColorStop(0.4, gcol); gg2.addColorStop(1, shade2(gcol, 0.9));
   ctx.fillStyle = gg2; ctx.fillRect(0, hz, W, H - hz); }
-  if (sc.ground.kind === 'checker') {
+  if (plan) paintFloor2d(ctx, plan, { W, H, p, hz, gy, K, x: c.x }, T, (col, z) => { const k = room ? 0 : clamp(-z / 190, 0, 0.55); return k > 0.02 ? mixHex(col, hazeCol, k) : col; });
+  else if (sc.ground.kind === 'checker') {
     const step = 1.5, zs = [];
     for (let z = 6; z > -30; z -= step) zs.push(z);
     for (let z = -30; z > -160; z -= 6) zs.push(z);

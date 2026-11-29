@@ -2,6 +2,7 @@
 import { Stack } from './gl3d.js';
 import { drawExtra } from './chars3d.js';
 import { drawCosmicTexture } from './cosmic.js';
+import { paintFloorTexture } from './floors.js';
 
 const S = new Stack();
 
@@ -25,6 +26,7 @@ const TEX = {
       c.fillRect(i * s + 3, j * s + 3, s - 6, s - 6);
     }
   }, true),
+  floor: (g, pat, c1, c2) => g.texture(`floor:${pat}:${c1}:${c2}`, 256, 256, (c, w, h) => paintFloorTexture(c, w, h, pat, c1, c2 || c1), true),
   windowsDay: g => g.texture('windowsDay', 256, 256, (c, w, h) => winTex(c, w, h, false)),
   windowsLit: g => g.texture('windowsLit', 256, 256, (c, w, h) => winTex(c, w, h, true)),
   checker: (g, c1, c2) => g.texture(`checker:${c1}:${c2}`, 128, 128, (c, w, h) => {
@@ -327,6 +329,7 @@ function drawItem(g, it, t) {
     let tex;
     if (it.tex === 'sign') tex = TEX.sign(g, it.text, it.bg, it.fg);
     else if (it.tex === 'checker') tex = TEX.checker(g, it.c1, it.c2);
+    else if (it.tex === 'floor') tex = TEX.floor(g, it.pat, it.c1, it.c2);
     else if (it.tex === 'cosmic') tex = TEX.cosmic(g, it.kind, it.c1, it.c2, it.seed || 0);
     else if (it.tex === 'aurora') tex = TEX.aurora(g, it.c1, it.c2, it.seed || 0);
     else tex = TEX[it.tex](g);

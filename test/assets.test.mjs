@@ -94,8 +94,65 @@ for (const place of ['street', 'court', 'park', 'desert', 'city']) for (const ti
   const am = ambientScenery(place, time);
   ok(am && am.objects.length >= 1 && am.objects.some((o) => o.type === 'cloud' || o.type === 'plane' || o.type === 'firefly'), `${place} at ${time} has ambient life`);
 }
-ok(ambientScenery('cafe', 'day') === null && ambientScenery('room', 'night') === null, 'indoor places have no ambient life');
+ok(ambientScenery('room', 'night') === null, 'a bedroom has no ambient life');
+ok(ambientScenery('cafe', 'day').objects.every((o) => !['cloud', 'birds'].includes(o.type)) && ambientScenery('cafe', 'day').objects.some((o) => o.type === 'person'), 'the cafe has people but no sky');
+// background people
+for (const place of ['street', 'city', 'park', 'court', 'cafe']) for (const mode of ['3d', '2d']) {
+  const pe = ambientScenery(place, 'day', mode, 'people');
+  ok(pe && pe.objects.some((o) => ['person', 'stander', 'chatters', 'huddle'].includes(o.type)), `${place} has background people in ${mode}`);
+}
+ok(ambientScenery('desert', 'day', '3d', 'people') === null, 'a desert has no crowd');
+ok(ambientScenery('street', 'day', '3d', 'sky').objects.every((o) => !['person', 'stander'].includes(o.type)), 'the sky layer holds no people');
 ok(ambientScenery('park', 'day').objects.some((o) => o.type === 'butterfly') && ambientScenery('park', 'night').objects.some((o) => o.type === 'firefly'), 'the park has butterflies by day and fireflies by night');
 ok(ambientScenery('park', 'day') === ambientScenery('park', 'day'), 'ambient scenery is cached');
 
+
+// --- floors and crowds
+import { floorPlan, FLOOR_KINDS, FLOOR_DEFAULTS } from '../public/js/floors.js';
+import { autoLevel, crowdEntries } from '../public/js/crowd.js';
+for (const k of FLOOR_KINDS) {
+  const plan = floorPlan(k, FLOOR_DEFAULTS[k][0], FLOOR_DEFAULTS[k][1], {});
+  ok(plan && plan.rects.length >= 1 && plan.rects.every((r) => r.z0 > r.z1 && r.x1 > r.x0 && /^#[0-9a-f]{6}$/.test(r.c)), `floor "${k}" builds a valid plan`);
+  const g = sanitizeScenery({ ground: { kind: k }, objects: [] }, lib);
+  ok(g.ground.kind === k && g.ground.color === FLOOR_DEFAULTS[k][0], `floor "${k}" survives the sanitizer with its own colours`);
+}
+ok(floorPlan('plain', '#7ec850', null) === null && floorPlan('checker', '#7ec850', null) === null && floorPlan('none', '#000000', null) === null, 'plain, checker and space have no floor plan');
+ok(floorPlan('sidewalk', '#cbc7bc', null).standH > 0.1 && floorPlan('road', '#4a4d55', null).rects.some((r) => r.pat === 'solid' && r.h > 0.04), 'sidewalks are raised and roads have lane markings');
+const lvl = (o) => autoLevel(sanitizeScenery(o, lib));
+ok(lvl({ ground: { kind: 'sidewalk' }, objects: [] }) === 'some' && lvl({ ground: { kind: 'none' }, objects: [] }) === 'none', 'streets get people, space gets none');
+ok(lvl({ room: { wall: '#ffffff' }, ground: { kind: 'wood' }, objects: [{ type: 'sofa' }] }) === 'none', 'a room is empty unless asked');
+ok(lvl({ ground: { kind: 'plain' }, objects: [{ type: 'tree', count: 3 }] }) === 'none' && lvl({ ground: { kind: 'plain' }, objects: [{ type: 'house' }, { type: 'house', x: 9 }, { type: 'lamp' }] }) === 'few', 'a wild place stays empty, a town with houses gets a few people');
+ok(lvl({ light: 'night', ground: { kind: 'cobble' }, objects: [] }) === 'few', 'it is quieter at night');
+const busy = sanitizeScenery({ crowd: 'packed', ground: { kind: 'pavement' }, objects: [] }, lib), none = sanitizeScenery({ crowd: 'none', ground: { kind: 'road' }, objects: [] }, lib);
+ok(busy.crowd === 'packed' && crowdEntries(busy).reduce((a, e) => a + e.count, 0) > 25 && crowdEntries(none).length === 0, 'the AI can set how busy a place is');
+const walk = expandScenery(busy).filter((o) => o.type === 'person');
+ok(walk.length > 5 && walk.some((o) => o.dir === 1) && walk.some((o) => o.dir === -1) && new Set(walk.map((o) => o.v.toFixed(3))).size === walk.length, 'background walkers go both ways and each looks different');
+const zw = sanitizeScenery({ ground: { kind: 'plain' }, objects: [{ type: 'person', count: 3, xr: [-2, 2], zr: [-20, -18], axis: 'z' }] }, lib);
+ok(zw.objects[0].axis === 'z' && lifeAt({ ...expandScenery(zw)[0], t: 1 }, 1).dz !== 0, 'people can walk towards or away from the camera');
+// --- ready-made places
+import { PLACE_IDS, PLACE_DEFS, placeScenery, isPlace } from '../public/js/places.js';
+ok(PLACE_IDS.length >= 30 && new Set(PLACE_IDS).size === PLACE_IDS.length, '30+ ready-made places and no duplicates');
+ok(JSON.stringify(lib.settings) === JSON.stringify(['street', 'court', 'cafe', 'park', 'desert', 'city', 'room', ...PLACE_IDS]), 'library.json lists every place (run npm run sync:library)');
+ok(PLACE_IDS.every((id) => !['street', 'court', 'cafe', 'park', 'desert', 'city', 'room'].includes(id)), 'places never shadow the original built-in sets');
+ok(placeScenery('street', 'day') === null && placeScenery('nonsense', 'day') === null && !isPlace('constructor') && placeScenery('constructor', 'day') === null, 'original sets and unknown names are not places');
+for (const id of PLACE_IDS) for (const t of ['day', 'sunset', 'night']) {
+  const sc = placeScenery(id, t), raw = PLACE_DEFS[id](t);
+  ok(sc && sc.name && sc.objects.length === raw.objects.length, `place "${id}" (${t}) keeps all ${raw.objects.length} of its objects`);
+  ok(sc.ground.kind === 'none' || FLOOR_KINDS.includes(sc.ground.kind) || ['plain', 'checker'].includes(sc.ground.kind), `place "${id}" has a real floor`);
+  ok(placeScenery(id, t) === sc, `place "${id}" (${t}) is built once and shared`);
+  if (t === 'day') {
+    const inst = expandScenery(sc);
+    ok(inst.length >= 8 && inst.length <= 400 && inst.every((o) => Number.isFinite(o.x) && Number.isFinite(o.z) && Number.isFinite(o.s)), `place "${id}" expands to a sensible number of instances (${inst.length})`);
+    ok(sc.light === (raw.light || 'day'), `place "${id}" takes the time of day`);
+  }
+}
+ok(['kitchen', 'bedroom', 'classroom', 'library', 'gym', 'mall', 'subway', 'hospital', 'office', 'lab', 'arcade', 'museum', 'concert', 'garage'].every((id) => placeScenery(id, 'day').room), 'indoor places have walls');
+ok(['beach', 'forest', 'snow', 'farm', 'carnival', 'suburb'].every((id) => !placeScenery(id, 'day').room), 'outdoor places have no walls');
+ok(placeScenery('space', 'day').ground.kind === 'none' && placeScenery('space', 'day').light === 'night', 'space has no floor and is always night');
+ok(placeScenery('beach', 'night').light === 'night' && placeScenery('beach', 'night').sky[0] !== placeScenery('beach', 'day').sky[0], 'a place looks different at night');
+const crowdOf = (id) => crowdEntries(placeScenery(id, 'day')).reduce((a, e) => a + e.count, 0);
+ok(crowdOf('concert') > 20 && crowdOf('carnival') > 20 && crowdOf('bedroom') === 0 && crowdOf('forest') === 0 && crowdOf('mall') >= 10 && crowdOf('beach') >= 3, 'each place has the right number of background people');
+ok(placeScenery('kitchen', 'day').objects.every((o) => Math.abs(o.x) < 10), 'indoor furniture is pulled in where the camera sees it');
+const sanitized = sanitizeScript({ title: 'T', cast: [{ id: 'a', name: 'A' }], scenes: [{ text: 'hello there', setting: 'beach', time: 'night', chars: [{ id: 'a' }] }, { text: 'and here', setting: 'kitchen', chars: [{ id: 'a' }] }, { text: 'nowhere', setting: 'atlantis', chars: [{ id: 'a' }] }] }, lib, '');
+ok(sanitized.scenes[0].setting === 'beach' && sanitized.scenes[1].setting === 'kitchen' && sanitized.scenes[2].setting === 'street', 'scripts may use the new places; unknown ones fall back to the street');
 console.log(`assets: ${n} checks passed`);

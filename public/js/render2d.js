@@ -2,6 +2,7 @@
 import { pose, MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
 import { rng } from './sets3d.js';
 import { drawCustomScenery, shade2 } from './scenery2d.js';
+import { placeScenery } from './places.js';
 import { ambientScenery } from './ambient.js';
 import { propParts2d } from './props.js';
 
@@ -27,7 +28,7 @@ export class Renderer2D {
   render(scene, cast, t, dur, style) {
     const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height;
     const fixedLook = !!(style && style.look && style.look !== 'auto') && !(scene.scenery && scene.scenery.ground && scene.scenery.ground.kind === 'none');
-    const sc = scene.scenery || null;
+    const sc = scene.scenery || placeScenery(scene.setting || 'street', fixedLook ? style.look : (scene.time || 'day'));   // ready-made places (beach, kitchen...) are scenery descriptions too
     const time = fixedLook ? style.look : (sc ? sc.light : (scene.time || 'day'));
     const pal = PAL[time] || PAL.day;
     const shot = SHOT[scene.shot] || SHOT.medium;
@@ -67,7 +68,12 @@ export class Renderer2D {
     const cam = { W, H, ppu, gy, x: camX, t, pal, time };
 
     if (sc) drawCustomScenery(ctx, cam, sc, fixedLook);
-    else { this.sky(ctx, cam); const am = ambientScenery(scene.setting || 'street', time); if (am) drawCustomScenery(ctx, cam, am, false, true); this.scenery(ctx, cam, scene.setting || 'street'); }
+    else {
+      this.sky(ctx, cam); const set0 = scene.setting || 'street';
+      const am = ambientScenery(set0, time, '2d', 'sky'); if (am) drawCustomScenery(ctx, cam, am, false, true);
+      this.scenery(ctx, cam, set0);
+      const pe = ambientScenery(set0, time, '2d', 'people'); if (pe) drawCustomScenery(ctx, cam, pe, false, true);   // background people go on top of the ground
+    }
     if (scene.crowd) this.crowd(ctx, cam, scene.setting || 'street');
     // characters back-to-front
     placed.sort((a, b) => b.depth - a.depth);

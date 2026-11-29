@@ -3,6 +3,7 @@ import { GL3D } from './gl3d.js';
 import { drawCharacter, drawBench } from './chars3d.js';
 import { getSet, drawSet, drawCrowd } from './sets3d.js';
 import { getCustomSet } from './scenery3d.js';
+import { placeScenery } from './places.js';
 import { ambientScenery } from './ambient.js';
 import { MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
 
@@ -93,7 +94,8 @@ export class Renderer3D {
   render(scene, cast, t, dur, style) {
     const g = this.g, [w, h] = g.size;
     const setName = scene.setting || 'street';
-    const sc = scene.scenery || null;
+    const own = scene.scenery || null, wantLook = style && style.look && style.look !== 'auto' && !(own && own.ground && own.ground.kind === 'none');
+    const sc = own || placeScenery(setName, wantLook ? style.look : (scene.time || 'day'));   // ready-made places (beach, kitchen...) are scenery descriptions too
     const space = !!(sc && sc.ground && sc.ground.kind === 'none');   // open space keeps its own black sky whatever light the style forces
     const fixedLook = !space && style && style.look && style.look !== 'auto';
     const time = fixedLook ? style.look : (sc ? sc.light : (scene.time || 'day'));

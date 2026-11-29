@@ -19,10 +19,10 @@
   "vignette": {"kind": "over", "desc": "dark (or coloured) edges", "params": {"amount": [0, 1, 0.6], "color": "#000000"}},
   "flash": {"kind": "over", "desc": "full-screen flash of colour", "params": {"color": "#ffffff"}},
   "fade": {"kind": "over", "desc": "fade to a colour", "params": {"color": "#000000"}},
-  "bars": {"kind": "over", "desc": "cinematic letterbox bars", "params": {"size": [0, 0.25, 0.1], "color": "#000000"}},
+  "bars": {"kind": "over", "desc": "cinematic letterbox bars (size up to 0.5 closes like eyelids: a blink)", "params": {"size": [0, 0.5, 0.1], "color": "#000000"}},
   "scanlines": {"kind": "over", "desc": "TV / hologram scanlines", "params": {"gap": [2, 16, 4], "alpha": [0, 1, 0.25]}},
   "lines": {"kind": "over", "desc": "streak lines: speed lines, rain, or radial hyperspace streaks", "params": {"style": ["speed", "radial", "burst"], "dir": [0, 360, 180], "count": [5, 200, 60], "len": [0.05, 1, 0.4], "width": [0.5, 8, 2], "speed": [0, 5, 1.5]}},
-  "particles": {"kind": "over", "desc": "many small moving specks from x,y: sparks, dust, embers, snow, confetti, magic", "params": {"n": [1, 200, 60], "shape": ["dot", "spark", "streak", "ring", "square", "star", "glyph"], "motion": ["out", "in", "up", "down", "swirl", "drift", "burst"], "size": [1, 40, 6], "speed": [0, 2, 0.5], "life": [0.2, 6, 1.5], "spread": [0, 1, 0.4], "glow": [0, 1, 0.6]}},
+  "particles": {"kind": "over", "desc": "many small moving specks from x,y: sparks, dust, embers, snow, confetti, magic, hearts, petals, leaves, bubbles, music notes. motion sway = falling side to side (leaves, petals, ash); wind = blown across the picture along dir (0 right, 90 down, 180 left)", "params": {"n": [1, 200, 60], "shape": ["dot", "spark", "streak", "ring", "square", "star", "glyph", "heart", "petal", "leaf", "bubble", "diamond", "note"], "motion": ["out", "in", "up", "down", "swirl", "drift", "burst", "sway", "wind"], "size": [1, 40, 6], "speed": [0, 2, 0.5], "life": [0.2, 6, 1.5], "spread": [0, 1, 0.4], "glow": [0, 1, 0.6], "dir": [0, 360, 0]}},
   "rings": {"kind": "over", "desc": "expanding / collapsing / pulsing circles at x,y", "params": {"n": [1, 8, 3], "r": [0.05, 1.2, 0.6], "width": [0.5, 30, 4], "style": ["out", "in", "pulse"]}},
   "beam": {"kind": "over", "desc": "glowing energy beam from x,y to x2,y2", "params": {"x2": [-0.2, 1.2, 0.9], "y2": [-0.2, 1.2, 0.5], "width": [1, 80, 14], "flicker": [0, 1, 0.3], "color": "#7ad7ff", "color2": "#2a6bff"}},
   "bolts": {"kind": "over", "desc": "lightning from x,y to x2,y2", "params": {"x2": [-0.2, 1.2, 0.5], "y2": [-0.2, 1.2, 0.8], "n": [1, 8, 3], "spread": [0, 1, 0.3], "width": [0.5, 10, 2.5], "color": "#cfe8ff", "color2": "#7aa8ff"}},
@@ -33,7 +33,24 @@
   "code": {"kind": "over", "desc": "falling code rain", "params": {"size": [8, 40, 16], "speed": [0.2, 5, 1.5], "color": "#37ff6a"}},
   "text": {"kind": "over", "desc": "big on-screen words", "params": {"text": "str:30", "size": [0.02, 0.3, 0.1], "font": ["sans", "serif", "mono", "impact"], "anim": ["pop", "none", "type", "glitch", "shake"]}},
   "vortex": {"kind": "over", "desc": "light streaks rushing out of a dark centre (falling into a black hole)", "params": {"inner": [0.05, 0.5, 0.2], "color": "#ffc27a"}},
-  "magic": {"kind": "over", "desc": "rotating magic circle at x,y (tilt 1 = lying flat on the ground)", "params": {"r": [0.05, 0.8, 0.3], "tilt": [0, 1, 0], "n": [3, 12, 6], "color": "#b48cff", "color2": "#ffe27a"}}
+  "magic": {"kind": "over", "desc": "rotating magic circle at x,y (tilt 1 = lying flat on the ground)", "params": {"r": [0.05, 0.8, 0.3], "tilt": [0, 1, 0], "n": [3, 12, 6], "color": "#b48cff", "color2": "#ffe27a"}},
+  "ripple": {"kind": "post", "desc": "water ripples: concentric bands swelling around x,y (underwater, a drop, reality rippling)", "params": {"amp": [0, 1, 0.5], "freq": [1, 12, 5], "speed": [0, 12, 4]}},
+  "duotone": {"kind": "post", "desc": "two-colour print look: darks become color, lights become color2 (sepia, neon posters, sunsets)", "params": {"amount": [0, 1, 1], "color": "#1b1040", "color2": "#ffd9a0"}},
+  "tiltshift": {"kind": "post", "desc": "miniature-world look: a sharp band at y, blurred above and below", "params": {"amount": [0, 1, 0.8], "focus": [0.05, 0.8, 0.25]}},
+  "zoomblur": {"kind": "post", "desc": "radial speed blur streaming out of x,y", "params": {"amount": [0, 1.5, 0.6]}},
+  "tilt": {"kind": "post", "desc": "tilt the camera (dutch angle, deg) or let it spin (spin = degrees per second)", "params": {"deg": [-45, 45, 8], "spin": [-360, 360, 0]}},
+  "grain": {"kind": "over", "desc": "film grain, TV static or colour noise", "params": {"amount": [0, 1, 0.18], "size": [1, 6, 2], "style": ["film", "static", "color"]}},
+  "fog": {"kind": "over", "desc": "drifting banks of mist around height y", "params": {"density": [0, 1, 0.6], "speed": [0, 5, 1], "color": "#cfd8e6", "y": [0, 1, 0.7]}},
+  "godrays": {"kind": "over", "desc": "shafts of light fanning out from x,y (a window, the sun, a spotlight)", "params": {"x": [0, 1, 0.15], "y": [0, 1, 0], "n": [3, 24, 9], "spread": [0.05, 1, 0.3], "len": [0.3, 2, 1], "color": "#fff3c0"}},
+  "lensflare": {"kind": "over", "desc": "a bright light at x,y with a streak and ghost hexagons across the picture (sun glare)", "params": {"x": [0, 1, 0.8], "y": [0, 1, 0.15], "size": [0.05, 1, 0.25], "color": "#fff0c0", "color2": "#7ad7ff"}},
+  "spotlight": {"kind": "over", "desc": "everything dark except a circle of light at x,y", "params": {"r": [0.05, 1, 0.28], "amount": [0, 1, 0.9], "sway": [0, 1, 0.2], "color": "#000000"}},
+  "aurora": {"kind": "over", "desc": "northern lights: curtains of green and violet light rippling across the sky", "params": {"y": [0, 1, 0.2], "color": "#3dffa0", "color2": "#8a5cff"}},
+  "fireworks": {"kind": "over", "desc": "rockets rising and bursting into falling sparks, one after another", "params": {"n": [1, 6, 3], "count": [10, 120, 48], "size": [1, 12, 4], "r": [0.1, 0.7, 0.26], "speed": [0.2, 4, 1], "color": "#ff5a8a", "color2": "#ffd23f"}},
+  "rays": {"kind": "over", "desc": "a rotating sunburst of rays from x,y (anime focus, divine light, power-up)", "params": {"n": [4, 48, 16], "spin": [-2, 2, 0.12], "color": "#fff1b0", "color2": "#ffb347"}},
+  "leak": {"kind": "over", "desc": "warm film light leaks drifting across the picture", "params": {"color": "#ff8a3d", "color2": "#ff4fa0"}},
+  "camcorder": {"kind": "over", "desc": "found-footage viewfinder: corner brackets, blinking dot, running timecode (text = the label, default REC)", "params": {"text": "str:12", "color": "#ff2a2a"}},
+  "hazard": {"kind": "over", "desc": "yellow and black warning-tape bars along the top and bottom", "params": {"size": [0.01, 0.15, 0.04], "speed": [0, 5, 1], "color": "#ffd21a"}},
+  "halftone": {"kind": "over", "desc": "comic-book dots that grow towards the edges (or the centre)", "params": {"size": [6, 40, 14], "style": ["edge", "center", "all"], "color": "#000000"}}
  },
  "presets": {
   "speedlines": {"desc": "manga speed lines streaming past (set dir 180 for a runner going right, 0 for left)", "sfx": "whoosh", "layers": [
@@ -306,6 +323,332 @@
    {"type": "tint", "color": "#7a3cff", "amount": 0.25, "mode": "overlay"},
    {"type": "scanlines", "alpha": 0.15},
    {"type": "bloom", "amount": 0.4}
+  ]},
+ "underwater": {"desc": "below the surface: rippling picture, blue tint, light shafts and rising bubbles", "sfx": "none", "layers": [
+   {"type": "ripple", "amp": 0.45, "freq": 4, "speed": 3},
+   {"type": "tint", "color": "#1f7fb8", "amount": 0.45, "mode": "multiply"},
+   {"type": "godrays", "x": 0.3, "y": 0, "n": 7, "color": "#bfe8ff"},
+   {"type": "particles", "y": 1, "motion": "up", "shape": "bubble", "n": 28, "size": 9, "speed": 0.35, "life": 3, "spread": 1, "glow": 0, "color": "#d8f4ff"},
+   {"type": "vignette", "amount": 0.45, "color": "#001a2e"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+ "water-drop": {"desc": "a drop hits water: rippling bands and expanding rings from x,y", "sfx": "none", "layers": [
+   {"type": "ripple", "amp": 0.9, "freq": 6, "speed": 7, "ramp": "burst", "end": 0.8},
+   {"type": "rings", "style": "out", "n": 3, "r": 0.7, "width": 3, "color": "#cfefff", "color2": "#7ad7ff", "end": 0.8}
+  ]},
+ "fireworks": {"desc": "fireworks rockets bursting over the picture", "sfx": "boom", "layers": [
+   {"type": "fireworks", "n": 3},
+   {"type": "vignette", "amount": 0.35},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+ "golden-hour": {"desc": "warm sunset glow: light shafts, drifting light leaks and a golden wash", "sfx": "none", "layers": [
+   {"type": "godrays", "x": 0.85, "y": 0, "n": 8, "color": "#ffd9a0"},
+   {"type": "leak", "color": "#ffb347", "color2": "#ff7a4f"},
+   {"type": "tint", "color": "#ffb060", "amount": 0.15, "mode": "wash"},
+   {"type": "bloom", "amount": 0.4},
+   {"type": "vignette", "amount": 0.3}
+  ]},
+ "fog": {"desc": "drifting mist", "sfx": "none", "layers": [
+   {"type": "fog", "density": 0.65},
+   {"type": "tint", "color": "#b8c4d6", "amount": 0.1, "mode": "wash"}
+  ]},
+ "horror-fog": {"desc": "thick eerie green fog, dark edges and film grain", "sfx": "rumble", "layers": [
+   {"type": "tint", "color": "#1a3a2a", "amount": 0.35, "mode": "multiply"},
+   {"type": "fog", "density": 0.85, "speed": 0.6, "color": "#9fb0a0", "y": 0.65},
+   {"type": "vignette", "amount": 0.75},
+   {"type": "grain", "amount": 0.22}
+  ]},
+ "stage-spotlight": {"desc": "a spotlight picks out x,y while the rest goes dark, with floating dust", "sfx": "none", "layers": [
+   {"type": "spotlight", "r": 0.3},
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 40, "size": 3, "speed": 0.05, "life": 5, "spread": 0.5, "glow": 0.4, "color": "#fff1c8"}
+  ]},
+ "northern-lights": {"desc": "aurora curtains over a dark starry sky", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#0a1040", "amount": 0.3, "mode": "multiply"},
+   {"type": "aurora", "y": 0.2},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 60, "size": 3, "speed": 0.02, "life": 3, "spread": 1, "glow": 0.8, "color": "#ffffff"},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+ "found-footage": {"desc": "handheld camcorder look: viewfinder, REC dot, timecode, grain, shake and fringing", "sfx": "none", "layers": [
+   {"type": "shake", "amp": 0.12, "rate": 9},
+   {"type": "rgbsplit", "amount": 0.15},
+   {"type": "camcorder"},
+   {"type": "grain", "amount": 0.22},
+   {"type": "glitch", "amount": 0.12},
+   {"type": "vignette", "amount": 0.45}
+  ]},
+ "old-film": {"desc": "aged sepia film with grain, jitter and dark corners", "sfx": "none", "layers": [
+   {"type": "duotone", "color": "#2a1a0c", "color2": "#f0d8a8"},
+   {"type": "shake", "amp": 0.08, "rate": 12},
+   {"type": "grain", "amount": 0.32},
+   {"type": "vignette", "amount": 0.55}
+  ]},
+ "sepia": {"desc": "warm brown-toned photograph look", "sfx": "none", "layers": [
+   {"type": "duotone", "color": "#2a1a0c", "color2": "#f0d8a8"},
+   {"type": "vignette", "amount": 0.3}
+  ]},
+ "noir": {"desc": "black-and-white film noir: no colour, heavy shadows, grain", "sfx": "none", "layers": [
+   {"type": "gray", "amount": 1},
+   {"type": "vignette", "amount": 0.7},
+   {"type": "grain", "amount": 0.25},
+   {"type": "bloom", "amount": 0.2}
+  ]},
+ "tv-static": {"desc": "TV static and signal loss", "sfx": "glitch", "layers": [
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "glitch", "amount": 0.5},
+   {"type": "grain", "style": "static", "amount": 0.75, "size": 2},
+   {"type": "scanlines", "alpha": 0.25}
+  ]},
+ "cctv": {"desc": "security-camera footage: green-grey picture, scanlines, grain and a camera label", "sfx": "none", "layers": [
+   {"type": "gray", "amount": 0.9},
+   {"type": "tint", "color": "#2aff7a", "amount": 0.35, "mode": "multiply"},
+   {"type": "scanlines", "gap": 3, "alpha": 0.3},
+   {"type": "grain", "amount": 0.25},
+   {"type": "camcorder", "text": "CAM 02", "color": "#ffffff"},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+ "night-vision": {"desc": "green night-vision goggles with grain and a dark circular edge", "sfx": "none", "layers": [
+   {"type": "gray", "amount": 1},
+   {"type": "tint", "color": "#28ff50", "amount": 0.6, "mode": "multiply"},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "grain", "amount": 0.3},
+   {"type": "scanlines", "alpha": 0.15},
+   {"type": "vignette", "amount": 0.75, "color": "#001a00"}
+  ]},
+ "sun-flare": {"desc": "a blinding sun with lens flare in the top corner", "sfx": "none", "layers": [
+   {"type": "lensflare"},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+ "sun-rays": {"desc": "golden shafts of light with floating dust", "sfx": "none", "layers": [
+   {"type": "godrays", "n": 10},
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 60, "size": 3, "speed": 0.05, "life": 5, "spread": 1, "glow": 0.4, "color": "#fff1c8"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+ "falling-leaves": {"desc": "autumn leaves tumbling down", "sfx": "none", "layers": [
+   {"type": "particles", "y": 0, "motion": "sway", "shape": "leaf", "n": 36, "size": 11, "speed": 0.25, "life": 5, "spread": 1, "glow": 0, "color": "#d9772b", "color2": "#8a9a2b"}
+  ]},
+ "cherry-blossom": {"desc": "pink petals drifting down", "sfx": "none", "layers": [
+   {"type": "particles", "y": 0, "motion": "sway", "shape": "petal", "n": 55, "size": 8, "speed": 0.22, "life": 5, "spread": 1, "glow": 0, "color": "#ffb7d1", "color2": "#ffffff"},
+   {"type": "tint", "color": "#ffc2dd", "amount": 0.08, "mode": "wash"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+ "bubbles": {"desc": "soap bubbles floating up", "sfx": "none", "layers": [
+   {"type": "particles", "y": 1, "motion": "up", "shape": "bubble", "n": 26, "size": 15, "speed": 0.3, "life": 4, "spread": 1, "glow": 0, "color": "#bfe9ff"}
+  ]},
+ "love": {"desc": "hearts floating up with a rosy glow", "sfx": "shimmer", "layers": [
+   {"type": "particles", "y": 1, "motion": "up", "shape": "heart", "n": 26, "size": 13, "speed": 0.4, "life": 3, "spread": 1, "glow": 0.4, "color": "#ff4f8a", "color2": "#ff9ac0"},
+   {"type": "tint", "color": "#ff9ac0", "amount": 0.1, "mode": "wash"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+ "music-notes": {"desc": "musical notes floating up", "sfx": "shimmer", "layers": [
+   {"type": "particles", "y": 0.9, "motion": "up", "shape": "note", "n": 16, "size": 10, "speed": 0.3, "life": 3.5, "spread": 0.6, "glow": 0.3, "color": "#ffffff", "color2": "#9ad0ff"}
+  ]},
+ "starry-night": {"desc": "a deep blue night with twinkling stars", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#0a1040", "amount": 0.35, "mode": "multiply"},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 80, "size": 4, "speed": 0.02, "life": 3, "spread": 1, "glow": 0.8, "color": "#ffffff", "color2": "#cfe0ff"},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+ "meteor-shower": {"desc": "shooting stars streaking across a night sky", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#0a1040", "amount": 0.3, "mode": "multiply"},
+   {"type": "lines", "style": "speed", "dir": 35, "count": 14, "len": 0.5, "width": 3, "speed": 1.4, "color": "#ffe0a0"},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 50, "size": 3, "speed": 0.02, "life": 3, "spread": 1, "glow": 0.8},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+ "alarm": {"desc": "red alert: warning tape, red glow and shaking", "sfx": "riser", "layers": [
+   {"type": "shake", "amp": 0.15, "rate": 14},
+   {"type": "tint", "color": "#ff2a2a", "amount": 0.2, "mode": "multiply"},
+   {"type": "hazard"},
+   {"type": "vignette", "amount": 0.75, "color": "#ff0000"}
+  ]},
+ "comic-impact": {"desc": "a comic-book hit: halftone dots, burst lines, flash, shake and a POW", "sfx": "impact", "layers": [
+   {"type": "shake", "end": 0.5, "ramp": "burst", "amp": 0.7, "rate": 26},
+   {"type": "halftone", "style": "edge"},
+   {"type": "lines", "style": "burst", "count": 50, "len": 0.5, "width": 3, "end": 0.6, "color": "#fff1b0"},
+   {"type": "flash", "end": 0.15, "ramp": "burst", "i": 0.6, "color": "#fff1b0"},
+   {"type": "text", "text": "POW!", "y": 0.42, "size": 0.16, "font": "impact", "anim": "pop", "color": "#ffe000", "end": 0.7}
+  ]},
+ "anime-focus": {"desc": "anime focus lines: rotating rays, radial streaks and a speed blur", "sfx": "whoosh", "layers": [
+   {"type": "zoomblur", "amount": 0.6, "ramp": "up"},
+   {"type": "rays", "n": 24, "spin": 0.05},
+   {"type": "lines", "style": "radial", "count": 60, "len": 0.45, "speed": 2},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+ "dutch-angle": {"desc": "a tense tilted camera", "sfx": "none", "layers": [
+   {"type": "tilt", "deg": 10},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+ "speed-blur": {"desc": "zooming speed blur with radial streaks", "sfx": "whoosh", "layers": [
+   {"type": "zoomblur", "amount": 0.9},
+   {"type": "rgbsplit", "amount": 0.3},
+   {"type": "lines", "style": "radial", "count": 60, "len": 0.4, "speed": 2}
+  ]},
+ "dizzy": {"desc": "dizzy and woozy: wobbling, swaying camera, ghost trails and blur", "sfx": "none", "layers": [
+   {"type": "wave", "amp": 0.5, "freq": 4, "speed": 3},
+   {"type": "tilt", "deg": 6, "ramp": "pulse"},
+   {"type": "echo", "count": 3, "dx": 0.01, "alpha": 0.3},
+   {"type": "blur", "amount": 0.35},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+ "drunk": {"desc": "drunk or drowsy double vision with a warm wobble", "sfx": "none", "layers": [
+   {"type": "wave", "amp": 0.35, "freq": 3, "speed": 1.5},
+   {"type": "echo", "count": 3, "dx": 0.015, "dy": 0.005, "alpha": 0.4},
+   {"type": "blur", "amount": 0.3},
+   {"type": "tilt", "deg": 4},
+   {"type": "tint", "color": "#ffd080", "amount": 0.1, "mode": "wash"}
+  ]},
+ "tilt-shift": {"desc": "miniature toy-world look", "sfx": "none", "layers": [
+   {"type": "tiltshift", "amount": 1},
+   {"type": "tint", "color": "#ffd9a0", "amount": 0.06, "mode": "wash"},
+   {"type": "bloom", "amount": 0.2}
+  ]},
+ "heartbeat": {"desc": "pounding heart: red pulsing rings and edges", "sfx": "rumble", "layers": [
+   {"type": "tint", "color": "#ff2a2a", "amount": 0.15, "mode": "overlay"},
+   {"type": "vignette", "amount": 0.7, "color": "#400000"},
+   {"type": "rings", "style": "pulse", "n": 2, "r": 0.5, "width": 4, "color": "#ff3030"},
+   {"type": "shake", "amp": 0.15, "rate": 6}
+  ]},
+ "golden-power": {"desc": "a golden power surge: sunburst rays, rising embers, shake and glow", "sfx": "shimmer", "layers": [
+   {"type": "rays", "n": 20, "spin": 0.1, "y": 0.6},
+   {"type": "orb", "y": 0.6, "r": 0.3, "color": "#ffd23f", "pulse": 0.3, "i": 0.7},
+   {"type": "particles", "y": 0.9, "motion": "up", "shape": "spark", "n": 60, "size": 5, "speed": 0.6, "life": 2, "spread": 0.35, "color": "#ffe27a", "color2": "#ffffff"},
+   {"type": "shake", "amp": 0.35, "rate": 24, "ramp": "up"},
+   {"type": "bloom", "amount": 0.6}
+  ]},
+ "sunburst": {"desc": "a rotating sunburst of rays", "sfx": "none", "layers": [
+   {"type": "rays"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+ "dramatic-reveal": {"desc": "a grand reveal: rays of light, slow push-in, glow and cinematic bars", "sfx": "riser", "layers": [
+   {"type": "zoom", "amount": 0.12, "ramp": "up"},
+   {"type": "bars", "size": 0.09},
+   {"type": "rays", "n": 18, "color": "#ffffff", "color2": "#ffe9a8"},
+   {"type": "bloom", "amount": 0.6, "ramp": "up"},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+ "blizzard": {"desc": "a howling snowstorm: wind-blown snow, mist and a cold tint", "sfx": "rumble", "layers": [
+   {"type": "tint", "color": "#9fb8ff", "amount": 0.15, "mode": "wash"},
+   {"type": "fog", "color": "#dfe8f5", "density": 0.5, "y": 0.5, "speed": 3},
+   {"type": "particles", "motion": "wind", "dir": 160, "shape": "dot", "n": 200, "size": 5, "speed": 0.6, "life": 1.4, "spread": 1, "glow": 0.2},
+   {"type": "vignette", "amount": 0.3, "color": "#cfe0ff"}
+  ]},
+ "sandstorm": {"desc": "a roaring desert sandstorm", "sfx": "rumble", "layers": [
+   {"type": "shake", "amp": 0.15, "rate": 16},
+   {"type": "tint", "color": "#d9a05a", "amount": 0.3, "mode": "multiply"},
+   {"type": "fog", "color": "#c9995a", "density": 0.7, "y": 0.5, "speed": 3},
+   {"type": "particles", "motion": "wind", "dir": 0, "shape": "dot", "n": 160, "size": 4, "speed": 1, "life": 1.1, "spread": 1, "glow": 0, "color": "#d9b27a", "color2": "#b5894f"},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+ "downpour": {"desc": "heavy slanting rain with dark clouds", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#33507a", "amount": 0.3, "mode": "multiply"},
+   {"type": "particles", "motion": "wind", "dir": 105, "shape": "streak", "n": 200, "size": 16, "speed": 1, "life": 0.5, "spread": 1, "glow": 0, "color": "#bcd8ff"},
+   {"type": "fog", "density": 0.3, "y": 0.8, "color": "#9fb0c8"},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+ "ash-fall": {"desc": "grey ash drifting down over a ruined, darkened picture", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#4a4040", "amount": 0.3, "mode": "multiply"},
+   {"type": "particles", "y": 0, "motion": "sway", "shape": "dot", "n": 60, "size": 4, "speed": 0.2, "life": 5, "spread": 1, "glow": 0, "color": "#8a8a8a", "color2": "#cfcfcf"},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+ "party": {"desc": "a party: raining confetti, colourful light leaks and a burst of glow", "sfx": "pop", "layers": [
+   {"type": "leak", "color": "#ff4fa0", "color2": "#4fd0ff"},
+   {"type": "particles", "y": 0, "motion": "sway", "shape": "square", "n": 100, "size": 8, "speed": 0.5, "life": 3, "spread": 1, "glow": 0, "color": "#ff4fa0", "color2": "#4fd0ff"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+ "disco": {"desc": "disco lights: spinning coloured rays, light leaks, sparkles", "sfx": "none", "layers": [
+   {"type": "rays", "n": 14, "spin": 0.25, "color": "#ff4fd8", "color2": "#4fd8ff"},
+   {"type": "leak", "color": "#ff00aa", "color2": "#00c8ff"},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 40, "size": 4, "speed": 0.05, "life": 3, "spread": 1, "glow": 0.8},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+ "toxic": {"desc": "poisonous green haze with rising bubbles", "sfx": "none", "layers": [
+   {"type": "wave", "amp": 0.2, "freq": 4, "speed": 2},
+   {"type": "tint", "color": "#4aff4a", "amount": 0.35, "mode": "multiply"},
+   {"type": "fog", "color": "#7aff7a", "density": 0.35, "y": 0.8},
+   {"type": "particles", "y": 1, "motion": "up", "shape": "bubble", "n": 22, "size": 11, "speed": 0.3, "life": 3, "spread": 1, "glow": 0, "color": "#9aff9a"},
+   {"type": "vignette", "amount": 0.5, "color": "#001a00"}
+  ]},
+ "inferno": {"desc": "everything on fire: heat ripples, rising embers, orange glow", "sfx": "none", "layers": [
+   {"type": "wave", "amp": 0.22, "freq": 8, "speed": 3},
+   {"type": "tint", "color": "#ff6a2a", "amount": 0.12, "mode": "wash"},
+   {"type": "leak", "color": "#ff5a1f", "color2": "#ffb347"},
+   {"type": "particles", "y": 1, "motion": "up", "shape": "dot", "n": 80, "size": 5, "speed": 0.5, "life": 2.5, "spread": 1, "glow": 1, "color": "#ff8a3d", "color2": "#ffd23f"},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "vignette", "amount": 0.5, "color": "#200800"}
+  ]},
+ "frozen": {"desc": "ice-cold: pale blue tint, frost at the edges and drifting ice crystals", "sfx": "shimmer", "layers": [
+   {"type": "gray", "amount": 0.3},
+   {"type": "tint", "color": "#8ad0ff", "amount": 0.45, "mode": "overlay"},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 40, "size": 4, "speed": 0.05, "life": 4, "spread": 1, "glow": 0.7, "color": "#eaf8ff"},
+   {"type": "vignette", "amount": 0.55, "color": "#cfeaff"},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+ "cyberpunk": {"desc": "neon cyberpunk: magenta grid, colour fringing, scanlines, glitching glow", "sfx": "none", "layers": [
+   {"type": "rgbsplit", "amount": 0.4},
+   {"type": "glitch", "amount": 0.2},
+   {"type": "tint", "color": "#8a2fff", "amount": 0.3, "mode": "overlay"},
+   {"type": "grid", "style": "floor", "y": 0.62, "color": "#ff2fd6"},
+   {"type": "scanlines", "alpha": 0.2},
+   {"type": "bloom", "amount": 0.6},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+ "neon-glow": {"desc": "a neon-lit glow: strong bloom, magenta wash", "sfx": "none", "layers": [
+   {"type": "rgbsplit", "amount": 0.15},
+   {"type": "tint", "color": "#ff2fd6", "amount": 0.25, "mode": "overlay"},
+   {"type": "bloom", "amount": 1},
+   {"type": "vignette", "amount": 0.45}
+  ]},
+ "retro-wave": {"desc": "synthwave sunset: a hot sun on a glowing grid", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#6a2fff", "amount": 0.3, "mode": "overlay"},
+   {"type": "orb", "y": 0.45, "r": 0.3, "color": "#ff7a3d", "i": 0.9},
+   {"type": "grid", "style": "floor", "y": 0.55, "color": "#ff2fd6"},
+   {"type": "scanlines", "alpha": 0.15},
+   {"type": "bloom", "amount": 0.5}
+  ]},
+ "x-ray": {"desc": "x-ray scan: negative, drained, blue", "sfx": "none", "layers": [
+   {"type": "invert", "amount": 1},
+   {"type": "gray", "amount": 1},
+   {"type": "tint", "color": "#4a8aff", "amount": 0.5, "mode": "multiply"},
+   {"type": "bloom", "amount": 0.3},
+   {"type": "scanlines", "alpha": 0.15}
+  ]},
+ "blink": {"desc": "an eye blinks: black eyelids close and open", "sfx": "none", "layers": [
+   {"type": "bars", "size": 0.5, "ramp": "pulse", "start": 0, "end": 0.35}
+  ]},
+ "wake-up": {"desc": "waking up: blurred, dark picture sharpens as eyelids open", "sfx": "none", "layers": [
+   {"type": "bars", "size": 0.5, "ramp": "down", "end": 0.4},
+   {"type": "blur", "amount": 0.9, "ramp": "down", "end": 0.7},
+   {"type": "vignette", "amount": 0.7, "ramp": "down"}
+  ]},
+ "fall-asleep": {"desc": "falling asleep: picture blurs, darkens and the eyelids close", "sfx": "none", "layers": [
+   {"type": "blur", "amount": 0.9, "ramp": "up"},
+   {"type": "vignette", "amount": 0.8, "ramp": "up"},
+   {"type": "bars", "size": 0.5, "ramp": "up", "start": 0.5}
+  ]},
+ "haunted": {"desc": "ghostly: drained colour, pale glow, trailing echoes and creeping fog", "sfx": "rumble", "layers": [
+   {"type": "gray", "amount": 0.7},
+   {"type": "tint", "color": "#9fd8ff", "amount": 0.2, "mode": "screen"},
+   {"type": "echo", "count": 3, "dx": 0, "dy": -0.015, "alpha": 0.3},
+   {"type": "fog", "density": 0.5, "color": "#c8d8e8"},
+   {"type": "vignette", "amount": 0.7}
+  ]},
+ "crt-tv": {"desc": "old CRT television: scanlines, fringing, wobble and dark rounded edges", "sfx": "none", "layers": [
+   {"type": "rgbsplit", "amount": 0.3},
+   {"type": "wave", "amp": 0.08, "freq": 16, "speed": 4},
+   {"type": "scanlines", "gap": 3, "alpha": 0.3},
+   {"type": "vignette", "amount": 0.55},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+ "campfire": {"desc": "a warm campfire glow with drifting embers", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#ff6a2a", "amount": 0.12, "mode": "wash"},
+   {"type": "leak", "color": "#ff5a1f", "color2": "#ffb347"},
+   {"type": "particles", "y": 1, "motion": "up", "shape": "dot", "n": 45, "size": 4, "speed": 0.45, "life": 2.5, "spread": 0.5, "glow": 1, "color": "#ff8a3d", "color2": "#ffd23f"},
+   {"type": "vignette", "amount": 0.6, "color": "#100400"}
+  ]},
+ "neon-rain": {"desc": "rain in the neon city: magenta glow and blue streaks", "sfx": "none", "layers": [
+   {"type": "tint", "color": "#ff2fd6", "amount": 0.2, "mode": "overlay"},
+   {"type": "particles", "motion": "wind", "dir": 100, "shape": "streak", "n": 180, "size": 16, "speed": 1, "life": 0.5, "spread": 1, "glow": 0, "color": "#7ad7ff"},
+   {"type": "bloom", "amount": 0.6},
+   {"type": "vignette", "amount": 0.4}
   ]}
  }
 }

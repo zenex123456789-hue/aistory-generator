@@ -121,4 +121,28 @@ ok(cleanPace([0, 99]).join() === '0.4,4' && cleanPace(2).join() === '2,2' && cle
   ok(JSON.stringify(again.scenes.map(x => x.fx)) === JSON.stringify(sc.map(x => x.fx)) && JSON.stringify(again.effects) === JSON.stringify(out.effects), 'script: sanitising twice changes nothing (revise round-trips safely)');
 }
 
+// --- the second wave of effects: more building blocks, presets, particle shapes and motions
+{
+  const NEW_TYPES = ['ripple', 'duotone', 'tiltshift', 'zoomblur', 'tilt', 'grain', 'fog', 'godrays', 'lensflare', 'spotlight', 'aurora', 'fireworks', 'rays', 'leak', 'camcorder', 'hazard', 'halftone'];
+  ok(Object.keys(schema.types).length >= 47 && Object.keys(schema.presets).length >= 100, '47+ building blocks and 100+ presets');
+  ok(NEW_TYPES.every((t) => schema.types[t] && schema.types[t].desc && ['post', 'over'].includes(schema.types[t].kind)), 'every new building block is described');
+  ok(['ripple', 'duotone', 'tiltshift', 'zoomblur', 'tilt'].every((t) => schema.types[t].kind === 'post') && ['grain', 'fog', 'godrays', 'lensflare', 'spotlight', 'aurora', 'fireworks', 'rays', 'leak', 'camcorder', 'hazard', 'halftone'].every((t) => schema.types[t].kind === 'over'), 'picture-changing and drawn-on-top blocks are sorted correctly');
+  const g = resolveLayer(cleanLayer({ type: 'grain', amount: 9, style: 'STATIC', size: 'x' }, schema), schema).p;
+  ok(g.amount === 1 && g.style === 'static' && g.size === 2, 'grain: clamps numbers, reads styles, ignores junk');
+  const t = resolveLayer(cleanLayer({ type: 'tilt', deg: 99, spin: -1000 }, schema), schema).p;
+  ok(t.deg === 45 && t.spin === -360, 'tilt: degrees and spin are clamped');
+  const c = resolveLayer(cleanLayer({ type: 'camcorder', text: 'CAM 02 \u0007 extra long label here' }, schema), schema).p;
+  ok(c.text.length <= 12 && !/[\u0000-\u001f]/.test(c.text), 'camcorder: the label is cut and cleaned');
+  const sh = (name) => resolveLayer(cleanLayer({ type: 'particles', shape: name, motion: name === 'x' ? 'wind' : 'sway' }, schema), schema).p;
+  ok(['heart', 'petal', 'leaf', 'bubble', 'diamond', 'note'].every((x) => sh(x).shape === x) && sh('x').motion === 'wind' && sh('heart').motion === 'sway', 'particles: new shapes and the sway / wind motions are accepted');
+  ok(resolveLayer(cleanLayer({ type: 'particles', motion: 'wind', dir: 400 }, schema), schema).p.dir === 360, 'wind direction is clamped');
+  const wind = expandSceneFx([{ preset: 'blizzard', dir: 90 }], schema, {}), parts = wind.find((l) => l.type === 'particles');
+  ok(parts && parts.p.dir === 90 && parts.p.motion === 'wind', 'a preset’s wind direction can be changed from the scene');
+  ok(resolveLayer(cleanLayer({ type: 'bars', size: 0.5 }, schema), schema).p.size === 0.5, 'bars can close completely (a blink)');
+  for (const name of ['underwater', 'fireworks', 'found-footage', 'cctv', 'blizzard', 'golden-hour', 'comic-impact', 'cyberpunk', 'inferno', 'blink']) {
+    ok(schema.presets[name] && schema.presets[name].layers.length >= 1 && expandSceneFx([name], schema, {}).length === schema.presets[name].layers.length, `preset "${name}" expands to all its layers`);
+  }
+  ok(suggestedSfx(['fireworks'], schema) === 'boom' && suggestedSfx(['found-footage'], schema) === 'none', 'new presets bring (or skip) their sound');
+}
+
 console.log(`fx.test: ${n} checks passed`);

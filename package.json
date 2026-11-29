@@ -14,9 +14,10 @@
     "test:fx": "node test/fx.test.mjs",
     "test:gfx": "node test/gfx.test.mjs",
     "test:refs": "node test/refs.test.mjs",
-    "test:assets": "node test/assets.test.mjs && node test/assets-smoke.cjs",
+    "test:assets": "node test/assets.test.mjs && node test/assets-smoke.cjs && node test/places-smoke.cjs",
     "test:export-pause": "node test/export-pause.cjs",
     "test:voice-double-tap": "node test/voice-double-tap.cjs",
-    "sync:library": "node test/sync-library.mjs"
+    "sync:library": "node test/sync-library.mjs",
+    "test:places": "node test/places-smoke.cjs"
   }
 }
