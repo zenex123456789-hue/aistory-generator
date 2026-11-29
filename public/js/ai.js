@@ -1,10 +1,15 @@
 // Client for the built-in AI (served by this app's own server; the key never reaches the browser)
 // plus strict validation of whatever the AI returns, and an offline fallback writer.
 import { sanitizeDesign, sanitizeScenery, sceneryKey } from './design.js';
+import { cleanSceneFx, cleanProjectEffects, suggestedSfx } from './fx-schema.js';
 
 let LIB = null;
 export async function loadLibrary() {
-  if (!LIB) LIB = await (await fetch('/data/library.json', { cache: 'no-cache' })).json();
+  if (!LIB) {
+    const get = (u) => fetch(u, { cache: 'no-cache' }).then(r => r.json());
+    const [lib, effects] = await Promise.all([get('/data/library.json'), get('/data/effects.json').catch(() => null)]);
+    LIB = { ...lib, effects };       // effects = the building blocks and presets (public/data/effects.json)
+  }
   return LIB;
 }
 
@@ -43,6 +48,8 @@ function stripForAI(s) {
   });
   const out = { title: s.title, cast: s.cast, scenes };
   if (keys.size) out.places = places;
+  if (s.effects && Object.keys(s.effects).length) out.effects = s.effects;     // the script's own invented effects
+  if (s.captions) out.captions = s.captions;
   return out;
 }
 
@@ -85,6 +92,8 @@ export function sanitizeScript(raw, lib) {
   const ids = cast.map(c => c.id);
   const places = {};
   if (raw.places && typeof raw.places === 'object') for (const [k, v] of Object.entries(raw.places).slice(0, 12)) { const sc = sanitizeScenery(v, lib); if (sc) places[k] = sc; }
+  const schema = lib.effects || null;
+  const effects = schema ? cleanProjectEffects(raw.effects, schema) : {};
   const scenes = (Array.isArray(raw.scenes) ? raw.scenes : []).slice(0, 24).map((s) => {
     s = s && typeof s === 'object' ? s : {};
     const used = new Set();
@@ -104,13 +113,30 @@ export function sanitizeScript(raw, lib) {
       camera: pick(s.camera, lib.cameras, 'static'), chars, props: (Array.isArray(s.props) ? s.props : []).filter(p => lib.props.includes(p)).slice(0, 2),
       crowd: s.crowd === true, hud, sfx: pick(s.sfx, lib.sfx, 'none'), shadowTwin: s.shadowTwin === true,
     };
-    const fx = pick(s.fx, lib.fx || ['none'], 'none'); if (fx !== 'none') out.fx = fx;
+    const fx = schema ? cleanSceneFx(s.fx, schema, effects) : [];
+    if (fx.length) {
+      out.fx = fx;
+      if (s.sfx === undefined) { const sg = suggestedSfx(fx, schema); if (lib.sfx.includes(sg)) out.sfx = sg; }   // a preset can bring its own sound
+    }
+    const pace = cleanPace(s.pace); if (pace) out.pace = pace;
     if (scenery) out.scenery = scenery;
     return out;
   }).filter(s => s.text);
   if (!scenes.length) throw new Error('The AI did not return any scenes. Try again.');
   const format = String(raw.format || '').toLowerCase().replace(/[^a-z\- ]/g, '').trim().slice(0, 24);
-  return { title: txt(raw.title, 80, 'My video'), format, note: txt(raw.note, 240), ...(raw.captions === 'cinema' ? { captions: 'cinema' } : {}), cast, scenes };
+  return { title: txt(raw.title, 80, 'My video'), format, note: txt(raw.note, 240), ...(raw.captions === 'cinema' ? { captions: 'cinema' } : {}), ...(Object.keys(effects).length ? { effects } : {}), cast, scenes };
+}
+
+/** "pace": how fast a walking or running character moves over the scene, as [start, end] multipliers (1 = normal). [1, 3] = speeds up to triple. */
+export function cleanPace(v) {
+  const n = (x) => Math.max(0.4, Math.min(4, Number(x)));
+  let a, b;
+  if (Array.isArray(v)) { a = n(v[0]); b = n(v.length > 1 ? v[1] : v[0]); }
+  else if (v && typeof v === 'object') { a = n(v.from !== undefined ? v.from : 1); b = n(v.to !== undefined ? v.to : a); }
+  else if (typeof v === 'number') { a = b = n(v); }
+  else return null;
+  if (!isFinite(a) || !isFinite(b) || (Math.abs(a - 1) < 0.05 && Math.abs(b - 1) < 0.05)) return null;
+  return [Math.round(a * 100) / 100, Math.round(b * 100) / 100];
 }
 
 // ---------- offline fallback (used only if the AI can't be reached) ----------

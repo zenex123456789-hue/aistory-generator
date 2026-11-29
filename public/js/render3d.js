@@ -3,7 +3,7 @@ import { GL3D } from './gl3d.js';
 import { drawCharacter, drawBench } from './chars3d.js';
 import { getSet, drawSet, drawCrowd } from './sets3d.js';
 import { getCustomSet } from './scenery3d.js';
-import { MOVE_SPEED, defaultFace, clamp, ease } from './anim.js';
+import { MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
 
 const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
 
@@ -44,7 +44,7 @@ export class Renderer3D {
     const gy = set.groundY !== undefined ? set.groundY : (GROUND_Y[set.name] || 0), cz = set.charZ !== undefined ? set.charZ : (CHAR_Z[set.name] || 0);
     const list = (scene.chars || []).slice(0, 4);
     const ws = widthK(list.map(c => ({ ch: cast.get(c.id) || DEFAULT_CHAR })));
-    const u = clamp(t / Math.max(0.1, dur), 0, 1);
+    const pc = paceAt(scene.pace, t, dur), u = pc.frac;      // walking / running can speed up or slow down over the scene
     const n = list.length;
     return list.map((c, i) => {
       const ch = cast.get(c.id) || DEFAULT_CHAR;
@@ -54,7 +54,7 @@ export class Renderer3D {
       let x = slot[0], z = slot[1] + cz, yaw = 0;
       const mv = (emote === 'walk' || emote === 'run') ? (c.move && c.move !== 'none' ? c.move : null) : null;
       if (mv) {
-        const L = Math.min(MOVE_SPEED[emote] * dur, mv === 'toward' ? 11 : mv === 'away' ? 6 : 3.4);
+        const L = Math.min(MOVE_SPEED[emote] * dur * pc.mean, mv === 'toward' ? 11 : mv === 'away' ? 6 : 3.4);
         const d = DIRV[mv];
         x += d[0] * (u - 1) * L; z += d[1] * (u - 1) * L; yaw = YAW[mv];
       } else if (n > 1) yaw = (slot[0] < 0 ? 1 : slot[0] > 0 ? -1 : 0) * 0.38;
@@ -109,10 +109,10 @@ export class Renderer3D {
 
     // characters (record shadows)
     g.mode = { shadow: true, visible: true, list: 'main' };
-    const props = scene.props || [];
+    const props = scene.props || [], pace = paceAt(scene.pace, t, dur);
     placed.forEach((p, i) => {
       if (p.st.emote === 'sit') drawBench(g, p.at.x, p.at.y, p.at.z - 0.02, p.at.yaw);
-      drawCharacter(g, p.ch, p.st, p.at, t + p.ph, props[i] || null);
+      drawCharacter(g, p.ch, p.st, p.at, (isStride(p.st.emote) ? pace.phase : t) + p.ph, props[i] || null);
     });
     g.mode = { shadow: false, visible: true, list: 'main' };
     drawCrowd(g, set, t, !!scene.crowd);

@@ -75,6 +75,20 @@ The AI does not just pick from the built-in places. For every story it also writ
 
 The same description is drawn by both the 3D and the 2D renderer (`public/js/scenery3d.js`, `scenery2d.js`, `design.js`). Everything the AI sends is validated and clamped before drawing, so odd answers can't crash the app. In the **Scenes** tab you can tweak the body sliders and outfit, remove the AI's extra parts, or switch a scene back to a built-in place. Choose the **3D · AI designs** or **2D · AI designs** style to let the AI also choose each scene's time of day and sky; the fixed day / sunset / night styles keep the AI's objects but use their own lighting.
 
+## Visual effects library
+
+Any scene can carry spectacle: power-ups, shockwaves, lightning, portals, time freezes, reality cracking apart, glitches, speed lines, rain, magic circles, and so on. There are three layers to it, all in plain JSON, so nothing the AI writes can run code:
+
+- **Ready-made effects** (`presets` in `public/data/effects.json`, about 50): `reality-break`, `reality-warp`, `time-freeze`, `portal`, `shockwave`, `turbo`, `hyperspace`, `aura`, `glitch`, `matrix`, `vortex`, `rain` and many more. A scene lists up to five: `"fx": ["shockwave", "aura"]`. Any of them can be changed (`{ "preset": "aura", "color": "#ff3030", "i": 1.5, "start": 0.4, "end": 1 }`).
+- **Building blocks** (`types`, 33 of them): picture-changing ones (shake, zoom, rgbsplit, glitch, wave, lens, tint, invert, gray, bloom, blur, pixelate, mirror, kaleido, echo) and ones drawn on top (flash, fade, vignette, bars, scanlines, lines, particles, rings, beam, bolts, orb, shape, cracks, grid, code, text, vortex, magic). Every layer has a time window (`start` / `end`), a `ramp` (flat, up, down, pulse, burst), a strength `i`, a screen position `x` / `y`, colours and a seed.
+- **Effects the AI invents.** Because the AI is told about every block and its limits, it can combine them into something new for your idea, either inline in one scene or once in the top-level `effects` and then reused by name. "Someone bends reality" or "time stops and the sky shatters" does not need a preset to exist.
+
+Scene cards show each effect as a chip (click to remove) with a menu to add any ready-made one, so you can also dress scenes up by hand. A preset can bring its own sound when the AI picks none.
+
+**Speed:** `"pace": [1, 3]` makes a walking or running character speed up (or slow down) over the scene, covering more ground as it goes. Together with `turbo`, `speedlines` and a counter in `hud`, a prompt like "someone running faster every second" gets a proper build-up.
+
+How it stays safe and consistent: `public/js/fx-schema.js` validates everything (unknown types and settings are dropped, numbers and colours clamped, at most 5 effects per scene, 10 layers per effect, 8 of the script's own, and a cap on how much is drawn per frame). `public/js/fx.js` draws it as a pure function of time, so scrubbing, playback and the exported video always match. The prompt's effect list is generated from the same JSON file the app draws from, so the AI is never told about something that does not exist. To add a new preset, edit `effects.json` only; to add a new kind of block, add its entry there and a drawing function in `fx.js` (the tests fail until both exist).
+
 ## Making a video
 
 1. **Create** – describe what you want (or tap *Surprise me*), choose length, design, caption style, voice, then **Make my video**.
@@ -105,6 +119,11 @@ node test/e2e.cjs http://localhost:3100 /tmp/e2e   # terminal 2: headless-Chrome
 ```
 
 `test/e2e.cjs` needs Playwright and Chrome installed; they are not project dependencies.
+
+```bash
+node test/fx.test.mjs                  # effects validator: no browser needed (Node 22+)
+node test/fx-smoke.cjs http://localhost:3100 /tmp/fxshots   # draws every effect in Chrome, saves a contact sheet (presets.png)
+```
 
 `node test/packaging.test.js` checks the desktop wrapper (against a fake Electron), the build workflow and the Android asset-links endpoint. It needs nothing installed.
 

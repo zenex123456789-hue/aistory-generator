@@ -111,6 +111,32 @@ export class AudioEngine {
         s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + 2.1); break;
       }
       case 'sad': [392, 349, 311, 262].forEach((f, i) => this._tone(f, t + i * 0.22, 0.5, 'triangle', 0.3, out)); break;
+      case 'riser': {      // power building up
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(900, t + 1.6);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.22, t + 1.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.75); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.8);
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g2 = ctx.createGain(); s.buffer = this.noiseBuf; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(5000, t + 1.6);
+        g2.gain.setValueAtTime(0.0001, t); g2.gain.linearRampToValueAtTime(0.45, t + 1.5); g2.gain.exponentialRampToValueAtTime(0.0001, t + 1.75); s.connect(f); f.connect(g2); g2.connect(out); s.start(t); s.stop(t + 1.8); break;
+      }
+      case 'zap': {        // electric crack
+        this._noise(t, 0.22, 0.7, 'highpass', 2500, out);
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.25);
+        g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.35); break;
+      }
+      case 'glitch': for (let i = 0; i < 6; i++) this._tone(200 + ((i * 937) % 1500), t + i * 0.045, 0.05, i % 2 ? 'square' : 'sawtooth', 0.16, out); this._noise(t, 0.3, 0.22, 'highpass', 4000, out); break;
+      case 'impact': {     // heavy hit
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.5);
+        g.gain.setValueAtTime(1.0, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.8);
+        this._noise(t, 0.28, 0.8, 'lowpass', 3000, out); break;
+      }
+      case 'shimmer': [1568, 1976, 2349, 2637].forEach((f, i) => this._tone(f, t + i * 0.07, 1.1, 'sine', 0.13, out)); break;
+      case 'rumble': {
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 140;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.4); g.gain.linearRampToValueAtTime(0.0001, t + 2.2); s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + 2.3); break;
+      }
+      case 'laser': {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2200, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.5);
+        g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.6); break;
+      }
       default: break;
     }
   }

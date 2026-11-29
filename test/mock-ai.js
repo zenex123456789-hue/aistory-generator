@@ -70,6 +70,26 @@ const COSMIC = (() => {
   return s;
 })();
 
+// "A guy who can bend reality": ready-made effects, one invented on the spot (with junk mixed in), a script-level effect, a speed ramp
+const REALITY = (() => {
+  const s = JSON.parse(JSON.stringify(STORY)), tpl = JSON.parse(JSON.stringify(STORY.scenes[0]));
+  s.title = 'The Reality Bender'; s.format = 'story'; s.note = 'A 4-scene reality-bending story. Want more chaos?';
+  s.cast = [s.cast[0]];
+  s.effects = {
+    'Void Pulse': { desc: 'a dark pulse', layers: [{ type: 'rings', color: '#220033', width: 12 }, { type: 'vignette', amount: 0.8 }, { type: 'nope' }] },
+    'Junk': { layers: [{ type: 'definitely-not-real' }] },
+  };
+  const mk = (text, extra) => Object.assign(JSON.parse(JSON.stringify(tpl)), { text, chars: [{ id: s.cast[0].id, emote: 'talk', face: 'smile', pos: 'center', move: 'none' }], hud: null }, extra);
+  s.scenes = [
+    mk('He looked at the sky and it cracked.', { shot: 'medium', fx: ['reality-break'], sfx: undefined }),
+    mk('Then he ran, faster with every step.', { shot: 'wide', chars: [{ id: s.cast[0].id, emote: 'run', face: 'smile', pos: 'center', move: 'right' }], pace: [1, 3],
+      fx: [{ name: 'tear in space', layers: [{ type: 'rings', n: 3, color: '#7ad7ff' }, { type: 'wave', amp: 50, ramp: 'up' }, { type: 'bogus-layer' }] }, 'not-a-real-effect', { preset: 'aura', color: '#FF0000', i: 9, evil: 1 }] }),
+    mk('The world bent around him.', { fx: ['void-pulse', 'speedlines'] }),
+    mk('And then everything was calm.', { fx: 'none', pace: [1, 1] }),
+  ];
+  return s;
+})();
+
 const server = http.createServer((req, res) => {
   let data = '';
   req.on('data', c => (data += c));
@@ -91,7 +111,7 @@ const server = http.createServer((req, res) => {
         lastRevise = (usr.split('Instruction:')[1] || '').trim();
         return json(200, reply(s));
       }
-      const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /explain/i.test(usr) ? EXPLAINER : STORY));
+      const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /bend(s|ing)? reality/i.test(usr) ? REALITY : /explain/i.test(usr) ? EXPLAINER : STORY));
       if (/2D stick-figure/.test(usr)) s.title += ' (2D)';
       return json(200, reply(s));
     }

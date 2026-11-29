@@ -2,6 +2,7 @@
 import { AudioEngine } from './audio.js';
 import { Studio } from './studio.js';
 import { Renderer2D } from './render2d.js';
+import { effectLabel, suggestedSfx } from './fx-schema.js';
 import { health, fetchTts, fetchIdeas, writeScript, reviseScript, localScript, loadLibrary, newCastMember, newScene } from './ai.js';
 import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
 import { initInstall } from './install.js';
@@ -222,8 +223,18 @@ function sceneHtml(s, i) {
       <button type="button" class="tgl" data-act="twin" aria-pressed="${!!s.shadowTwin}" title="3D only: the wall shadow dances by itself (works in café and room scenes)">👤 Dancing shadow</button>
       <button type="button" class="tgl" data-act="hud" aria-pressed="${!!s.hud}">⏱ Counter</button>
       <label class="mini" style="margin:0 0 0 6px;display:flex;align-items:center;gap:6px">Sound <select data-f="sfx" style="width:auto;padding:6px 8px">${opt(lib.sfx, s.sfx)}</select></label>
-    </div>${hud}
+    </div>${fxRow(s)}${hud}
   </div>`;
+}
+
+// Visual effects on a scene: removable chips + a menu to add any ready-made effect (or one the AI invented for this video).
+function fxRow(s) {
+  const schema = lib.effects; if (!schema) return '';
+  const items = Array.isArray(s.fx) ? s.fx : [];
+  const chips = items.map((it, k) => `<button type="button" class="tgl" data-act="fxdel" data-k="${k}" aria-pressed="true" title="Remove this effect">✨ ${esc(effectLabel(it))} ✕</button>`).join('');
+  const own = Object.keys((project && project.effects) || {});
+  const add = items.length >= 5 ? '' : `<select data-fxadd aria-label="Add a visual effect" style="width:auto;padding:6px 8px"><option value="">＋ Add effect…</option>${own.length ? `<optgroup label="Made for this video">${own.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Ready-made">${Object.entries(schema.presets).map(([n, p]) => `<option value="${esc(n)}" title="${esc(p.desc)}">${esc(n)}</option>`).join('')}</optgroup></select>`;
+  return `<div class="toggle-line" style="margin-top:6px">${chips}${add}</div>`;
 }
 
 function castHtml(c) {
@@ -285,6 +296,11 @@ function wireScenes() {
   list.addEventListener('change', (e) => {
     const card = e.target.closest('.scene'); if (!card) return; const s = sceneById(card.dataset.sid); if (!s) return;
     const i = sceneIndex(s.id);
+    if (e.target.dataset.fxadd !== undefined) {
+      const v = e.target.value;
+      if (v) { s.fx = [...(Array.isArray(s.fx) ? s.fx : []), v].slice(0, 5); if (s.sfx === 'none') { const sg = suggestedSfx([v], lib.effects); if (lib.sfx.includes(sg)) s.sfx = sg; } }
+      renderScenes(); refresh(); seekScene(i, 99); return;   // jump to the middle of the scene so the new effect is on screen
+    }
     if (e.target.dataset.f === 'time' && s.scenery) { s.scenery.light = e.target.value; s.time = e.target.value; }
     else if (e.target.dataset.f === 'setting' && s.scenery) { delete s.scenery; s.setting = e.target.value; toast('Switched to the built-in place.'); renderScenes(); }
     else if (e.target.dataset.f && e.target.dataset.f !== 'text') s[e.target.dataset.f] = e.target.value;
@@ -308,6 +324,7 @@ function wireScenes() {
     else if (act === 'clearscenery') { delete s.scenery; toast('Using the built-in place “' + pretty(s.setting) + '”.'); }
     else if (act === 'twin') { s.shadowTwin = !s.shadowTwin; if (s.shadowTwin && !['cafe', 'room'].includes(s.setting)) { s.setting = 'cafe'; toast('Dancing shadows need a wall, so the place was set to Café.'); } if (s.shadowTwin && settings.styleId.startsWith('2d')) toast('Dancing shadows only show in the 3D designs.'); }
     else if (act === 'hud') s.hud = s.hud ? null : { label: 'DAY 1', value: '10 km/h', progress: 0.1 };
+    else if (act === 'fxdel') { s.fx = (s.fx || []).filter((_, k) => k !== Number(b.dataset.k)); if (!s.fx.length) delete s.fx; }
     renderScenes(); refresh(); seekScene(Math.min(activeScene, project.scenes.length - 1));
   });
   $('castList').addEventListener('input', (e) => {
@@ -509,6 +526,7 @@ async function init() {
     onFrame: (time, total, i) => { updateTimeUI(time, total); if (studio.playing && i !== activeScene) { activeScene = i; document.querySelectorAll('#sceneList .scene').forEach((el, k) => el.classList.toggle('active', k === i)); } },
     onEnd: () => syncPlay(),
   } });
+  studio.fxSchema = lib.effects;
   await studio.init3d();
   studio.setSize(540, 960);
 

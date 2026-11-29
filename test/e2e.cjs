@@ -269,7 +269,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     const proj = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
     const sc1 = proj.scenes[0].scenery, types = sc1 ? sc1.objects.map((o) => o.type) : [];
     note(sc1 && sc1.ground.kind === 'none' && types.includes('blackhole') && types.includes('planet') && types.includes('nebula'), 'open-space scenery keeps its black hole, planet and nebula: ' + types.join(','));
-    note(proj.scenes[3].fx === 'vortex' && proj.scenes[4].fx === 'fade' && !proj.scenes[0].fx, 'scene effects survive (vortex, fade) and "none" is not stored');
+    note(JSON.stringify(proj.scenes[3].fx) === '["vortex"]' && JSON.stringify(proj.scenes[4].fx) === '["fade"]' && !proj.scenes[0].fx, 'scene effects survive (vortex, fade) and "none" is not stored');
     note(proj.captions === 'cinema' && proj.scenes[0].hud && proj.scenes[0].hud.style === 'readout' && /ARRIVAL/.test(proj.scenes[0].hud.sub), 'cinematic subtitles and the readout HUD (label, value, sub-line) survive');
     // draw real frames in both styles and look at the pixels
     const px = (v) => pg.evaluate(async (v) => {
@@ -290,6 +290,71 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       note(v.hot > 150 && v.dark < 0.6, `${mode}: the vortex scene shows light streaks around a dark centre (${v.hot} hot, ${(v.dark * 100).toFixed(0)}% dark)`);
       note(f.dark > 0.85 && f.dark > v.dark + 0.3, `${mode}: the last scene fades to black, leaving only the final subtitle (${(f.dark * 100).toFixed(0)}% dark)`);
     }
+    await pg.evaluate(() => { const sc = document.getElementById('scrub'); sc.value = 0; sc.dispatchEvent(new Event('input', { bubbles: true })); });
+  }
+
+
+  // Visual effects library: ready-made presets, effects the AI invents (with junk mixed in), a speed ramp, the editor chips
+  {
+    await pg.click('#nav button[data-view="create"]');
+    await pg.fill('#idea', 'A guy who can bend reality and run faster and faster');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => document.querySelector('#layout').dataset.view === 'preview' && /Reality Bender/i.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a reality-bending story generates'), () => note(false, 'reality story did not generate'));
+    await pg.waitForTimeout(500);
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/VISUAL EFFECTS/.test(pr.prompt) && /INVENT YOUR OWN/.test(pr.prompt) && /reality-break/.test(pr.prompt) && /time-freeze/.test(pr.prompt) && /"type": "cracks"/.test(pr.prompt) && /cracks \(drawn on top\)/.test(pr.prompt) && /"effects": \{\}/.test(pr.prompt), 'the AI is taught the effects library and how to invent its own (blocks + presets are listed from the shared file)');
+    note(/SPEED AND MOTION/.test(pr.prompt) && /"pace": \[1, 3\]/.test(pr.prompt) && /"pace": null/.test(pr.prompt), 'the AI is taught the speed ramp ("pace") for running faster and faster');
+    const proj = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    const [s0, s1, s2, s3] = proj.scenes;
+    note(JSON.stringify(s0.fx) === '["reality-break"]' && s0.sfx === 'impact', 'a ready-made effect is kept, and it brings its own sound when the AI picked none (impact)');
+    note(Array.isArray(s1.fx) && s1.fx.length === 2, 'the unknown effect name was dropped, the rest kept: ' + JSON.stringify(s1.fx).slice(0, 120));
+    const inv = s1.fx[0];
+    note(inv.name === 'tear in space' && inv.layers.length === 2 && inv.layers[0].type === 'rings' && inv.layers[1].type === 'wave' && inv.layers[1].amp === 1 && inv.layers[1].ramp === 'up', 'an effect the AI invented keeps its valid layers, drops the bogus one and clamps wild numbers (amp 50 -> 1)');
+    note(s1.fx[1].preset === 'aura' && s1.fx[1].color === '#ff0000' && s1.fx[1].i === 2 && !('evil' in s1.fx[1]), 'a ready-made effect can be recoloured and strengthened, unknown settings ignored');
+    note(proj.effects && Object.keys(proj.effects).join() === 'void-pulse' && proj.effects['void-pulse'].layers.length === 2 && proj.effects['void-pulse'].desc === 'a dark pulse', 'the script\'s own effect is saved once under a clean name; junk effects vanish');
+    note(JSON.stringify(s2.fx) === '["void-pulse","speedlines"]', 'a scene can use the script\'s own effect by name next to a preset');
+    note(JSON.stringify(s1.pace) === '[1,3]' && !s0.pace && !s3.pace && !s3.fx, 'the speed ramp is kept ([1,3]); "no change" values and "none" are not stored');
+
+    // pixels: the effects really are drawn, in both looks, and the editor chips remove them
+    const sig = (frac) => pg.evaluate(async (frac) => {
+      const sc = document.getElementById('scrub'); sc.value = Math.round(frac * Number(sc.max)); sc.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 450));
+      const cv = document.getElementById('screen'), c = cv.getContext('2d'), W = cv.width, H = cv.height, d = c.getImageData(0, 0, W, H).data, out = [];
+      for (let y = 8; y < H; y += 24) for (let x = 8; x < W; x += 24) { const i = (y * W + x) * 4; out.push(d[i], d[i + 1], d[i + 2]); }
+      return out;
+    }, frac);
+    const dist = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+    const sweep = async (fracs) => { const o = []; for (const f of fracs) o.push(await sig(f)); return o; };
+    const maxDist = (A, B) => Math.max(...A.map((a, i) => dist(a, B[i])));
+    const F1 = [0.03, 0.07, 0.11, 0.15, 0.19], F3 = [0.52, 0.57, 0.62, 0.67, 0.72];   // somewhere inside scene 1 / scene 3 (the scenes are about a quarter each)
+    for (const mode of ['3d', '2d']) {
+      await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(150);
+      await pg.evaluate((mode) => { const bs = [...document.querySelectorAll('#styleGrid button')]; const b = bs.find((x) => (mode === '3d' ? /3D/i.test(x.textContent) : !/3D/i.test(x.textContent))); b && b.click(); }, mode);
+      await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(400);
+      const withFx = await sweep(F1);
+      await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(150);
+      const chip = await pg.$eval('#sceneList .scene:nth-child(1) [data-act="fxdel"]', (b) => b.textContent);
+      note(/reality-break/.test(chip), `${mode}: scene 1 shows its effect as a chip (${chip.trim()})`);
+      await pg.click('#sceneList .scene:nth-child(1) [data-act="fxdel"]'); await pg.waitForTimeout(250);
+      const noFx = await sweep(F1);
+      const d = maxDist(withFx, noFx);
+      note(d > 4, `${mode}: reality-break visibly changes the frame and the chip removes it (largest mean pixel change ${d.toFixed(1)})`);
+      note(await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('ass.project.v1')); return !p.scenes[0].fx; }), `${mode}: removing the last chip clears the scene's effects`);
+      const opts = await pg.$$eval('#sceneList .scene:nth-child(1) select[data-fxadd] option', (o) => o.length);
+      note(opts > 45, `${mode}: the add-effect menu lists the whole library (${opts} entries)`);
+      await pg.selectOption('#sceneList .scene:nth-child(1) select[data-fxadd]', 'reality-break'); await pg.waitForTimeout(300);
+      const back = await sweep(F1);
+      note(maxDist(back, withFx) < 1.5, `${mode}: adding "reality-break" from the menu gives the same picture as the AI's version (diff ${maxDist(back, withFx).toFixed(2)})`);
+    }
+    // the script's own effect shows up in the menu of its own video and draws (scene 3 = void-pulse + speedlines)
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(150);
+    note(await pg.$eval('#sceneList .scene:nth-child(3) select[data-fxadd]', (s) => [...s.options].some((o) => o.value === 'void-pulse')), 'effects the AI made for this video are offered in the menu');
+    const ch3 = await pg.$$eval('#sceneList .scene:nth-child(3) [data-act="fxdel"]', (b) => b.map((x) => x.textContent.trim()));
+    note(ch3.length === 2 && /void-pulse/.test(ch3[0]) && /speedlines/.test(ch3[1]), 'scene 3 shows both effects as chips: ' + ch3.join(' | '));
+    const e3a = await sweep(F3);
+    await pg.click('#sceneList .scene:nth-child(3) [data-act="fxdel"]'); await pg.waitForTimeout(250); await pg.click('#sceneList .scene:nth-child(3) [data-act="fxdel"]'); await pg.waitForTimeout(250);
+    const e3b = await sweep(F3);
+    note(maxDist(e3a, e3b) > 2, `the script's own "void-pulse" and the speed lines draw (largest mean pixel change ${maxDist(e3a, e3b).toFixed(1)})`);
     await pg.evaluate(() => { const sc = document.getElementById('scrub'); sc.value = 0; sc.dispatchEvent(new Event('input', { bubbles: true })); });
   }
 
@@ -369,7 +434,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v4'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v5'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {

@@ -93,7 +93,14 @@
     "boom",
     "ding",
     "crowd",
-    "sad"
+    "sad",
+    "riser",
+    "zap",
+    "glitch",
+    "impact",
+    "shimmer",
+    "rumble",
+    "laser"
   ],
   "voices": [
     {
@@ -232,12 +239,5 @@
       "nebula",
       "block"
     ]
-  },
-  "fx": [
-    "none",
-    "vortex",
-    "flash",
-    "fade",
-    "vignette"
-  ]
+  }
 }

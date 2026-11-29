@@ -1,0 +1,311 @@
+{
+ "common": {"start": [0, 1, 0], "end": [0, 1, 1], "ramp": ["flat", "up", "down", "pulse", "burst"], "fade": [0, 0.5, 0.12], "i": [0, 2, 1], "x": [0, 1, 0.5], "y": [0, 1, 0.5], "color": "#ffffff", "color2": "#ffb347", "seed": [0, 999, 1]},
+ "types": {
+  "shake": {"kind": "post", "desc": "camera shake", "params": {"amp": [0, 1, 0.5], "rate": [1, 40, 16]}},
+  "zoom": {"kind": "post", "desc": "punch in (amount > 0) or out (< 0) around x,y", "params": {"amount": [-0.6, 2, 0.3]}},
+  "rgbsplit": {"kind": "post", "desc": "red/green/blue colour fringing (chromatic aberration)", "params": {"amount": [0, 1, 0.5]}},
+  "glitch": {"kind": "post", "desc": "digital glitch: torn horizontal slices and colour blocks", "params": {"amount": [0, 1, 0.6]}},
+  "wave": {"kind": "post", "desc": "wobbling, rippling picture (heat haze, reality bending)", "params": {"amp": [0, 1, 0.4], "freq": [1, 20, 6], "speed": [0, 10, 3], "axis": ["x", "y"]}},
+  "lens": {"kind": "post", "desc": "a magnifying/bulging circle at x,y", "params": {"r": [0.05, 1, 0.3], "mag": [0.5, 3, 1.6]}},
+  "tint": {"kind": "post", "desc": "colour wash over everything", "params": {"amount": [0, 1, 0.5], "mode": ["multiply", "wash", "screen", "overlay"], "color": "#6aa8ff"}},
+  "invert": {"kind": "post", "desc": "negative colours", "params": {"amount": [0, 1, 1]}},
+  "gray": {"kind": "post", "desc": "drain the colour", "params": {"amount": [0, 1, 1]}},
+  "bloom": {"kind": "post", "desc": "glow around bright parts", "params": {"amount": [0, 1, 0.6]}},
+  "blur": {"kind": "post", "desc": "soft focus", "params": {"amount": [0, 1, 0.5]}},
+  "pixelate": {"kind": "post", "desc": "chunky pixels", "params": {"size": [2, 64, 16]}},
+  "mirror": {"kind": "post", "desc": "mirror one half onto the other", "params": {"axis": ["x", "y", "both"]}},
+  "kaleido": {"kind": "post", "desc": "kaleidoscope", "params": {"slices": [3, 12, 6]}},
+  "echo": {"kind": "post", "desc": "ghosting afterimages offset by dx,dy (screen fractions)", "params": {"count": [1, 6, 3], "dx": [-0.1, 0.1, 0.02], "dy": [-0.1, 0.1, 0], "alpha": [0, 1, 0.35]}},
+  "vignette": {"kind": "over", "desc": "dark (or coloured) edges", "params": {"amount": [0, 1, 0.6], "color": "#000000"}},
+  "flash": {"kind": "over", "desc": "full-screen flash of colour", "params": {"color": "#ffffff"}},
+  "fade": {"kind": "over", "desc": "fade to a colour", "params": {"color": "#000000"}},
+  "bars": {"kind": "over", "desc": "cinematic letterbox bars", "params": {"size": [0, 0.25, 0.1], "color": "#000000"}},
+  "scanlines": {"kind": "over", "desc": "TV / hologram scanlines", "params": {"gap": [2, 16, 4], "alpha": [0, 1, 0.25]}},
+  "lines": {"kind": "over", "desc": "streak lines: speed lines, rain, or radial hyperspace streaks", "params": {"style": ["speed", "radial", "burst"], "dir": [0, 360, 180], "count": [5, 200, 60], "len": [0.05, 1, 0.4], "width": [0.5, 8, 2], "speed": [0, 5, 1.5]}},
+  "particles": {"kind": "over", "desc": "many small moving specks from x,y: sparks, dust, embers, snow, confetti, magic", "params": {"n": [1, 200, 60], "shape": ["dot", "spark", "streak", "ring", "square", "star", "glyph"], "motion": ["out", "in", "up", "down", "swirl", "drift", "burst"], "size": [1, 40, 6], "speed": [0, 2, 0.5], "life": [0.2, 6, 1.5], "spread": [0, 1, 0.4], "glow": [0, 1, 0.6]}},
+  "rings": {"kind": "over", "desc": "expanding / collapsing / pulsing circles at x,y", "params": {"n": [1, 8, 3], "r": [0.05, 1.2, 0.6], "width": [0.5, 30, 4], "style": ["out", "in", "pulse"]}},
+  "beam": {"kind": "over", "desc": "glowing energy beam from x,y to x2,y2", "params": {"x2": [-0.2, 1.2, 0.9], "y2": [-0.2, 1.2, 0.5], "width": [1, 80, 14], "flicker": [0, 1, 0.3], "color": "#7ad7ff", "color2": "#2a6bff"}},
+  "bolts": {"kind": "over", "desc": "lightning from x,y to x2,y2", "params": {"x2": [-0.2, 1.2, 0.5], "y2": [-0.2, 1.2, 0.8], "n": [1, 8, 3], "spread": [0, 1, 0.3], "width": [0.5, 10, 2.5], "color": "#cfe8ff", "color2": "#7aa8ff"}},
+  "orb": {"kind": "over", "desc": "glowing ball of light at x,y", "params": {"r": [0.02, 1, 0.15], "pulse": [0, 1, 0.2], "color": "#ffe27a"}},
+  "shape": {"kind": "over", "desc": "outline or filled shape at x,y (spins; n concentric copies)", "params": {"kind": ["ring", "circle", "square", "triangle", "star", "hex"], "size": [0.02, 1.5, 0.25], "rot": [0, 360, 0], "spin": [-720, 720, 60], "fill": [0, 1, 0], "width": [0.5, 20, 3], "n": [1, 8, 1]}},
+  "cracks": {"kind": "over", "desc": "glowing cracks spreading out from x,y (shattering reality)", "params": {"n": [1, 16, 8], "len": [0.1, 1.5, 0.7], "width": [0.5, 8, 2.2], "color": "#9fd0ff"}},
+  "grid": {"kind": "over", "desc": "glowing perspective floor grid or flat wall grid that scrolls", "params": {"style": ["floor", "wall"], "size": [10, 120, 50], "speed": [0, 5, 1], "color": "#37e7ff"}},
+  "code": {"kind": "over", "desc": "falling code rain", "params": {"size": [8, 40, 16], "speed": [0.2, 5, 1.5], "color": "#37ff6a"}},
+  "text": {"kind": "over", "desc": "big on-screen words", "params": {"text": "str:30", "size": [0.02, 0.3, 0.1], "font": ["sans", "serif", "mono", "impact"], "anim": ["pop", "none", "type", "glitch", "shake"]}},
+  "vortex": {"kind": "over", "desc": "light streaks rushing out of a dark centre (falling into a black hole)", "params": {"inner": [0.05, 0.5, 0.2], "color": "#ffc27a"}},
+  "magic": {"kind": "over", "desc": "rotating magic circle at x,y (tilt 1 = lying flat on the ground)", "params": {"r": [0.05, 0.8, 0.3], "tilt": [0, 1, 0], "n": [3, 12, 6], "color": "#b48cff", "color2": "#ffe27a"}}
+ },
+ "presets": {
+  "speedlines": {"desc": "manga speed lines streaming past (set dir 180 for a runner going right, 0 for left)", "sfx": "whoosh", "layers": [
+   {"type": "lines", "style": "speed", "dir": 180, "count": 70, "len": 0.5, "width": 2.2, "speed": 1.6, "ramp": "up"}
+  ]},
+  "turbo": {"desc": "going faster and faster: speed lines + growing shake + colour fringing + vignette (ramps up)", "sfx": "whoosh", "layers": [
+   {"type": "lines", "style": "speed", "dir": 180, "count": 90, "len": 0.6, "width": 2.4, "speed": 2.4, "ramp": "up"},
+   {"type": "shake", "amp": 0.45, "rate": 22, "ramp": "up"},
+   {"type": "rgbsplit", "amount": 0.5, "ramp": "up"},
+   {"type": "vignette", "amount": 0.5, "ramp": "up"},
+   {"type": "zoom", "amount": 0.08, "ramp": "up"}
+  ]},
+  "shockwave": {"desc": "an impact: expanding rings, white flash, shake, radial burst", "sfx": "impact", "layers": [
+   {"type": "rings", "style": "out", "n": 3, "r": 1, "width": 10, "color": "#ffffff", "color2": "#9fd0ff", "fade": 0.05},
+   {"type": "flash", "end": 0.2, "ramp": "burst", "i": 0.7},
+   {"type": "shake", "end": 0.5, "ramp": "burst", "amp": 0.8, "rate": 28},
+   {"type": "lines", "style": "burst", "count": 60, "len": 0.5, "width": 3, "end": 0.6}
+  ]},
+  "explosion": {"desc": "fiery blast with sparks, flash and shake", "sfx": "boom", "layers": [
+   {"type": "flash", "end": 0.18, "ramp": "burst", "color": "#fff2c0"},
+   {"type": "rings", "style": "out", "n": 2, "r": 0.9, "width": 14, "color": "#ffb347", "fade": 0.05},
+   {"type": "particles", "motion": "burst", "shape": "spark", "n": 90, "size": 7, "speed": 1.1, "life": 1.4, "spread": 0.05, "color": "#ffb347", "color2": "#ff5a1f", "end": 0.8},
+   {"type": "shake", "end": 0.6, "ramp": "burst", "amp": 0.9, "rate": 30},
+   {"type": "bloom", "end": 0.6, "ramp": "burst", "amount": 0.9}
+  ]},
+  "lightning": {"desc": "forked lightning crashing down with a flash", "sfx": "zap", "layers": [
+   {"type": "bolts", "x": 0.5, "y": 0, "x2": 0.5, "y2": 0.8, "n": 3, "spread": 0.35},
+   {"type": "flash", "ramp": "pulse", "i": 0.35, "color": "#cfe0ff"},
+   {"type": "bloom", "amount": 0.5}
+  ]},
+  "energy-beam": {"desc": "a huge glowing energy beam fired across the screen with sparks", "sfx": "laser", "layers": [
+   {"type": "beam", "x": 0.12, "y": 0.5, "x2": 1.1, "y2": 0.5, "width": 44, "flicker": 0.35},
+   {"type": "particles", "x": 0.12, "y": 0.5, "motion": "out", "shape": "spark", "n": 50, "size": 5, "speed": 0.9, "life": 0.7, "spread": 0.04, "color": "#cfefff", "color2": "#7ad7ff"},
+   {"type": "bloom", "amount": 0.7},
+   {"type": "shake", "amp": 0.25, "rate": 30}
+  ]},
+  "laser": {"desc": "a thin red laser line", "sfx": "laser", "layers": [
+   {"type": "beam", "x": 0.2, "y": 0.35, "x2": 1.1, "y2": 0.35, "width": 9, "flicker": 0.2, "color": "#ff4a4a", "color2": "#ff0000"},
+   {"type": "bloom", "amount": 0.5}
+  ]},
+  "aura": {"desc": "a glowing power aura with rising particles", "sfx": "shimmer", "layers": [
+   {"type": "orb", "y": 0.55, "r": 0.34, "pulse": 0.25, "i": 0.7},
+   {"type": "particles", "y": 0.85, "motion": "up", "shape": "dot", "n": 70, "size": 5, "speed": 0.55, "life": 2, "spread": 0.3, "color": "#ffe27a", "color2": "#ffffff"},
+   {"type": "rings", "style": "pulse", "n": 2, "r": 0.35, "width": 4, "color": "#ffe27a", "y": 0.55},
+   {"type": "bloom", "amount": 0.5}
+  ]},
+  "charge-up": {"desc": "power gathering: energy sucked inward, growing shake and glow, then a flash", "sfx": "riser", "layers": [
+   {"type": "rings", "style": "in", "n": 4, "r": 0.7, "width": 4, "color": "#7ad7ff"},
+   {"type": "particles", "motion": "in", "n": 100, "size": 4, "speed": 0.9, "life": 1, "spread": 0.8, "color": "#7ad7ff", "color2": "#ffffff"},
+   {"type": "shake", "amp": 0.5, "rate": 28, "ramp": "up"},
+   {"type": "bloom", "amount": 0.8, "ramp": "up"},
+   {"type": "flash", "start": 0.9, "ramp": "up", "i": 0.6}
+  ]},
+  "glitch": {"desc": "digital glitch with colour fringing and scanlines", "sfx": "glitch", "layers": [
+   {"type": "glitch", "amount": 0.7},
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "scanlines", "alpha": 0.2}
+  ]},
+  "reality-break": {"desc": "reality shatters: glowing cracks spread, glitching, colour split, shake, a negative flash", "sfx": "impact", "layers": [
+   {"type": "cracks", "y": 0.45, "n": 14, "len": 0.95},
+   {"type": "glitch", "start": 0.2, "amount": 0.8, "ramp": "up"},
+   {"type": "rgbsplit", "start": 0.3, "amount": 0.7, "ramp": "up"},
+   {"type": "shake", "start": 0.3, "amp": 0.6, "ramp": "up"},
+   {"type": "invert", "start": 0.62, "end": 0.7, "amount": 1, "fade": 0},
+   {"type": "flash", "start": 0.7, "end": 0.82, "ramp": "burst", "i": 0.8},
+   {"type": "bloom", "amount": 0.5}
+  ]},
+  "reality-warp": {"desc": "reality bends: rippling picture, a bulging lens, colour fringing, purple glow", "sfx": "rumble", "layers": [
+   {"type": "wave", "amp": 0.6, "freq": 5, "speed": 2.5},
+   {"type": "lens", "r": 0.35, "mag": 1.8, "ramp": "up"},
+   {"type": "rgbsplit", "amount": 0.35},
+   {"type": "bloom", "amount": 0.4},
+   {"type": "tint", "color": "#b06bff", "amount": 0.25, "mode": "overlay"}
+  ]},
+  "time-freeze": {"desc": "time stops: drained colour, icy tint, frozen dust, a shock ring", "sfx": "shimmer", "layers": [
+   {"type": "gray", "amount": 1, "end": 0.25, "ramp": "up"},
+   {"type": "tint", "color": "#7ad7ff", "amount": 0.6, "mode": "multiply"},
+   {"type": "vignette", "amount": 0.5, "color": "#001030"},
+   {"type": "bloom", "amount": 0.4},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 40, "size": 4, "speed": 0.08, "life": 5, "spread": 1, "color": "#cfefff"},
+   {"type": "rings", "style": "out", "n": 1, "r": 1, "width": 6, "color": "#9fe0ff", "end": 0.3}
+  ]},
+  "slow-motion": {"desc": "slow-motion look: ghost trails, soft focus, cool tint", "sfx": "none", "layers": [
+   {"type": "echo", "count": 3, "dx": 0.012, "alpha": 0.3},
+   {"type": "blur", "amount": 0.3},
+   {"type": "vignette", "amount": 0.5},
+   {"type": "tint", "color": "#9fb8ff", "amount": 0.12, "mode": "wash"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+  "time-rewind": {"desc": "VHS rewind look with ghosting and a rewind label", "sfx": "glitch", "layers": [
+   {"type": "rgbsplit", "amount": 0.4},
+   {"type": "scanlines", "alpha": 0.25},
+   {"type": "wave", "amp": 0.15, "freq": 14, "speed": 6},
+   {"type": "echo", "count": 4, "dx": -0.03, "alpha": 0.3},
+   {"type": "tint", "color": "#6fa8ff", "amount": 0.15, "mode": "wash"},
+   {"type": "text", "text": "◀◀ REWIND", "x": 0.5, "y": 0.12, "size": 0.05, "font": "mono", "anim": "none", "ramp": "pulse"}
+  ]},
+  "hyperspace": {"desc": "stars streak out of the centre as you leap to lightspeed", "sfx": "riser", "layers": [
+   {"type": "lines", "style": "radial", "count": 120, "len": 0.5, "width": 2.5, "speed": 2.5, "ramp": "up"},
+   {"type": "zoom", "amount": 0.15, "ramp": "up"},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "rgbsplit", "amount": 0.3, "ramp": "up"}
+  ]},
+  "vortex": {"desc": "light streaks rushing out of a dark centre (falling into a black hole)", "sfx": "rumble", "layers": [
+   {"type": "vortex", "y": 0.58}
+  ]},
+  "portal": {"desc": "a swirling glowing portal opens at x,y", "sfx": "shimmer", "layers": [
+   {"type": "orb", "r": 0.2, "color": "#7ad7ff", "i": 0.8},
+   {"type": "shape", "kind": "ring", "size": 0.34, "spin": 90, "n": 3, "color": "#7ad7ff", "width": 4},
+   {"type": "rings", "style": "pulse", "n": 2, "r": 0.38, "width": 4, "color": "#7ad7ff"},
+   {"type": "particles", "motion": "swirl", "n": 70, "size": 4, "speed": 0.9, "life": 1.6, "spread": 0.45, "color": "#7ad7ff", "color2": "#ffffff"},
+   {"type": "bloom", "amount": 0.6}
+  ]},
+  "teleport": {"desc": "vanish/appear: white flash, particles imploding, colour split, radial streaks", "sfx": "whoosh", "layers": [
+   {"type": "flash", "end": 0.25, "ramp": "burst"},
+   {"type": "particles", "motion": "in", "n": 80, "size": 4, "speed": 0.9, "life": 0.9, "spread": 0.45, "color": "#7ad7ff", "color2": "#ffffff", "end": 0.7},
+   {"type": "rgbsplit", "end": 0.5, "ramp": "burst", "amount": 0.8},
+   {"type": "lines", "style": "radial", "count": 50, "len": 0.35, "end": 0.5, "ramp": "burst"}
+  ]},
+  "matrix": {"desc": "green falling code over a green-tinted picture", "sfx": "none", "layers": [
+   {"type": "code"},
+   {"type": "tint", "color": "#00ff55", "amount": 0.45, "mode": "multiply"},
+   {"type": "scanlines", "alpha": 0.15},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+  "hologram": {"desc": "cyan hologram: scanlines, tint, flicker", "sfx": "none", "layers": [
+   {"type": "scanlines", "gap": 3, "alpha": 0.3, "color": "#7affff"},
+   {"type": "tint", "color": "#37e7ff", "amount": 0.5, "mode": "multiply"},
+   {"type": "glitch", "amount": 0.25},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "heat-haze": {"desc": "shimmering heat", "sfx": "none", "layers": [
+   {"type": "wave", "amp": 0.25, "freq": 7, "speed": 2},
+   {"type": "tint", "color": "#ff8a3d", "amount": 0.12, "mode": "wash"},
+   {"type": "bloom", "amount": 0.3}
+  ]},
+  "earthquake": {"desc": "violent ground shake with falling debris", "sfx": "rumble", "layers": [
+   {"type": "shake", "amp": 1, "rate": 26},
+   {"type": "particles", "y": 0, "motion": "down", "shape": "square", "n": 40, "size": 5, "speed": 0.8, "life": 1.2, "spread": 1, "color": "#8a6a4a", "color2": "#5a4a3a"},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "zoom-punch": {"desc": "a quick punch-in on a beat", "sfx": "impact", "layers": [
+   {"type": "zoom", "end": 0.3, "ramp": "burst", "amount": 0.35},
+   {"type": "rgbsplit", "end": 0.3, "ramp": "burst", "amount": 0.6},
+   {"type": "flash", "end": 0.12, "ramp": "burst", "i": 0.5}
+  ]},
+  "slow-zoom": {"desc": "a slow creeping zoom in", "sfx": "none", "layers": [
+   {"type": "zoom", "amount": 0.25, "ramp": "up"}
+  ]},
+  "whiteout": {"desc": "fade to white", "sfx": "none", "layers": [
+   {"type": "fade", "start": 0.4, "ramp": "up", "color": "#ffffff"}
+  ]},
+  "fade": {"desc": "fade to black (use on the last scene)", "sfx": "none", "layers": [
+   {"type": "fade", "start": 0.5, "ramp": "up"}
+  ]},
+  "flash": {"desc": "a white flash as the scene opens", "sfx": "none", "layers": [
+   {"type": "flash", "end": 0.3, "ramp": "burst"}
+  ]},
+  "vignette": {"desc": "dark cinematic edges", "sfx": "none", "layers": [
+   {"type": "vignette", "amount": 0.7}
+  ]},
+  "dream": {"desc": "dreamy glow, soft focus, drifting sparkles", "sfx": "shimmer", "layers": [
+   {"type": "bloom", "amount": 0.8},
+   {"type": "blur", "amount": 0.25},
+   {"type": "tint", "color": "#ffb3e6", "amount": 0.2, "mode": "wash"},
+   {"type": "wave", "amp": 0.15, "freq": 3, "speed": 1},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 40, "size": 4, "speed": 0.1, "life": 4, "spread": 1, "color": "#ffffff", "color2": "#ffd0f0"}
+  ]},
+  "nightmare": {"desc": "red-tinted nightmare: heavy vignette, glitching, shaking", "sfx": "rumble", "layers": [
+   {"type": "tint", "color": "#ff1a1a", "amount": 0.5, "mode": "multiply"},
+   {"type": "vignette", "amount": 0.8},
+   {"type": "glitch", "amount": 0.35},
+   {"type": "shake", "amp": 0.2, "rate": 18},
+   {"type": "rgbsplit", "amount": 0.4}
+  ]},
+  "rain": {"desc": "falling rain", "sfx": "none", "layers": [
+   {"type": "particles", "y": 0, "motion": "down", "shape": "streak", "n": 120, "size": 14, "speed": 1.6, "life": 0.6, "spread": 1, "glow": 0, "color": "#bcd8ff"},
+   {"type": "vignette", "amount": 0.3},
+   {"type": "tint", "color": "#3a5a8a", "amount": 0.25, "mode": "multiply"}
+  ]},
+  "snow": {"desc": "gently falling snow", "sfx": "none", "layers": [
+   {"type": "particles", "y": 0, "motion": "down", "shape": "dot", "n": 90, "size": 5, "speed": 0.25, "life": 4, "spread": 1, "glow": 0.3},
+   {"type": "tint", "color": "#9fb8ff", "amount": 0.08, "mode": "wash"}
+  ]},
+  "embers": {"desc": "rising fire embers", "sfx": "none", "layers": [
+   {"type": "particles", "y": 1, "motion": "up", "shape": "dot", "n": 70, "size": 5, "speed": 0.5, "life": 2.5, "spread": 1, "glow": 1, "color": "#ff8a3d", "color2": "#ffd23f"},
+   {"type": "tint", "color": "#ff5a1f", "amount": 0.1, "mode": "wash"},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+  "sparks": {"desc": "a burst of sparks", "sfx": "pop", "layers": [
+   {"type": "particles", "motion": "burst", "shape": "spark", "n": 60, "size": 6, "speed": 1, "life": 1.2, "spread": 0.05, "color": "#ffe27a", "color2": "#ff9a3d", "end": 0.8},
+   {"type": "flash", "end": 0.1, "ramp": "burst", "i": 0.4}
+  ]},
+  "confetti": {"desc": "party confetti burst", "sfx": "pop", "layers": [
+   {"type": "particles", "y": 0.3, "motion": "burst", "shape": "square", "n": 120, "size": 8, "speed": 0.9, "life": 2.2, "spread": 0.05, "glow": 0, "color": "#ff4fa0", "color2": "#ffd23f", "end": 0.9}
+  ]},
+  "magic-circle": {"desc": "a glowing rotating magic circle with rising sparkles", "sfx": "shimmer", "layers": [
+   {"type": "magic", "y": 0.55, "r": 0.32},
+   {"type": "particles", "y": 0.7, "motion": "up", "n": 40, "size": 4, "speed": 0.5, "life": 2, "spread": 0.3, "color": "#ffe27a"},
+   {"type": "bloom", "amount": 0.6},
+   {"type": "rings", "style": "pulse", "n": 1, "r": 0.4, "color": "#b48cff", "y": 0.55}
+  ]},
+  "telekinesis": {"desc": "objects floating on a wave of mental force", "sfx": "shimmer", "layers": [
+   {"type": "particles", "motion": "up", "shape": "square", "n": 50, "size": 6, "speed": 0.4, "life": 2.5, "spread": 0.5, "glow": 0.3, "color": "#cfd8ff"},
+   {"type": "orb", "r": 0.2, "color": "#9ab8ff", "pulse": 0.3, "i": 0.5},
+   {"type": "lens", "r": 0.25, "mag": 1.25, "ramp": "pulse"},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+  "gravity": {"desc": "gravity warps space: things pulled inward, a bending lens, growing shake", "sfx": "rumble", "layers": [
+   {"type": "particles", "motion": "in", "n": 90, "size": 4, "speed": 0.8, "life": 1.4, "spread": 0.9, "color": "#ffffff", "color2": "#9ab8ff"},
+   {"type": "lens", "r": 0.4, "mag": 1.9, "ramp": "up"},
+   {"type": "wave", "amp": 0.25, "freq": 4, "speed": 1.5, "ramp": "up"},
+   {"type": "shake", "amp": 0.3, "ramp": "up"},
+   {"type": "vignette", "amount": 0.5, "ramp": "up"}
+  ]},
+  "kaleidoscope": {"desc": "mind-bending kaleidoscope", "sfx": "none", "layers": [
+   {"type": "kaleido", "slices": 8, "ramp": "up"},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "tint", "color": "#ff6bd6", "amount": 0.2, "mode": "overlay"}
+  ]},
+  "mirror-world": {"desc": "the world mirrored down the middle", "sfx": "none", "layers": [
+   {"type": "mirror", "axis": "x"},
+   {"type": "tint", "color": "#7ad7ff", "amount": 0.2, "mode": "overlay"}
+  ]},
+  "pixelate": {"desc": "the picture dissolves into bigger and bigger pixels", "sfx": "glitch", "layers": [
+   {"type": "pixelate", "size": 24, "ramp": "up"}
+  ]},
+  "vhs": {"desc": "old VHS tape look", "sfx": "none", "layers": [
+   {"type": "scanlines", "alpha": 0.25},
+   {"type": "rgbsplit", "amount": 0.35},
+   {"type": "wave", "amp": 0.1, "freq": 18, "speed": 5},
+   {"type": "glitch", "amount": 0.2},
+   {"type": "gray", "amount": 0.3},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "cinematic": {"desc": "widescreen black bars with a filmic glow", "sfx": "none", "layers": [
+   {"type": "bars", "size": 0.1},
+   {"type": "vignette", "amount": 0.45},
+   {"type": "bloom", "amount": 0.25}
+  ]},
+  "negative": {"desc": "photo-negative flash", "sfx": "glitch", "layers": [
+   {"type": "invert", "end": 0.5, "ramp": "pulse"}
+  ]},
+  "thunderstorm": {"desc": "rain, lightning and a dark stormy tint", "sfx": "zap", "layers": [
+   {"type": "particles", "y": 0, "motion": "down", "shape": "streak", "n": 110, "size": 14, "speed": 1.6, "life": 0.6, "spread": 1, "glow": 0, "color": "#bcd8ff"},
+   {"type": "bolts", "x": 0.6, "y": 0, "x2": 0.45, "y2": 0.75, "n": 2, "spread": 0.4},
+   {"type": "flash", "ramp": "pulse", "i": 0.3, "color": "#cfe0ff"},
+   {"type": "tint", "color": "#3a4a6a", "amount": 0.35, "mode": "multiply"}
+  ]},
+  "dust": {"desc": "floating dust motes in a beam of light", "sfx": "none", "layers": [
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 90, "size": 4, "speed": 0.08, "life": 5, "spread": 1, "glow": 0.35, "color": "#fff1c8", "i": 0.9}
+  ]},
+  "fireflies": {"desc": "glowing fireflies drifting about", "sfx": "none", "layers": [
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 30, "size": 5, "speed": 0.1, "life": 4, "spread": 1, "glow": 1, "color": "#d9ff6a", "color2": "#fff3a0"}
+  ]},
+  "sparkle": {"desc": "twinkling sparkles", "sfx": "shimmer", "layers": [
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 50, "size": 6, "speed": 0.05, "life": 2.5, "spread": 1, "glow": 0.8, "color": "#ffffff", "color2": "#ffe27a"}
+  ]},
+  "power-surge": {"desc": "an electric power surge: lightning, flashes, fringing, radial streaks", "sfx": "zap", "layers": [
+   {"type": "bolts", "x": 0.5, "y": 0.5, "x2": 0.1, "y2": 0.1, "n": 3, "spread": 0.5},
+   {"type": "bolts", "x": 0.5, "y": 0.5, "x2": 0.9, "y2": 0.9, "n": 3, "spread": 0.5},
+   {"type": "flash", "ramp": "pulse", "i": 0.4},
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "lines", "style": "radial", "count": 40, "len": 0.3, "speed": 2},
+   {"type": "bloom", "amount": 0.6}
+  ]},
+  "grid-world": {"desc": "a glowing digital grid world", "sfx": "none", "layers": [
+   {"type": "grid", "style": "floor", "y": 0.5},
+   {"type": "tint", "color": "#7a3cff", "amount": 0.25, "mode": "overlay"},
+   {"type": "scanlines", "alpha": 0.15},
+   {"type": "bloom", "amount": 0.4}
+  ]}
+ }
+}

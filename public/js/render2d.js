@@ -1,5 +1,5 @@
 // 2D stick-figure renderer (flat layered scenery, black round-head figures with a rim light).
-import { pose, MOVE_SPEED, defaultFace, clamp, ease } from './anim.js';
+import { pose, MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
 import { rng } from './sets3d.js';
 import { drawCustomScenery, shade2 } from './scenery2d.js';
 
@@ -30,6 +30,7 @@ export class Renderer2D {
     const pal = PAL[time] || PAL.day;
     const shot = SHOT[scene.shot] || SHOT.medium;
     const u = clamp(t / Math.max(0.1, dur), 0, 1), e = ease(u);
+    const pc = paceAt(scene.pace, t, dur), uf = pc.frac, ef = ease(uf);      // walking / running can speed up or slow down over the scene
     let zoom = shot.z, camX = 0, camY = 0;
     const list = (scene.chars || []).slice(0, 4);
     const n = list.length;
@@ -42,10 +43,10 @@ export class Renderer2D {
       const mv = (emote === 'walk' || emote === 'run') && c.move && c.move !== 'none' ? c.move : null;
       let scale = slot[2], depth = slot[1];
       if (mv) {
-        const L = Math.min(MOVE_SPEED[emote] * dur, 4.5);
-        if (mv === 'left' || mv === 'right') { dir = DIRV[mv]; x = slot[0] + DIRV[mv] * (u - 1) * Math.min(L, 3.2); }
-        else if (mv === 'toward') { scale *= 0.55 + 0.45 * e; depth = 1 - e; dir = 1; }
-        else { scale *= 1.35 - 0.35 * e; dir = 1; }
+        const L = Math.min(MOVE_SPEED[emote] * dur * pc.mean, 4.5);
+        if (mv === 'left' || mv === 'right') { dir = DIRV[mv]; x = slot[0] + DIRV[mv] * (uf - 1) * Math.min(L, 3.2); }
+        else if (mv === 'toward') { scale *= 0.55 + 0.45 * ef; depth = 1 - ef; dir = 1; }
+        else { scale *= 1.35 - 0.35 * ef; dir = 1; }
       }
       return { ch, st: { emote, face: c.face || defaultFace(emote) }, x, dir, scale, depth, ph: i * 1.7, mv };
     });
@@ -69,7 +70,7 @@ export class Renderer2D {
     // characters back-to-front
     placed.sort((a, b) => b.depth - a.depth);
     const props = scene.props || [];
-    placed.forEach((p, i) => this.figure(ctx, cam, p, t + p.ph, props[i] || null, scene));
+    placed.forEach((p, i) => this.figure(ctx, cam, p, (isStride(p.st.emote) ? pc.phase : t) + p.ph, props[i] || null, scene));
     if (!sc) this.foreground(ctx, cam, scene.setting || 'street');
     // soft vignette
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.78);

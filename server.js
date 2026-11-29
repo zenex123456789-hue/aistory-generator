@@ -49,6 +49,7 @@ CFG.aiReady = Boolean(CFG.base && CFG.model && CFG.key);
 CFG.elevenReady = Boolean(CFG.elevenKey);
 
 const LIB = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'library.json'), 'utf8'));
+const FX = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'effects.json'), 'utf8'));   // visual effects: building blocks + ready-made presets
 
 function redact(s) {
   s = String(s);
@@ -69,6 +70,7 @@ const SHAPE = `{
   "format": "story",
   "note": "one friendly sentence to the user: what you made and one thing they could ask you to change",
   "captions": "",
+  "effects": {},
   "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "",
     "design": { "height": 1, "build": 1, "headSize": 1, "outfit": "hoodie", "bottoms": "pants", "accent": "#ffd23f", "shoes": "#ffffff", "parts": [] } } ],
   "places": { "p1": { "name": "Mossy valley", "light": "day", "sky": ["#3b8be0", "#cfeaff"], "ground": { "color": "#6fbf5a", "kind": "plain" },
@@ -77,7 +79,7 @@ const SHAPE = `{
     "text": "narration for this scene (also shown as captions)",
     "place": "p1", "setting": "park", "time": "day", "shot": "medium", "camera": "push",
     "chars": [ { "id": "a", "emote": "talk", "face": "smile", "pos": "center", "move": "none" } ],
-    "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none", "fx": "none"
+    "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none", "fx": [], "pace": null
   } ]
 }`;
 
@@ -105,7 +107,7 @@ const ART_GUIDE = `ART DIRECTION - you design how everything looks. Do not rely 
      block is any primitive: { "type": "block", "shape": box | sph | cyl | cone | prism, "size": [w,h,d], "color", "glow" } - use it for anything else (a table, a wall, a bed, a stage, a pond, a rocket). It sits on the ground; give "y" as its centre height to raise it.
    - Layout: characters stand at x -3..3 around z 0, so keep that area clear. Big far things (mountains, skyline, sun, moon) at z -60..-120, mid things (trees, houses, towers) at z -8..-45, a few small props close by at z -3..-8 with |x| > 3. Add depth with several layers.
    - Indoor: use "room" with a wall colour and put furniture (block, crate, sign...) against the back wall at z about -4.5, x between -12 and 12. Pick a floor colour or a checker floor.
-   - SPACE AND COSMIC LOOKS (black holes, planets, stars, "what if" science): set "ground": { "kind": "none" } for open space (no floor; a dense starfield is added for you) with a near-black "sky" such as ["#000004", "#0a0a1c"], "light": "night". Extra object types: blackhole (24 wide at s = 1; use s 1.2-3, z about -110, x -10..10, y 6-20 so it is not cropped; "color" = the hot inner light, "color2" = the outer glow, e.g. "#ffe6b8" and "#ff7a1f"), planet (about 11 wide at s = 1; "color" = oceans or surface, "color2" = continents; s 3-12; a huge planet low in the frame like Earth seen from orbit: y -30 to -60, s 8-12, z about -100), nebula (soft coloured gas, 40 wide, "color" and "color2", z about -125). "grow" (0-0.5, blackhole / planet / nebula only) makes the object swell over the scene so the viewer seems to be falling towards it. Use "chars": [] for pure space shots, a "push" camera for falling, and layer several objects (a planet at the bottom, a black hole above it, a moon). A scene's "fx" can add: vortex (streaks of light rushing out of a dark centre: falling into a black hole or hyperspace), flash (a white flash as the scene opens), fade (fades to black, for the last scene), vignette (dark cinematic edges).
+   - SPACE AND COSMIC LOOKS (black holes, planets, stars, "what if" science): set "ground": { "kind": "none" } for open space (no floor; a dense starfield is added for you) with a near-black "sky" such as ["#000004", "#0a0a1c"], "light": "night". Extra object types: blackhole (24 wide at s = 1; use s 1.2-3, z about -110, x -10..10, y 6-20 so it is not cropped; "color" = the hot inner light, "color2" = the outer glow, e.g. "#ffe6b8" and "#ff7a1f"), planet (about 11 wide at s = 1; "color" = oceans or surface, "color2" = continents; s 3-12; a huge planet low in the frame like Earth seen from orbit: y -30 to -60, s 8-12, z about -100), nebula (soft coloured gas, 40 wide, "color" and "color2", z about -125). "grow" (0-0.5, blackhole / planet / nebula only) makes the object swell over the scene so the viewer seems to be falling towards it. Use "chars": [] for pure space shots, a "push" camera for falling, and layer several objects (a planet at the bottom, a black hole above it, a moon). Scene effects such as "vortex" (light streaks rushing out of a dark centre: falling into a black hole), "hyperspace", "whiteout" and "fade" come from the VISUAL EFFECTS section below.
    - For a documentary or "what if" look set the top-level "captions": "cinema" (elegant italic subtitles) and give scenes a minimal readout instead of the pill: "hud": { "label": "BLACK HOLE", "value": "23,109,700 mi", "sub": "ARRIVAL IN 9 DAYS", "style": "readout" } (label up to 26 characters, value up to 22, sub up to 42; change the value from scene to scene so the numbers count down or up).
    - Use at most 18 object entries per place. Choose colours that suit the mood (night = dark blues and purples with stars, moon and glowing things; sunset = oranges and pinks).`;
 
@@ -124,8 +126,27 @@ function allowedBlock() {
     `accessory: ${L.accessories.join(' | ')}`,
     `props: any of ${L.props.join(', ')}`,
     `sfx: ${L.sfx.join(' | ')}`,
-    `fx (optional full-screen effect for a scene): ${(L.fx || ['none']).join(' | ')}`,
   ].join('\n');
+}
+
+// The visual-effects section of the prompt is built from public/data/effects.json, the same file the app draws from,
+// so every block and preset listed here really exists and nothing can drift out of date.
+function paramDoc(name, def) {
+  if (Array.isArray(def)) return typeof def[0] === 'number' ? `${name} ${def[0]}..${def[1]} (${def[2]})` : `${name} ${def.join('|')}`;
+  if (typeof def === 'string') return def.startsWith('str:') ? `${name} "text up to ${def.slice(4)} characters"` : `${name} "${def}"`;
+  return name;
+}
+function effectsGuide() {
+  const blocks = Object.entries(FX.types).map(([n, t]) => `  - ${n} (${t.kind === 'post' ? 'changes the picture' : 'drawn on top'}): ${t.desc}. ${Object.entries(t.params).map(([k, d]) => paramDoc(k, d)).join(', ')}`).join('\n');
+  const presets = Object.entries(FX.presets).map(([n, p]) => `${n} (${p.desc})`).join('; ');
+  return `VISUAL EFFECTS - you have a whole effects engine. Use it boldly whenever the story has power, magic, speed, impact, danger, dreams, glitches, sci-fi, horror, time or reality tricks, or anything else that deserves spectacle. A scene's "fx" is a list (at most 5) drawn over the picture, and you can combine them. There are three ways to use it:
+   1) Name a ready-made effect: "fx": ["shockwave", "aura"]. Ready-made: ${presets}.
+   2) Change a ready-made effect: { "preset": "aura", "color": "#ff3030", "i": 1.5, "start": 0.4, "end": 1, "x": 0.5, "y": 0.6 }. Any of these can be added: i = strength 0-2, start / end = when in the scene it plays (0 = the first moment, 1 = the last), x / y = where on screen (0-1; y 0 is the top), color / color2 = recolour it, dir = direction in degrees for streak lines (180 = lines fly to the left, which suits a character running to the right; 0 = to the right).
+   3) INVENT YOUR OWN from building blocks - this is how you make powers and effects that no preset covers. Write { "name": "reality tear", "layers": [ { "type": "cracks", "y": 0.45, "n": 12 }, { "type": "wave", "amp": 0.6, "ramp": "up" }, { "type": "rgbsplit", "amount": 0.7 } ] } (up to 10 layers) in a scene's "fx". An effect you use in several scenes is defined once in the top-level "effects": { "reality-tear": { "layers": [...] } } and then named in each scene's "fx": ["reality-tear"] (up to 8 of your own). Mix as many blocks as it takes: a time-stop is gray + tint + frozen particles; a reality-warp is wave + lens + kaleido + rgbsplit; a power-up is rings + particles + orb + shake + bloom; a villain's evil aura is a dark vignette + red tint + rising embers. Be inventive; the viewer should feel the power.
+   Every layer needs a "type" from the list below and may set any of its parameters (ranges and defaults shown as "min..max (default)"; anything you leave out uses the default). Every layer ALSO accepts: start, end (0..1, when in the scene it plays; defaults 0 and 1), ramp (flat | up = grows to full strength by its end | down | pulse = swells and fades | burst = hits at full strength then dies away), fade (0..0.5, smooth edges), i (strength 0..2, default 1), x, y (0..1, where on screen, default the centre), color, color2, seed (a different random pattern).
+${blocks}
+   How to make them feel good: pick a moment (start / end) instead of leaving things on all scene; use ramp "up" for building power or speed and "burst" for hits; layer a picture-changing block (shake, glitch, wave, rgbsplit, zoom, bloom) with a drawn-on-top one (rings, particles, bolts, flash); keep each effect to 2-6 layers; and do not put heavy effects on every scene - build to them. If you leave "sfx" out, a ready-made effect brings its own sound.
+   SPEED AND MOTION: "pace" makes a walking or running character move faster or slower during a scene: "pace": [1, 3] starts at normal cadence and ends at triple (range 0.4-4; the character also covers more ground). For "someone running faster every second", split it into several short scenes with rising pace ([1, 1.6], [1.6, 2.4], [2.4, 3.6], ...) and "move": "right" (or "toward"), put ["speedlines"] on the first, then "turbo" with growing "i", end with "hyperspace" / "shockwave" / "zoom-punch", and use a "hud" counter whose value climbs each scene (for example 10, 25, 60, 140, 300 km/h). Slow motion is pace 0.4 plus "slow-motion"; a time freeze is "time-freeze".`;
 }
 
 function artGuide() {
@@ -155,6 +176,8 @@ Allowed values (use ONLY these):
 ${allowedBlock()}
 
 ${artGuide()}
+
+${effectsGuide()}
 
 Rules:
 - Exactly ${sceneCount} scenes (${lengthLabel}), unless the user states a duration or a number of scenes: then match it (about 4 seconds per scene, between 3 and 24 scenes).

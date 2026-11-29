@@ -1,6 +1,7 @@
 // The video studio: timeline, playback and real-time video export (canvas + audio -> MP4/WebM).
 import { Renderer2D } from './render2d.js';
-import { drawCaptions, drawHud, drawDip, drawFx, timeWords, estimateDuration } from './overlay.js';
+import { drawCaptions, drawHud, drawDip, timeWords, estimateDuration } from './overlay.js';
+import { FxRunner } from './fx.js';
 import { fetchTts } from './ai.js';
 
 export class Studio {
@@ -17,6 +18,7 @@ export class Studio {
     this.time = 0; this.playing = false; this.exporting = false; this.lastScene = -1;
     this.voiceBuffers = new Map();
     this.cast = new Map();
+    this.fx = new FxRunner(); this.fxSchema = null;   // visual effects: schema = /data/effects.json, set by the app once loaded
     this._loop = this._loop.bind(this);
   }
 
@@ -109,7 +111,7 @@ export class Studio {
       this.r2d.render(sc.scene, this.cast, t, sc.dur, style);
       if (style.mode === '3d' && !this.has3d) { this.octx.fillStyle = 'rgba(0,0,0,0.6)'; this.octx.fillRect(0, H * 0.45, W, H * 0.1); this.octx.fillStyle = '#fff'; this.octx.font = `${W * 0.035}px Poppins, sans-serif`; this.octx.textAlign = 'center'; this.octx.fillText('3D is not available on this device - showing 2D', W / 2, H * 0.505); }
     }
-    drawFx(this.octx, W, H, sc.scene.fx, t, sc.dur);
+    this.fx.render(this.octx, W, H, this.fx.layersFor(sc.scene.fx, this.project.effects, this.fxSchema), t, sc.dur);
     drawHud(this.octx, W, H, sc.scene.hud);
     // a script can ask for documentary subtitles; "Off" in the settings still switches captions off
     const capOpts = this.project.captions === 'cinema' && this.settings.captionStyle !== 'off' ? { ...this.settings, captionStyle: 'cinema' } : this.settings;

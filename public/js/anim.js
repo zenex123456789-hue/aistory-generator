@@ -5,6 +5,19 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = x => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
 export const MOVE_SPEED = { walk: 1.5, run: 4.2 };
+
+/**
+ * A scene's "pace" = [start, end] cadence multipliers for walking / running (1 = normal), changing steadily over the scene.
+ * Returns { phase: the clock to feed the walk/run animation, frac: how far along the journey the character is (0..1), mean: average pace }.
+ */
+export function paceAt(pace, t, dur) {
+  const D = Math.max(0.1, dur), tt = clamp(t, 0, D), k = tt / D;
+  if (!pace) return { phase: t, frac: k, mean: 1 };
+  const [a, b] = pace, phase = a * tt + ((b - a) * tt * k) / 2, total = a * D + ((b - a) * D) / 2;
+  return { phase, frac: total > 0 ? clamp(phase / total, 0, 1) : k, mean: total / D };
+}
+const isStride = (emote) => emote === 'walk' || emote === 'run';
+export { isStride };
 export const EMOTE_FACE = { shock: 'shock', happy: 'laugh', sad: 'sad', fall: 'shock', dance: 'laugh', wave: 'smile', point: 'neutral', think: 'neutral', dribble: 'neutral', run: 'neutral', walk: 'smile', talk: 'smile', idle: 'neutral', sit: 'neutral' };
 
 export function defaultFace(emote) { return EMOTE_FACE[emote] || 'neutral'; }

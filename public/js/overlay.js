@@ -127,43 +127,6 @@ function drawReadout(ctx, W, H, hud) {
   ctx.restore();
 }
 
-/** Full-screen scene effects drawn over the picture: vortex | flash | fade | vignette. t = seconds into the scene. */
-export function drawFx(ctx, W, H, fx, t, dur) {
-  if (!fx || fx === 'none') return;
-  ctx.save();
-  if (fx === 'vignette') {
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.7)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  } else if (fx === 'flash') {
-    const a = Math.pow(1 - clamp(t / 0.55, 0, 1), 2);
-    if (a > 0) { ctx.fillStyle = `rgba(255,255,255,${0.92 * a})`; ctx.fillRect(0, 0, W, H); }
-  } else if (fx === 'fade') {
-    const k = clamp((t - dur * 0.5) / Math.max(0.2, dur * 0.5), 0, 1);
-    if (k > 0) { ctx.fillStyle = `rgba(0,0,0,${k})`; ctx.fillRect(0, 0, W, H); }
-  } else if (fx === 'vortex') {
-    // streaks of light rushing outwards from a dark centre: falling into a black hole / hyperspace
-    const cx = W / 2, cy = H * 0.58, reach = Math.hypot(W, H) * 0.62, inner = Math.min(W, H) * 0.2;
-    const open = clamp(t / 0.7, 0, 1);
-    ctx.globalAlpha = open;
-    const bg = ctx.createRadialGradient(cx, cy, inner * 0.9, cx, cy, reach); bg.addColorStop(0, 'rgba(8,3,2,0.96)'); bg.addColorStop(0.35, 'rgba(40,16,8,0.5)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    const cols = ['#fff1d0', '#ffc27a', '#ff8a3d', '#ffe3b0'];
-    for (let i = 0; i < 170; i++) {
-      const h1 = Math.sin(i * 12.9898) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(i * 78.233) * 12345.678, r2 = h2 - Math.floor(h2);
-      const ang = r1 * Math.PI * 2 + i * 0.002 * t, speed = 0.35 + r2 * 0.7, ph = (t * speed + r1 * 3.7) % 1;
-      const rad = inner + Math.pow(ph, 1.7) * (reach - inner), len = (0.02 + ph * 0.3) * (reach - inner);
-      const a0 = rad - len, ca = Math.cos(ang), sa = Math.sin(ang);
-      ctx.strokeStyle = cols[i % cols.length]; ctx.globalAlpha = open * Math.sin(Math.PI * ph) * 0.85;
-      ctx.lineWidth = (0.6 + ph * 3.4) * (W / 700);
-      ctx.beginPath(); ctx.moveTo(cx + ca * Math.max(inner, a0), cy + sa * Math.max(inner, a0)); ctx.lineTo(cx + ca * rad, cy + sa * rad); ctx.stroke();
-    }
-    ctx.globalAlpha = open; ctx.strokeStyle = 'rgba(255,200,120,0.55)'; ctx.lineWidth = W * 0.012; ctx.shadowColor = 'rgba(255,170,80,0.9)'; ctx.shadowBlur = W * 0.04;
-    ctx.beginPath(); ctx.arc(cx, cy, inner, 0, Math.PI * 2); ctx.stroke();
-  }
-  ctx.restore();
-}
-
 export function drawDip(ctx, W, H, t) {
   const a = 1 - clamp(t / 0.16, 0, 1);
   if (a <= 0) return;
