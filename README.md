@@ -93,6 +93,23 @@ The same description is drawn by both the 3D and the 2D renderer (`public/js/sce
 - **34 ready-made places** (`public/js/places.js`): beach, forest, jungle, snow, mountain, farm, village, castle, harbor, carnival, rooftop, suburb, highway, playground, stadium, campsite, graveyard, moon, space, parking, and indoors kitchen, bedroom, classroom, library, gym, mall, subway, hospital, office, lab, arcade, museum, concert and garage. They are ordinary scenery descriptions (floor, props, crowd, day / sunset / night) that `scene.setting` can name, so they work in 2D and 3D, appear in the Place menu and are described to the AI. Add one by adding an entry to `PLACE_DEFS` and running `npm run sync:library`.
 - **No three.js**: the 3D look is still the small custom WebGL renderer (`gl3d.js`), with no third-party dependency.
 
+## Story packs: 20 original genre toolboxes
+
+Ready-made **original** characters, held items and home places in the style of popular genres. Nothing is copied from an existing series: every name, outfit, gadget and map was invented for this app, and the tests refuse any pack text that names a real franchise, character or place (`test/packs.test.mjs`). If a story asks for an existing franchise's character, the AI is told to write an original one of the same genre instead.
+
+| Genre style | Packs (`public/js/packs-*.js`) |
+| --- | --- |
+| Anime-style genres | Ember Veil Clans (ninja-clan villages), Skyfist Trials (sky tournaments and energy fighters), Ashen Rim Garrison (walled cities and stone giants), Tideborn Crew (pirate crews), Lantern Wardens (spirit guardians), Apex Striker Camp (football talent camp), Luminary Academy (hero school), Moonblade Order (night-creature hunters), Hexwork Academy (curse-sorcery school), Gildwright Guild (alchemy and clockwork), Wayfarer Licence (exam explorers), Sigil Guild (guild mages), Aetherline Online (virtual world), Deadpan Champion (comedy hero), Starlane Bounty (space bounty hunters), Ironhelm Pilots (mecha), Cloak & Cradle (double-life neighbours) |
+| Superhero verses | Brightline City (bright city heroes), Pantheon League (mythic icons, a golden capital and a gothic harbour), Skyward Legacy (a teen hero, a famous father and a visitor from far away) |
+
+Together that is **63 characters, 60 held items and 47 places** (each pack also has its own buildings, drawn from simple parts).
+
+- **Characters work in any place.** A pack is a toolbox, not a world. For a "what if I gained the power of a hero" story in an ordinary street or school, give a cast member `"template": "<character id>"` and keep the normal setting. The template supplies the whole look (body, outfit, hair, colours, extra pieces); the AI still writes the character's own `id` and `name`, and any field it also writes (`shirt`, `hair`, `design`…) overrides the template. Unknown templates are ignored. Resolution happens in `sanitizeScript` (`ai.js`), so saved projects keep a plain character.
+- **Items and places work with anyone.** A pack place is a normal `setting` value (beach, kitchen… or `ember-village`, `sky-arena`, `rim-city`…) and a pack item is a normal prop name (`moon-blade`, `sea-chart`, `hex-seal`…). They get the same real floors, crowds, ambient life and 2D/3D drawing as the built-in places and props.
+- **In the editor**, every character card has a *Pack character…* picker that applies any ready-made look (you can still tweak the colours, sliders and name afterwards).
+- **How it is built:** `packkit.js` has the building blocks (hoods, scarves, capes, wings, armour plates, blades, tiered towers, gates, façades…), `packs-anime.js` / `packs-anime2.js` / `packs-hero.js` hold the packs as plain data, `packs.js` registers them. `props.js` merges the items, `places.js` merges the places, and `npm run sync:library` writes the pack list into `public/data/library.json` so `server.js` can describe every pack to the AI (the *STORY PACKS* part of the art guide).
+- **Adding your own pack:** copy a pack in one of the `packs-*.js` files, give it new ids (they must be unique across all packs), add it to that file's export, then run `npm run sync:library` and `node test/packs.test.mjs`.
+
 ## Visual effects library
 
 Any scene can carry spectacle: power-ups, shockwaves, lightning, portals, time freezes, reality cracking apart, glitches, speed lines, rain, magic circles, and so on. There are three layers to it, all in plain JSON, so nothing the AI writes can run code:
@@ -175,7 +192,9 @@ node test/refs.test.mjs                # reference-picture helpers: no browser n
 node test/gfx-smoke.cjs http://localhost:3100 /tmp/gfxshots # draws every graphic in Chrome, saves a contact sheet (graphics.png)
 node test/assets.test.mjs              # scenery assets, ambient life, props, custom builds: no browser needed
 node test/assets-smoke.cjs http://localhost:3100 /tmp/assetshots # draws every asset and prop in 2D and 3D, saves contact sheets
-node test/places-smoke.cjs http://localhost:3100 /tmp/placeshots # draws all 34 ready-made places at day / sunset / night in 2D and 3D (blank picture, missing floor, slow frame = fail)
+node test/places-smoke.cjs http://localhost:3100 /tmp/placeshots # draws every ready-made and pack place at day / sunset / night in 2D and 3D (blank picture, missing floor, slow frame = fail)
+node test/packs.test.mjs               # story packs: valid designs, items, places, templates in scripts, the AI prompt, and the originality guard (no browser needed)
+node test/packs-smoke.cjs http://localhost:3100 /tmp/packshots # draws every pack character and item in 2D and 3D, saves a contact sheet (characters.png)
 node test/export-pause.cjs                # leaving the app mid-export: the recording pauses and carries on (needs the mock server running)
 node test/voice-double-tap.cjs          # tapping play twice while the narration is made must not start two runs (needs the mock server running)
 npm run sync:library                   # after adding scenery types or props: updates public/data/library.json (the AI's toolkit)

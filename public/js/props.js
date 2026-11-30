@@ -3,6 +3,8 @@
 // looks the same in 2D and 3D, and an AI-built prop ({ name, parts }) uses exactly the same format as the built-in ones.
 // The six oldest props (ball, book, box, trophy, phone, bag) keep their hand-made drawings in the renderers.
 
+import { PACK_PROPS } from './packs.js';
+
 export const LEGACY_PROPS = ['ball', 'book', 'box', 'trophy', 'phone', 'bag'];
 
 // Hand space: the arm is a 0.32-deep box above the fist, so the default depth (Z) puts a prop just in front of it; a z given
@@ -80,6 +82,7 @@ const DEFS = {
   soda: { tilt: -0.05, parts: [p('cyl', [0.22, 0.4, 0.22], [0, 0.2, 0.14], '#e8453c'), p('cyl', [0.24, 0.04, 0.24], [0, 0.42, 0.14], '#f6f2e6'), p('cyl', [0.03, 0.3, 0.03], [0.05, 0.6, 0.14], '#ffd23f', { rot: [0, 0, -0.2] })] },
 };
 
+Object.assign(DEFS, PACK_PROPS);   // the story packs' held items (packs.js) are drawn exactly like the built-in ones
 export const HELD_PROPS = [...LEGACY_PROPS, ...Object.keys(DEFS)];
 
 function tilted(parts, a) {

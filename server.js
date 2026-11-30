@@ -124,7 +124,13 @@ const ART_GUIDE = `ART DIRECTION - you design how everything looks. Do not rely 
    - REAL FLOORS: the ground "kind" is what the floor is made of, drawn the same in 2D and 3D. road (asphalt with lane lines, kerbs and a far pavement; "color2" = line colour), sidewalk (a raised pavement with kerb, then a road with a crosswalk, then the far pavement), pavement (slabs), cobble (stone setts), wood (planks), tile (grout lines; "color2" = grout), carpet, grass, dirt, sand, snow, court (ball court with lines; "color" = court, "color2" = line colour) and metal (deck plates). Pick the kind that fits the place: a street = sidewalk or road, a house or shop interior = wood, tile or carpet (with "room"), a market square = cobble, a beach = sand, a ship or lab = metal. "verge" is the earth around a road, court or deck.
    - BACKGROUND PEOPLE: a place with no "crowd" gets people automatically (streets, squares, plazas, courts and parks get a few to a dozen; bedrooms, deserts and open space get none). Set "crowd" to none | few | some | busy | packed to choose: packed for a concert, carnival or stadium, busy for a mall or market, some for a street or subway, few for a quiet park or classroom, none for a lonely or eerie place. The people walk, jog, chat, sit, play and cheer by themselves and cast shadows.
    - EXTRA ASSETS (size at s = 1): people types stander (waits), sitter (on a bench or the ground), chatters (a pair talking), jogger, kid (runs about) and huddle (a cheering group); street: mailbox, hydrant, trashcan, cone, barrier, busstop, phonebooth, signpost, umbrella, icecream (cart); home: fridge, stove, sink (with counter), bathtub, rug (flat), floorlamp, wallclock and painting (on a wall), piano, fireplace, counter (a bar or shop counter with stools), wardrobe; school and work: whiteboard, lockers, server (rack), robot, hologram, arcade (machine); play and farm: sandcastle, swing, slide, haystack, well, scarecrow, pool (flat water); fantasy: chest, portal (glowing ring). Optional "axis": "z" makes a walker go towards or away from the camera instead of across.
-   - Use at most 22 object entries per place. Choose colours that suit the mood (night = dark blues and purples with stars, moon and glowing things; sunset = oranges and pinks).`;
+   - Use at most 22 object entries per place. Choose colours that suit the mood (night = dark blues and purples with stars, moon and glowing things; sunset = oranges and pinks).
+
+3) STORY PACKS: ORIGINAL ready-made characters, held items and home places in the style of popular genres (ninja clans, sky tournaments, walled-city survival, pirate crews, spirit wardens, football camps, hero academies, monster hunters, curse schools, alchemists, exam explorers, guild mages, virtual worlds, deadpan heroes, space bounty hunters, mecha pilots, spy neighbours, city heroes, mythic icons, generations of heroes). A pack is only a toolbox, so mix packs freely:
+   - A cast entry may add "template": "<character id>" to get that character's whole look (body, outfit, hair, colours and extra pieces). You still write your own "id" and "name"; any field you also write ("shirt", "hair", "design"...) overrides the template. A template character works in ANY place: a "what if I gained the powers of a hero" story in an ordinary street, school or kitchen is fine, so never force a character into its own pack's places.
+   - A pack place is a valid scene "setting" and a pack item is a valid "props" name. Use them with any cast, or leave them out.
+   - These packs are original. Never copy an existing franchise's characters, outfits, items, maps or names: if the story names one, write an original character of the same genre (from a pack, with an original name) and keep the details generic.
+   Packs:\${LIB_PACKS}`;
 
 function allowedBlock() {
   const L = LIB;
@@ -194,7 +200,8 @@ Use the whole toolbox, but do not decorate for its own sake: every effect and gr
 
 function artGuide() {
   const D = LIB.design || {};
-  return ART_GUIDE.split('${LIB_OUTFITS}').join((D.outfits || []).join(' | ')).split('${LIB_TYPES}').join((D.sceneryTypes || []).join(', '));
+  const packs = (LIB.packs || []).map((p) => `\n   - ${p.id} (${p.name}, ${p.genre}): characters ${p.characters.map((c) => c.id + ' = ' + c.note).join('; ')}. items: ${p.items.join(', ')}. places: ${p.places.join(', ')}.`).join('');
+  return ART_GUIDE.split('${LIB_OUTFITS}').join((D.outfits || []).join(' | ')).split('${LIB_TYPES}').join((D.sceneryTypes || []).join(', ')).split('${LIB_PACKS}').join(packs);
 }
 
 function scriptSystemPrompt(sceneCount, lengthLabel) {
@@ -664,4 +671,4 @@ if (require.main === module) {
     console.log(CFG.aiReady ? `AI ready (model: ${CFG.model})` : 'AI NOT configured - set OPENAI_COMPAT_BASE_URL, OPENAI_COMPAT_MODEL and OPENAI_COMPAT_API_KEY');
   });
 }
-module.exports = { server, CFG };
+module.exports = { server, CFG, artGuide };

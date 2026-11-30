@@ -9,6 +9,7 @@ import { health, fetchTts, fetchIdeas, writeScript, reviseScript, pendingJob, fi
 import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
 import { initInstall } from './install.js';
 import { propName } from './props.js';
+import { PACKS, TEMPLATES } from './packs.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -327,9 +328,13 @@ function gfxRow(s) {
   return `<div style="margin-top:6px"><div class="toggle-line">${add}${items.length ? `<span class="mini" style="margin:0">${items.length} graphic${items.length > 1 ? 's' : ''} on this scene</span>` : ''}</div>${rows}</div>`;
 }
 
+// "Pack character…" picker: every ready-made character from the story packs (packs.js), grouped by pack.
+const PACK_SELECT = `<select data-cfpack aria-label="Give this character a ready-made look from a story pack" style="margin-top:6px"><option value="">Pack character…</option>${PACKS.map((p) => `<optgroup label="${esc(p.name)}">${p.characters.map((ch) => `<option value="${esc(ch.id)}">${esc(ch.name)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+
 function castHtml(c) {
   return `<div class="cast-item" data-cid="${esc(c.id)}">
     <div class="row" style="flex-wrap:nowrap"><input type="text" data-cf2="name" maxlength="24" value="${esc(c.name)}" aria-label="Character name"><button class="btn small danger" data-act="delcast" type="button" aria-label="Delete character">🗑</button></div>
+    ${PACK_SELECT}
     <div class="grid2"><div><label class="mini">Hair style</label><select data-cf2="hairStyle">${opt(lib.hairStyles, c.hairStyle)}</select></div><div><label class="mini">Accessory</label><select data-cf2="accessory">${opt(lib.accessories, c.accessory)}</select></div></div>
     <div class="colors"><label>Shirt <input type="color" data-cf2="shirt" value="${esc(c.shirt)}"></label><label>Pants <input type="color" data-cf2="pants" value="${esc(c.pants)}"></label><label>Hair <input type="color" data-cf2="hair" value="${esc(c.hair)}"></label><label>Skin <input type="color" data-cf2="skin" value="${esc(c.skin)}"></label></div>
     <div style="margin-top:8px"><label class="mini">Text on shirt (up to 5 letters)</label><input type="text" data-cf2="shirtText" maxlength="5" value="${esc(c.shirtText)}"></div>
@@ -446,6 +451,14 @@ function wireScenes() {
     const c = project.cast.find((x) => x.id === el.dataset.cid); if (!c) return;
     c[e.target.dataset.cf2] = e.target.value; refresh();
     if (e.target.dataset.cf2 === 'name') { /* names appear in scene pickers; refreshed on next full render */ }
+  });
+  $('castList').addEventListener('change', (e) => {
+    if (e.target.dataset.cfpack === undefined || !e.target.value) return;
+    const c = project.cast.find((x) => x.id === e.target.closest('[data-cid]').dataset.cid), t = TEMPLATES[e.target.value]; if (!c || !t) return;
+    for (const k of ['skin', 'hair', 'hairStyle', 'shirt', 'pants', 'accessory', 'shirtText']) c[k] = t[k];
+    c.design = JSON.parse(JSON.stringify(t.design));
+    if (/^Character \d+$/.test(c.name)) c.name = t.name;
+    renderScenes(); refresh();
   });
   $('castList').addEventListener('change', (e) => { if (e.target.dataset.cf2 === 'name') { const sc = $('sceneList').scrollTop; renderScenes(); } });
   $('castList').addEventListener('click', (e) => {

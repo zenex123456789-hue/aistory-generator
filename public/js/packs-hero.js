@@ -1,0 +1,90 @@
+// Original superhero "verses" (see packs-anime.js): a bright city-hero world, a mythic-icons world with a gothic city,
+// and a generations-of-heroes world. All heroes, costumes, gadgets and maps are invented for this app.
+// Because pack characters work in ANY place, "what if I gained the powers of ..." stories can be set in a normal street.
+import { o, row, scatter, heavens } from './placekit.js';
+import { pack, hero, item, hp, bp, tiers, gateArch, facade, dome, pillarRow, ring, blade,
+  hood, goggles, visor, faceMask, headband, spikes, mane, ponytail, topknot, horns, earTips, brimHat, helmet, beard, glassesRound, halo, antenna,
+  collar, holster, floatMark, cape, scarf, mantle, shoulderPads, chestPlate, emblem, sash, belt, backpack, wings, fins, tail, flare, eyesGlow, bracers, gauntletR } from './packkit.js';
+
+// ===== 18. BRIGHTLINE CITY — a bright, busy city of costumed heroes ========================================================
+const BRIGHTLINE = pack('brightline-city', 'Brightline City', 'bright big-city superhero verse',
+  'A glittering city of skyscrapers, a hero tower with a landing pad, and heroes with very different powers.', [
+    hero('voltcourier', 'Voltcourier', 'speedy teal-and-white hero with lightning-bolt belt and gold goggles', { skin: '#d9a073', hair: '#1a1a2a', style: 'spiky', shirt: '#18b8c8', pants: '#f4f1e8' },
+      { h: 1.02, b: 0.98, outfit: 'suit', accent: '#ffe27a', shoes: '#f4f1e8', parts: [goggles('#f4f1e8', '#ffe27a'), belt('#f4f1e8', '#ffe27a'), bracers('#f4f1e8', true), emblem('#ffe27a', true, 'prism')] }),
+    hero('bulwark-bronze', 'Bulwark', 'huge bronze-and-green armoured hero with a glowing chest crest', { skin: '#c99468', hair: '#2a2a2a', style: 'short', shirt: '#4a6a3a', pants: '#3a4a2a' },
+      { h: 1.18, b: 1.55, outfit: 'armor', accent: '#7aff9a', shoes: '#8a6a2a', parts: [helmet('#b8863a', '#6a8a4a'), chestPlate('#b8863a', '#7aff9a'), shoulderPads('#b8863a'), emblem('#7aff9a', true), belt('#3a4a2a', '#7aff9a')] }),
+    hero('gale-harrow', 'Gale Harrow', 'wind-rider with a huge flowing orange scarf, goggles and a slate jacket', { skin: '#f0c8a0', hair: '#e8e8f0', style: 'long', shirt: '#3a4a6a', pants: '#2a3350' },
+      { h: 1.06, b: 0.92, outfit: 'hoodie', accent: '#ff8a4a', shoes: '#ff8a4a', parts: [scarf('#ff8a4a', 1.6), goggles('#2a3350', '#9fe8ff'), bracers('#ff8a4a', true), belt('#2a3350', '#ff8a4a')] }),
+    hero('prism-kestrel', 'Prism Kestrel', 'winged hero in a deep violet suit with glowing magenta wings and a mirrored visor', { skin: '#e8c4a0', hair: '#2a1a3a', style: 'short', shirt: '#2a1a4a', pants: '#2a1a4a' },
+      { h: 1.05, b: 0.95, outfit: 'suit', accent: '#ff5ab8', shoes: '#ff5ab8', parts: [wings('#ff5ab8', true, 1.5), visor('#ffd0ff'), emblem('#ff5ab8', true, 'prism'), belt('#2a1a4a', '#ff5ab8')] }),
+  ], {
+    'arc-baton': item(-0.2, hp('cyl', [0.09, 0.9, 0.09], [0, 0.45, 0.14], '#3a4458'), hp('cyl', [0.12, 0.2, 0.12], [0, 0.95, 0.14], '#ffe27a', { glow: true }), hp('cyl', [0.12, 0.2, 0.12], [0, 0.06, 0.14], '#ffe27a', { glow: true })),
+    'hardlight-panel': item(-0.05, hp('prism', [0.7, 0.62, 0.06], [0, 0.5, 0.2], '#7fe8ff', { glow: true }), hp('prism', [0.7, 0.62, 0.06], [0, 0.18, 0.2], '#7fe8ff', { glow: true, rot: [0, 0, 3.1416] }), hp('box', [0.2, 0.2, 0.08], [0, 0.34, 0.22], '#ffffff', { glow: true })),
+    'signal-beacon': item(-0.05, hp('box', [0.3, 0.24, 0.3], [0, 0.18, 0.14], '#3a4458'), hp('cyl', [0.05, 0.5, 0.05], [0, 0.55, 0.14], '#8a909c'), hp('sph', [0.2, 0.2, 0.2], [0, 0.84, 0.14], '#ff5a5a', { glow: true })),
+  }, {
+    'brightline-downtown': (t) => ({ name: 'Brightline Downtown', crowd: 'busy', ground: { kind: 'road', color: '#4a4f58', color2: '#e8e0b0', verge: '#8a8f98' }, objects: [
+      ...heavens(t, { clouds: 3 }), o('build', -16, -22, { s: 1.3, parts: facade(9, 22, '#6a7a9a', '#ffe9a0', t !== 'day', 3, 6) }), o('build', 0, -28, { s: 1.4, parts: [...facade(10, 30, '#8a9ab8', '#ffe9a0', t !== 'day', 3, 7), bp('cyl', [0.3, 5, 0.3], [0, 32.5, 0], '#c8c8d4'), bp('sph', [0.8, 0.8, 0.8], [0, 35, 0], '#ff5a5a', { glow: true })] }), o('build', 16, -22, { s: 1.3, parts: facade(9, 18, '#5a6a8a', '#ffe9a0', t !== 'day', 3, 5) }),
+      o('billboard', -8, -9, { s: 1.4 }), o('trafficlight', 8, -5, { s: 1.1 }), o('car', -4, -3.4, { s: 1, life: 'patrol', span: 24 }), o('bus', 6, -3.8, { s: 1, life: 'patrol', span: 30 }), row('lamp', 4, [-14, 14], -5.8, {}), o('neon', 12, -10, { text: 'DINER', y: 4, s: 1, color: '#ff5ab8' }), scatter('birds', 2, [-10, 10], [-30, -40], { y: 18, seed: 7 }) ] }),
+    'beacon-tower-roof': (t) => ({ name: 'Beacon Tower Roof', crowd: 'none', ground: { kind: 'metal', color: '#6a7080', color2: '#4a5060', verge: '#3a4050' }, objects: [
+      ...heavens(t === 'day' ? 'sunset' : t, { clouds: 4 }), o('build', 0, -10, { s: 1, parts: [bp('cyl', [9, 0.2, 9], [0, 0.1, 0], '#3a3f4c'), bp('cyl', [7.6, 0.22, 7.6], [0, 0.12, 0], '#18b8c8', { glow: true }), bp('cyl', [5, 0.24, 5], [0, 0.14, 0], '#3a3f4c'), bp('box', [1.6, 0.26, 0.4], [0, 0.16, 0], '#ffe27a', { glow: true })] }),
+      o('build', -12, -8, { s: 1, parts: [bp('cyl', [0.5, 10, 0.5], [0, 5, 0], '#c8c8d4'), bp('sph', [1, 1, 1], [0, 10.4, 0], '#ff5a5a', { glow: true })] }), scatter('build', 3, [-30, 30], [-30, -60], { s: 1, parts: facade(8, 16, '#4a5a7a', '#ffe9a0', true, 3, 4), seed: 5 }), row('fence', 6, [-14, 14], -4.4, { color: '#9aa4b8' }), o('helicopter', 14, -24, { s: 1, y: 7 }), o('flag', 9, -6, { color: '#18b8c8' }), o('spotlight', -8, -6, { s: 1.2 }) ] }),
+    'skybridge-harbor': (t) => ({ name: 'Skybridge Harbor', light: 'sunset', crowd: 'few', ground: { kind: 'pavement', color: '#8a8f98', color2: '#6a6f78', verge: '#2f6aa8' }, objects: [
+      ...heavens('sunset', { clouds: 4 }), o('water', 0, -30, { s: 3, color: '#e0875a' }), o('water', 0, -55, { s: 3, color: '#b66a6a' }), o('build', 0, -38, { s: 1.6, parts: [bp('box', [60, 1, 3], [0, 14, 0], '#9aa0aa'), bp('box', [1.8, 22, 1.8], [-20, 11, 0], '#c8503a'), bp('box', [1.8, 22, 1.8], [20, 11, 0], '#c8503a'), bp('box', [0.2, 8, 0.2], [-10, 18, 0], '#c8503a', { rot: [0, 0, 0.5] }), bp('box', [0.2, 8, 0.2], [10, 18, 0], '#c8503a', { rot: [0, 0, -0.5] })] }),
+      o('boat', -12, -22, { s: 1.4, life: 'patrol', span: 24 }), o('boat', 14, -26, { s: 1.2, life: 'patrol', span: 20 }), o('lighthouse', 26, -44, { s: 1.2 }), row('lamp', 4, [-14, 14], -5, {}), scatter('crate', 4, [-12, 12], [-4, -7], { seed: 3 }), o('birds', 0, -30, { s: 1.5, y: 12 }) ] }),
+  });
+
+// ===== 19. PANTHEON LEAGUE — mythic icons, a gleaming metropolis and a gothic harbour city =================================
+const PANTHEON = pack('pantheon-league', 'Pantheon League', 'mythic-icon superhero verse',
+  'Larger-than-life icons, a gleaming gold capital, a gloomy gothic harbour and a hidden island of temples.', [
+    hero('sunwarden', 'Sunwarden', 'golden-caped solar hero in ivory and gold with a glowing sun disc on the chest', { skin: '#e0b088', hair: '#e8c050', style: 'short', shirt: '#f4f1e8', pants: '#e8c050' },
+      { h: 1.2, b: 1.3, outfit: 'suit', accent: '#fff0a0', shoes: '#e8c050', parts: [cape('#e8a830', 1.6), emblem('#fff0a0', true, 'sph'), bracers('#e8c050'), belt('#e8c050', '#fff0a0')] }),
+    hero('nightfinch', 'Nightfinch', 'brooding rooftop vigilante in a silver-and-violet hood with round glowing lenses', { skin: '#d9ac84', hair: '#14141e', style: 'short', shirt: '#3a3a52', pants: '#2a2a3a' },
+      { h: 1.04, b: 1.0, outfit: 'suit', accent: '#b8a6e8', shoes: '#14141e', parts: [hood('#4a4a66'), eyesGlow('#d8c8ff', 2), cape('#3a2a5a', 1.0), belt('#2a2a3a', '#b8a6e8'), bracers('#4a4a66')] }),
+    hero('tideheart-queen', 'Tideheart Queen', 'regal sea sovereign with teal hair, scale armour, fins and a golden crown', { skin: '#c99468', hair: '#1f6a8a', style: 'long', shirt: '#1f8aa8', pants: '#1a6a88' },
+      { h: 1.15, b: 1.15, outfit: 'armor', accent: '#e8c050', shoes: '#2fc5d8', parts: [spikes('#e8c050', 5, 0.3), chestPlate('#2fc5d8', '#e8c050'), fins('#2fc5d8'), belt('#1a6a88', '#e8c050')] }),
+    hero('pulse-sprinter', 'Pulse Sprinter', 'blur-fast sprinter in a white-and-cyan suit with a streamlined helmet and glowing trails', { skin: '#e8c4a0', hair: '#2a2a2a', style: 'short', shirt: '#e8f4ff', pants: '#c8e8f8' },
+      { h: 1.02, b: 0.92, outfit: 'suit', accent: '#7fe8ff', shoes: '#7fe8ff', parts: [helmet('#e8f4ff', '#7fe8ff'), visor('#7fe8ff'), flare('#9fe8ff', 3), bracers('#7fe8ff', true)] }),
+  ], {
+    'sunfire-band': item(0, hp('cyl', [0.5, 0.1, 0.5], [0, 0.34, 0.14], '#e8c050', { rot: [1.5708, 0, 0] }), hp('cyl', [0.34, 0.12, 0.34], [0, 0.34, 0.14], '#ffefb0', { rot: [1.5708, 0, 0], glow: true })),
+    'tide-trident': item(-0.1, hp('cyl', [0.07, 1.5, 0.07], [0, 0.7, 0.14], '#2fc5d8'), hp('prism', [0.14, 0.5, 0.06], [0, 1.65, 0.14], '#9fe8ff', { glow: true }), hp('prism', [0.14, 0.4, 0.06], [-0.22, 1.58, 0.14], '#9fe8ff', { glow: true }), hp('prism', [0.14, 0.4, 0.06], [0.22, 1.58, 0.14], '#9fe8ff', { glow: true }), hp('box', [0.5, 0.06, 0.08], [0, 1.45, 0.14], '#2fc5d8')),
+    'twilight-case': item(0, hp('box', [0.5, 0.34, 0.2], [0, 0.3, 0.14], '#2a2a3a'), hp('box', [0.4, 0.04, 0.22], [0, 0.3, 0.14], '#b8a6e8', { glow: true }), hp('box', [0.2, 0.06, 0.06], [0, 0.52, 0.14], '#4a4a66')),
+  }, {
+    'gilded-capital': (t) => ({ name: 'Gilded Capital', crowd: 'busy', ground: { kind: 'sidewalk', color: '#d8d0b8', color2: '#b8b098', verge: '#8a8f98' }, objects: [
+      ...heavens(t, { clouds: 3 }), o('build', -14, -24, { s: 1.4, parts: [...tiers(4, 8, '#e8dcc0', '#e8a830', { th: 4, rh: 0.9, shrink: 0.2 }), bp('cyl', [0.2, 4, 0.2], [0, 22, 0], '#e8a830')] }), o('build', 14, -26, { s: 1.5, parts: [...tiers(5, 8, '#d8d0b8', '#e8a830', { th: 4.4, rh: 1, shrink: 0.17 }), bp('sph', [1.4, 1.4, 1.4], [0, 32, 0], '#fff0a0', { glow: true })] }),
+      o('statue', 0, -14, { s: 1.6 }), o('fountain', -5, -8, { s: 1 }), row('lamp', 5, [-14, 14], -5, {}), o('car', 6, -3.6, { s: 1, life: 'patrol', span: 24 }), scatter('flowers', 6, [-12, 12], [-4, -7], { seed: 4, color: '#ffd86a' }), o('banner', 8, -12, { s: 1.5, color: '#e8a830' }), o('birds', -4, -34, { s: 1.5, y: 16 }) ] }),
+    'gloam-harbor': (t) => ({ name: 'Gloam Harbor', light: 'sunset', sky: ['#080a14', '#26304a'], glow: '#3a4a6a', fog: '#1f2638', crowd: 'few', ground: { kind: 'cobble', color: '#4a4c58', color2: '#383a44', verge: '#1f2a3a' }, objects: [
+      o('moon', 18, -110, { s: 1.4, y: 36 }), scatter('cloud', 5, [-60, 60], [-70, -55], { s: 3, yr: [14, 30], color: '#2a3048', seed: 8 }), o('build', -14, -18, { s: 1.2, parts: [...facade(8, 14, '#3a3c48', '#ffd86a', true, 2, 4), bp('prism', [9, 4, 6], [0, 16, 0], '#2a2c36'), bp('prism', [1.4, 5, 1.4], [3.4, 17, 0], '#2a2c36')] }), o('build', 14, -22, { s: 1.3, parts: [bp('box', [5, 24, 5], [0, 12, 0], '#34364a'), bp('prism', [6.4, 8, 6.4], [0, 28, 0], '#26283a'), bp('box', [1, 2, 0.2], [0, 18, 2.6], '#ffd86a', { glow: true })] }),
+      o('statue', -6, -7, { s: 1.3, color: '#5a5c66' }), o('statue', 7, -9, { s: 1.2, color: '#5a5c66' }), row('lamp', 4, [-14, 14], -5, {}), o('water', 0, -36, { s: 3, color: '#1f3a5a' }), o('boat', 12, -30, { s: 1.3, life: 'patrol', span: 24 }), scatter('smoke', 3, [-14, 14], [-6, -24], { s: 2.2, seed: 2 }), o('lighthouse', -26, -46, { s: 1.2 }) ] }),
+    'sun-citadel': (t) => ({ name: 'Sun Citadel', crowd: 'few', ground: { kind: 'tile', color: '#f4f4f0', color2: '#d8d8d0', verge: '#f4f4f0' }, objects: [
+      ...heavens('day', { clouds: 5 }), scatter('crystal', 8, [-30, 30], [-14, -40], { s: 3, color: '#fff0a0', seed: 4 }), o('build', 0, -34, { s: 1.5, parts: [bp('prism', [14, 26, 8], [0, 13, 0], '#fff8d8'), bp('prism', [6, 18, 5], [-9, 9, 2], '#f4f4f0'), bp('prism', [6, 18, 5], [9, 9, 2], '#f4f4f0'), bp('sph', [2.4, 2.4, 2.4], [0, 20, 4], '#ffe27a', { glow: true })] }), row('column', 4, [-12, 12], -10, { s: 1.4, color: '#f4f4f0' }), o('banner', -7, -14, { s: 1.5, color: '#e8a830' }), o('banner', 7, -14, { s: 1.5, color: '#e8a830' }), scatter('cloud', 6, [-50, 50], [-26, -50], { s: 3, yr: [1, 8], seed: 5 }) ] }),
+    'mythic-isle': (t) => ({ name: 'Mythic Isle', crowd: 'few', ground: { kind: 'tile', color: '#ece4d0', color2: '#cfc6ae', verge: '#7ab85a' }, objects: [
+      ...heavens(t, { clouds: 4 }), o('water', 0, -40, { s: 3, color: '#2fa5d8' }), o('build', 0, -20, { s: 1.3, parts: [bp('box', [16, 0.6, 8], [0, 0.3, 0], '#ece4d0'), ...Array.from({ length: 6 }, (_, i) => bp('cyl', [0.9, 6, 0.9], [-6.5 + i * 2.6, 3.6, 3], '#f4eddc')), bp('prism', [17, 2.4, 9], [0, 8.2, 0], '#e8dcc0'), bp('box', [16, 0.5, 8], [0, 7, 0], '#e8dcc0')] }), o('statue', -9, -9, { s: 1.4 }), o('statue', 9, -9, { s: 1.4 }), scatter('tree', 6, [-24, 24], [-14, -30], { s: 1.2, seed: 5 }), scatter('flowers', 6, [-12, 12], [-4, -8], { seed: 3 }), o('boat', 20, -36, { s: 1.2, life: 'patrol', span: 24 }), o('birds', 0, -34, { s: 1.5, y: 14 }) ] }),
+  });
+
+// ===== 20. SKYWARD LEGACY — a teen hero, a famous father and a visitor from far away ======================================
+const SKYWARD = pack('skyward-legacy', 'Skyward Legacy', 'generations-of-heroes superhero verse',
+  'A teenage hero grows into powers beside a world-famous father, with alien envoys, orbital stations and city fights.', [
+    hero('fledgling-hero', 'Fledgling Hero', 'teenage hero in a charcoal suit with magenta stripes, a glowing visor and a freshly made emblem', { skin: '#e8c4a0', hair: '#3a2a1a', style: 'short', shirt: '#2a2a3a', pants: '#2a2a3a' },
+      { h: 0.98, b: 0.92, outfit: 'suit', accent: '#ff4aa8', shoes: '#ff4aa8', parts: [visor('#ff4aa8'), bracers('#ff4aa8', true), emblem('#ff4aa8', true, 'prism'), belt('#1a1a24', '#ff4aa8')] }),
+    hero('elder-sentinel', 'Elder Sentinel', 'towering world-famous hero in a silver-and-violet suit with a long violet cape', { skin: '#e0b088', hair: '#2a2a3a', style: 'short', shirt: '#c8c8d8', pants: '#5a2fa0' },
+      { h: 1.25, b: 1.45, outfit: 'suit', accent: '#c8c8d8', shoes: '#c8c8d8', parts: [cape('#5a2fa0', 1.7), shoulderPads('#c8c8d8'), emblem('#e8e8f4', true, 'box'), belt('#5a2fa0', '#c8c8d8')] }),
+    hero('envoy-invader', 'Envoy Invader', 'blue-grey visitor from another world in dark teal armour with swept white hair', { skin: '#8ab0d8', hair: '#f0f0f8', style: 'long', shirt: '#2a4a5a', pants: '#1f3a48' },
+      { h: 1.15, b: 1.2, outfit: 'armor', accent: '#7fe8ff', shoes: '#1f3a48', parts: [chestPlate('#2a4a5a', '#7fe8ff'), shoulderPads('#2a4a5a', true), eyesGlow('#7fe8ff', 2), earTips('#8ab0d8')] }),
+    hero('campus-friend', 'Campus Friend', 'ordinary school friend in a hoodie with a skateboard-sticker backpack', { skin: '#d9a073', hair: '#1a1a1a', style: 'spiky', shirt: '#4a8a5a', pants: '#3a4a6a' },
+      { h: 0.98, b: 0.95, outfit: 'hoodie', accent: '#ffd23f', shoes: '#f4f1e8', parts: [backpack('#e8453c')] }),
+  ], {
+    'family-photo': item(0, hp('box', [0.46, 0.4, 0.05], [0, 0.4, 0.14], '#6b4a2b'), hp('box', [0.36, 0.3, 0.055], [0, 0.4, 0.14], '#d8e8f4'), hp('sph', [0.08, 0.08, 0.06], [-0.06, 0.42, 0.18], '#e8c4a0'), hp('sph', [0.08, 0.08, 0.06], [0.08, 0.42, 0.18], '#e8c4a0')),
+    'orbital-comm': item(-0.1, hp('box', [0.4, 0.28, 0.1], [0, 0.3, 0.14], '#3a4050'), hp('box', [0.3, 0.18, 0.12], [0, 0.3, 0.14], '#7fe8ff', { glow: true }), hp('cyl', [0.04, 0.3, 0.04], [0.14, 0.56, 0.14], '#8a909c')),
+    'hero-visor': item(0, hp('box', [0.6, 0.18, 0.2], [0, 0.34, 0.14], '#ff4aa8', { glow: true }), hp('box', [0.66, 0.06, 0.24], [0, 0.46, 0.14], '#2a2a3a'), hp('box', [0.66, 0.06, 0.24], [0, 0.22, 0.14], '#2a2a3a')),
+  }, {
+    'legacy-suburb': (t) => ({ name: 'Legacy Suburb', crowd: 'few', ground: { kind: 'road', color: '#5a5f68', color2: '#d8d0a0', verge: '#7ab85a' }, objects: [
+      ...heavens(t, { clouds: 4 }), o('house', -12, -14, { s: 1.5, color: '#e8d8b8' }), o('house', 13, -15, { s: 1.4, color: '#a8c8e0' }), o('build', -12, -10, { s: 1, parts: [bp('box', [4.4, 2.6, 4], [8, 1.3, 0], '#cfc8b8'), bp('box', [3, 2.2, 0.2], [8, 1.1, 2.1], '#b8b0a0')] }), o('mailbox', -4, -4.6, { s: 1 }), o('hydrant', 6, -4.6, { s: 1 }), o('car', 4, -9, { s: 1.1, life: 'none', color: '#5a8ad8' }),
+      scatter('tree', 6, [-22, 22], [-16, -28], { s: 1.3, seed: 6 }), row('lamp', 3, [-12, 12], -4.4, {}), scatter('flowers', 6, [-14, 14], [-4, -8], { seed: 4 }), scatter('bush', 4, [-14, 14], [-8, -12], { s: 1, seed: 3 }), o('birds', 8, -34, { s: 1.4, y: 14 }) ] }),
+    'orbital-station': (t) => ({ name: 'Orbital Station', crowd: 'none', room: { wall: '#6a7282' }, ground: { kind: 'metal', color: '#6a7080', color2: '#4a5060' }, objects: [
+      o('tv', 0, -4.9, { s: 3.4, y: 1.6 }), o('hologram', 0, -8, { s: 1.3 }), o('desk', -8, -6, { s: 1.3 }), o('desk', 8, -6, { s: 1.3 }), o('tv', -8, -6.4, { s: 1.2, y: 1.2 }), o('tv', 8, -6.4, { s: 1.2, y: 1.2 }), o('server', 12, -4.6, { s: 1 }), o('robot', -12, -5, { s: 1 }), o('lockers', 11, -3, { s: 1 }) ] }),
+    'ruined-city-block': (t) => ({ name: 'Ruined City Block', crowd: 'none', ground: { kind: 'road', color: '#4a4a50', color2: '#c8c090', verge: '#6a6a70' }, objects: [
+      ...heavens(t === 'night' ? 'night' : 'sunset', { clouds: 3 }), o('build', -13, -18, { s: 1.2, parts: [...facade(8, 12, '#6a6a74', '#2a2a32', false, 3, 4), bp('box', [4, 6, 6], [3, 14, 0], '#5a5a64', { rot: [0, 0, 0.3] })] }), o('build', 14, -20, { s: 1.3, parts: [bp('box', [8, 9, 6], [0, 4.5, 0], '#5a5a66'), bp('box', [4, 12, 5], [-2, 10, 0], '#6a6a74', { rot: [0, 0, -0.25] }), bp('box', [2, 1, 0.1], [3, 5, 3.1], '#ff8a3a', { glow: true })] }),
+      scatter('crate', 6, [-12, 12], [-4, -9], { seed: 4, color: '#7a7a82' }), scatter('rock', 8, [-14, 14], [-4, -12], { s: 1.2, color: '#6a6a72', seed: 5 }), o('car', -5, -6, { s: 1.1, life: 'none', color: '#8a8a92' }), o('car', 7, -4.2, { s: 1, life: 'none', color: '#5a5a62' }), scatter('smoke', 4, [-14, 14], [-6, -22], { s: 2.4, seed: 2 }), scatter('ember', 8, [-12, 12], [-4, -14], { yr: [0.5, 5], seed: 9 }), o('barrier', 2, -4.4, { s: 1 }), o('lamp', -9, -5, { s: 1 }) ] }),
+  });
+
+export const HERO_PACKS = [BRIGHTLINE, PANTHEON, SKYWARD];

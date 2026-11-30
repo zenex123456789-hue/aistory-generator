@@ -73,6 +73,13 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await pg.waitForTimeout(1100);
     note(await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).cast[0].design.parts.length === 0), '"Remove extras" clears the AI parts');
     await pg.screenshot({ path: path.join(out, '04b-design-editor.png') });
+    note(/STORY PACKS/.test(lp.prompt) && /ember-veil/.test(lp.prompt) && /"template"/.test(lp.prompt), 'story prompt lists the story packs and the "template" field');
+    {
+      const picked = await pg.evaluate(() => { const sel = document.querySelector('#castList .cast-item:nth-child(1) select[data-cfpack]'); if (!sel) return 0; sel.value = 'veil-scout'; sel.dispatchEvent(new Event('change', { bubbles: true })); return sel.options.length; });
+      await pg.waitForTimeout(1100);
+      const c0 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).cast[0]);
+      note(picked > 60 && c0.shirt === '#2c3038' && c0.design && c0.design.parts.length >= 4, 'the Pack character picker gives a character a ready-made look (' + picked + ' options)');
+    }
   }
   await pg.fill('#sceneList .scene:nth-child(2) textarea', 'Edited narration test line for the second scene.');
   await pg.waitForTimeout(1100);
@@ -726,7 +733,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v8'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/js/life.js', '/js/props.js', '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v9'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/js/life.js', '/js/props.js', '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/js/floors.js', '/js/crowd.js', '/js/places.js', '/js/placekit.js', '/js/packkit.js', '/js/packs.js', '/js/packs-anime.js', '/js/packs-anime2.js', '/js/packs-hero.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {

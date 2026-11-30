@@ -1,5 +1,6 @@
 // Client for the built-in AI (served by this app's own server; the key never reaches the browser)
 // plus strict validation of whatever the AI returns, and an offline fallback writer.
+import { TEMPLATES } from './packs.js';
 import { sanitizeDesign, sanitizeScenery, sanitizeProp, sceneryKey } from './design.js';
 import { cleanSceneFx, cleanProjectEffects, suggestedSfx } from './fx-schema.js';
 import { cleanSceneGraphics, cleanBanner, cleanEmphasis } from './gfx-schema.js';
@@ -139,13 +140,16 @@ export function sanitizeScript(raw, lib) {
     let id = txt(c.id, 12) || ('c' + i);
     while (seen.has(id)) id += 'x';
     seen.add(id);
+    // "template": one of the story packs' ready-made characters (packs.js). It supplies the whole look; any field the AI also writes wins.
+    const tpl = typeof c.template === 'string' ? TEMPLATES[c.template.trim().toLowerCase()] || null : null, T = tpl || {};
     cast.push({
-      id, name: txt(c.name, 24, 'Character ' + (i + 1)),
-      skin: col(c.skin, SKIN_DEFAULTS[i % 5]), hair: col(c.hair, HAIR_DEFAULTS[i % 5]),
-      hairStyle: pick(c.hairStyle, lib.hairStyles, 'short'), shirt: col(c.shirt, SHIRT_DEFAULTS[i % 6]), pants: col(c.pants, PANTS_DEFAULTS[i % 6]),
-      accessory: pick(c.accessory, lib.accessories, 'none'), shirtText: txt(c.shirtText, 5),
+      id, name: txt(c.name, 24, tpl ? tpl.name : 'Character ' + (i + 1)),
+      skin: col(c.skin, T.skin || SKIN_DEFAULTS[i % 5]), hair: col(c.hair, T.hair || HAIR_DEFAULTS[i % 5]),
+      hairStyle: pick(c.hairStyle, lib.hairStyles, T.hairStyle || 'short'), shirt: col(c.shirt, T.shirt || SHIRT_DEFAULTS[i % 6]), pants: col(c.pants, T.pants || PANTS_DEFAULTS[i % 6]),
+      accessory: pick(c.accessory, lib.accessories, T.accessory || 'none'), shirtText: txt(c.shirtText, 5, T.shirtText || ''),
     });
-    const design = sanitizeDesign(c.design, lib); if (design) cast[cast.length - 1].design = design;
+    const mine = c.design && typeof c.design === 'object' ? c.design : null;
+    const design = sanitizeDesign(tpl ? { ...tpl.design, ...(mine || {}) } : mine, lib); if (design) cast[cast.length - 1].design = design;
   });
   if (!cast.length) cast.push(newCastMember(lib, 0, 'Hero'));
   const ids = cast.map(c => c.id);

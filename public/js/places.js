@@ -4,27 +4,11 @@
 // scene.setting names one of them (see PLACE_IDS); the renderers call placeScenery(setting, time) when the scene has no scenery of its own.
 import { sanitizeScenery } from './design.js';
 
-const SKY = {
-  day: { sky: ['#3b8fe8', '#cfe9ff'], glow: '#fff4c8' },
-  sunset: { sky: ['#3e3a8c', '#ff9a5c'], glow: '#ffb070' },
-  night: { sky: ['#050818', '#19224f'], glow: '#26346b' },
-};
-const o = (type, x, z, extra = {}) => ({ type, x, z, ...extra });
-const row = (type, count, xr, z, extra = {}) => ({ type, count, xr, zr: [z, z], x: (xr[0] + xr[1]) / 2, z, ...extra });
-const scatter = (type, count, xr, zr, extra = {}) => ({ type, count, xr, zr, x: (xr[0] + xr[1]) / 2, z: (zr[0] + zr[1]) / 2, ...extra });
-
-/** Sun / moon / stars / clouds for an open-air place. */
-function heavens(t, o2 = {}) {
-  const cl = o2.clouds === undefined ? 4 : o2.clouds;
-  if (t === 'night') return [o('moon', -14, -110, { s: 1.6, y: 36 }), scatter('star', 24, [-80, 80], [-130, -130], { yr: [20, 70], seed: 4 }), ...(cl ? [scatter('cloud', Math.min(cl, 2), [-50, 50], [-70, -55], { s: 2.4, yr: [20, 30], color: '#3a4470', seed: 8 })] : [])];
-  if (t === 'sunset') return [o('sun', 16, -110, { s: 1.8, y: 14 }), ...(cl ? [scatter('cloud', cl, [-60, 60], [-75, -55], { s: 3, yr: [16, 30], color: '#ffc4a0', seed: 8 })] : [])];
-  return [o('sun', 22, -110, { s: 1.5, y: 36 }), ...(cl ? [scatter('cloud', cl, [-60, 60], [-75, -55], { s: 3, yr: [18, 34], seed: 8 })] : [])];
-}
-const lamps = (t, xr = [-12, 12], z = -6) => row('lamp', 3, xr, z, {});
-const night = (t) => t === 'night';
+import { SKY, o, row, scatter, heavens, lamps, night } from './placekit.js';
+import { PACK_PLACE_DEFS } from './packs.js';
 
 // Each place: (time) => { name, ground, room?, crowd?, objects }.  Colours are chosen for the light, objects for the story.
-export const PLACE_DEFS = {
+const BASE_PLACE_DEFS = {
   beach: (t) => ({ name: 'Beach', crowd: 'few', ground: { kind: 'sand', color: t === 'night' ? '#b9a074' : '#ecd29a', color2: '#d4b874' }, objects: [
     ...heavens(t, { clouds: 3 }), o('water', 0, -40, { s: 2.2, color: t === 'sunset' ? '#e0875a' : '#3fa5e8' }), o('water', 0, -58, { s: 3, color: t === 'sunset' ? '#b66a6a' : '#2f8fd8' }),
     row('palm', 3, [-14, 14], -16, { s: 1 }), o('boat', 14, -28, { s: 0.8, life: 'patrol', span: 20 }), o('umbrella', -6, -5, { color: '#ef4444', color2: '#ffffff' }), o('umbrella', 7, -7, { color: '#3b82f6', color2: '#ffffff' }),
@@ -137,6 +121,7 @@ export const PLACE_DEFS = {
     o('car', 2, -6, { s: 1.2, life: 'none', color: '#d9534f' }), scatter('crate', 4, [-12, -6], [-4, -5], { s: 1, seed: 3 }), o('lockers', 11, -4.2, { s: 1 }), o('bike', -3, -3.4, { s: 1, life: 'none' }), o('lamp', -8, -4.4, { s: 1.1 }), o('sign', 8, -4.9, { text: 'GARAGE', y: 3.6, color: '#2a2a30', color2: '#ffd21a' }), o('trashcan', 13.5, -3.6, { s: 1 }), o('cone', 6, -3, { s: 1 }) ] }),
 };
 
+export const PLACE_DEFS = { ...BASE_PLACE_DEFS, ...PACK_PLACE_DEFS };
 export const PLACE_IDS = Object.keys(PLACE_DEFS);
 export const isPlace = (s) => Object.prototype.hasOwnProperty.call(PLACE_DEFS, s);
 

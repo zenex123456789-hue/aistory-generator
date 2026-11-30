@@ -40,7 +40,54 @@
     "arcade",
     "museum",
     "concert",
-    "garage"
+    "garage",
+    "ember-village",
+    "veil-training-grounds",
+    "sky-arena",
+    "cloud-temple",
+    "rim-city",
+    "rim-wall-top",
+    "broken-plains",
+    "tideborn-port",
+    "storm-deck",
+    "coral-isle",
+    "lantern-crossing",
+    "twilight-district",
+    "striker-dome",
+    "striker-stadium",
+    "luminary-campus",
+    "rescue-dome",
+    "dorm-lounge",
+    "moonlit-path",
+    "hunter-estate",
+    "hexwork-courtyard",
+    "haunted-tower",
+    "guildhall-library",
+    "brass-quarter",
+    "airship-deck",
+    "trial-tower",
+    "guild-hall",
+    "castle-town-market",
+    "aetherline-plaza",
+    "boss-dungeon",
+    "crater-suburb",
+    "hero-hall",
+    "freighter-bridge",
+    "dust-outpost",
+    "mecha-hangar",
+    "launch-field",
+    "quiet-townhouse",
+    "embassy-ballroom",
+    "brightline-downtown",
+    "beacon-tower-roof",
+    "skybridge-harbor",
+    "gilded-capital",
+    "gloam-harbor",
+    "sun-citadel",
+    "mythic-isle",
+    "legacy-suburb",
+    "orbital-station",
+    "ruined-city-block"
   ],
   "times": [
     "day",
@@ -158,7 +205,67 @@
     "gift",
     "heart",
     "gem",
-    "soda"
+    "soda",
+    "smoke-pellet",
+    "throwing-knife",
+    "scroll-case",
+    "sun-shard",
+    "gale-orb",
+    "trial-medal",
+    "long-pike",
+    "signal-flare",
+    "war-horn",
+    "sea-chart",
+    "tide-compass",
+    "grapple-anchor",
+    "spirit-lantern",
+    "binding-chime",
+    "paper-charm",
+    "tactics-board",
+    "golden-boot",
+    "ranking-card",
+    "hero-license",
+    "power-gauntlet",
+    "rescue-flare",
+    "moon-blade",
+    "warding-talisman",
+    "hunter-lantern",
+    "hex-seal",
+    "curse-chain",
+    "exorcism-bell",
+    "alchemy-flask",
+    "chalk-tablet",
+    "clock-key",
+    "wayfarer-card",
+    "rope-coil",
+    "field-map",
+    "rune-lance",
+    "guild-stamp",
+    "glow-grimoire",
+    "aether-blade",
+    "hp-crystal",
+    "menu-panel",
+    "sale-flyer",
+    "noodle-cup",
+    "ranking-slip",
+    "blaster-pistol",
+    "bounty-slate",
+    "star-chart-orb",
+    "plasma-torch",
+    "flight-helmet",
+    "control-yoke",
+    "secret-dossier",
+    "tea-tray",
+    "lock-picks",
+    "arc-baton",
+    "hardlight-panel",
+    "signal-beacon",
+    "sunfire-band",
+    "tide-trident",
+    "twilight-case",
+    "family-photo",
+    "orbital-comm",
+    "hero-visor"
   ],
   "sfx": [
     "none",
@@ -433,5 +540,669 @@
       "signpost",
       "arcade"
     ]
-  }
+  },
+  "packs": [
+    {
+      "id": "ember-veil",
+      "name": "Ember Veil Clans",
+      "genre": "ninja-clan village adventure",
+      "blurb": "Hidden mountain villages, rival clans, scroll techniques and rooftop chases.",
+      "characters": [
+        {
+          "id": "veil-scout",
+          "name": "Veil Scout",
+          "note": "young clan scout in a charcoal tunic with an ember scarf"
+        },
+        {
+          "id": "clan-elder",
+          "name": "Clan Elder",
+          "note": "wise old clan head with a long white beard and a heavy mantle"
+        },
+        {
+          "id": "mist-rogue",
+          "name": "Mist Rogue",
+          "note": "tall wandering blade-for-hire with a half mask and twin back blades"
+        }
+      ],
+      "items": [
+        "smoke-pellet",
+        "throwing-knife",
+        "scroll-case"
+      ],
+      "places": [
+        "ember-village",
+        "veil-training-grounds"
+      ]
+    },
+    {
+      "id": "skyfist-trials",
+      "name": "Skyfist Trials",
+      "genre": "sky-tournament martial-arts saga",
+      "blurb": "Floating arenas above the clouds, energy fighters, rival warriors and a temple of trials.",
+      "characters": [
+        {
+          "id": "sky-challenger",
+          "name": "Sky Challenger",
+          "note": "teal-tunic fighter with violet flame-shaped hair and a glowing aura"
+        },
+        {
+          "id": "tide-monk",
+          "name": "Tide Monk",
+          "note": "broad bald temple master with a glowing halo and prayer beads"
+        },
+        {
+          "id": "starforged-rival",
+          "name": "Starforged Rival",
+          "note": "tall green-skinned armoured warrior with a white mane and a tail"
+        }
+      ],
+      "items": [
+        "sun-shard",
+        "gale-orb",
+        "trial-medal"
+      ],
+      "places": [
+        "sky-arena",
+        "cloud-temple"
+      ]
+    },
+    {
+      "id": "ashen-rim",
+      "name": "Ashen Rim Garrison",
+      "genre": "walled-city survival against stone giants",
+      "blurb": "A ring of enormous walls, a garrison of scouts and the stone giants roaming the broken plains outside.",
+      "characters": [
+        {
+          "id": "rim-scout",
+          "name": "Rim Scout",
+          "note": "young scout in a slate-grey cloak with a patched backpack"
+        },
+        {
+          "id": "garrison-captain",
+          "name": "Garrison Captain",
+          "note": "broad wall-guard captain in a heavy grey mantle and steel breastplate"
+        },
+        {
+          "id": "stoneside-giant",
+          "name": "Stoneside Giant",
+          "note": "towering grey giant with rock plating and glowing amber eyes"
+        }
+      ],
+      "items": [
+        "long-pike",
+        "signal-flare",
+        "war-horn"
+      ],
+      "places": [
+        "rim-city",
+        "rim-wall-top",
+        "broken-plains"
+      ]
+    },
+    {
+      "id": "tideborn-crew",
+      "name": "Tideborn Crew",
+      "genre": "pirate-crew sea adventure",
+      "blurb": "Harbour towns, stormy decks, hidden coral islands and a crew chasing the horizon.",
+      "characters": [
+        {
+          "id": "tide-captain",
+          "name": "Tide Captain",
+          "note": "swaggering captain in a long teal coat and a plum brimmed hat"
+        },
+        {
+          "id": "bosk-quartermaster",
+          "name": "Quartermaster Bosk",
+          "note": "huge ruddy-bearded quartermaster with a red bandana and an eyepatch"
+        },
+        {
+          "id": "fenn-navigator",
+          "name": "Fenn the Navigator",
+          "note": "small quick navigator with copper hair, brass goggles and a chart satchel"
+        }
+      ],
+      "items": [
+        "sea-chart",
+        "tide-compass",
+        "grapple-anchor"
+      ],
+      "places": [
+        "tideborn-port",
+        "storm-deck",
+        "coral-isle"
+      ]
+    },
+    {
+      "id": "lantern-wardens",
+      "name": "Lantern Wardens",
+      "genre": "spirit-guardian fantasy",
+      "blurb": "Pale-coated wardens guide lost spirits across a misty bridge with their lanterns.",
+      "characters": [
+        {
+          "id": "dusk-courier",
+          "name": "Dusk Courier",
+          "note": "young warden in a pale grey coat with a lavender scarf and a hip lantern"
+        },
+        {
+          "id": "veiled-elder",
+          "name": "Veiled Elder",
+          "note": "tall elder warden hidden under a white veil and a layered robe"
+        },
+        {
+          "id": "mournful-wisp",
+          "name": "Mournful Wisp",
+          "note": "small glowing spirit in a hooded shroud with pale blue eyes"
+        }
+      ],
+      "items": [
+        "spirit-lantern",
+        "binding-chime",
+        "paper-charm"
+      ],
+      "places": [
+        "lantern-crossing",
+        "twilight-district"
+      ]
+    },
+    {
+      "id": "apex-striker",
+      "name": "Apex Striker Camp",
+      "genre": "football talent-camp rivalry",
+      "blurb": "A secret training dome, a ranking board and strikers fighting for the single top spot.",
+      "characters": [
+        {
+          "id": "camp-striker",
+          "name": "Camp Striker",
+          "note": "hungry young striker in a lime camp kit, number 9"
+        },
+        {
+          "id": "rival-playmaker",
+          "name": "Rival Playmaker",
+          "note": "cool violet-kit playmaker with sharp eyes and swept silver hair"
+        },
+        {
+          "id": "coach-brisk",
+          "name": "Coach Brisk",
+          "note": "stern coach in a track jacket, mirror shades and a whistle"
+        }
+      ],
+      "items": [
+        "tactics-board",
+        "golden-boot",
+        "ranking-card"
+      ],
+      "places": [
+        "striker-dome",
+        "striker-stadium"
+      ]
+    },
+    {
+      "id": "luminary-academy",
+      "name": "Luminary Academy",
+      "genre": "hero-school drama",
+      "blurb": "Students with unusual gifts train in a campus, a rescue-simulation dome and a cosy dorm lounge.",
+      "characters": [
+        {
+          "id": "rookie-luminary",
+          "name": "Rookie Luminary",
+          "note": "eager first-year in a white-and-teal training suit with a glowing bracer"
+        },
+        {
+          "id": "veteran-beacon",
+          "name": "Veteran Beacon",
+          "note": "tall famous pro hero with a gold-trimmed white coat and a bright halo-star emblem"
+        },
+        {
+          "id": "rescue-medic",
+          "name": "Rescue Medic",
+          "note": "calm rescue hero in a coral-and-white suit with a respirator hood"
+        }
+      ],
+      "items": [
+        "hero-license",
+        "power-gauntlet",
+        "rescue-flare"
+      ],
+      "places": [
+        "luminary-campus",
+        "rescue-dome",
+        "dorm-lounge"
+      ]
+    },
+    {
+      "id": "moonblade-order",
+      "name": "Moonblade Order",
+      "genre": "night-creature hunter swordsmen",
+      "blurb": "A secret order of blade hunters, moonlit mountain paths and a quiet estate with a koi garden.",
+      "characters": [
+        {
+          "id": "moonblade-initiate",
+          "name": "Moonblade Initiate",
+          "note": "earnest young hunter in a deep navy coat with a softly glowing blade on his back"
+        },
+        {
+          "id": "veteran-hunter",
+          "name": "Veteran Hunter",
+          "note": "scarred veteran with a long white braid, an eyepatch and a wine-red cloak"
+        },
+        {
+          "id": "shrine-guide",
+          "name": "Shrine Guide",
+          "note": "calm shrine guide in a white blouse and crimson skirt with a long ponytail"
+        }
+      ],
+      "items": [
+        "moon-blade",
+        "warding-talisman",
+        "hunter-lantern"
+      ],
+      "places": [
+        "moonlit-path",
+        "hunter-estate"
+      ]
+    },
+    {
+      "id": "hexwork-academy",
+      "name": "Hexwork Academy",
+      "genre": "curse-sorcery school",
+      "blurb": "A moody academy at night, curse-spirits in the shadows, and a mentor who never takes anything seriously.",
+      "characters": [
+        {
+          "id": "hexwork-student",
+          "name": "Hexwork Student",
+          "note": "sharp first-year in a burgundy high-collar jacket with a gold hex bracelet"
+        },
+        {
+          "id": "mirror-mentor",
+          "name": "Mirror Mentor",
+          "note": "tall laid-back mentor with mirror shades, lavender hair and a long dark coat"
+        },
+        {
+          "id": "whisper-curse",
+          "name": "Whisper Curse",
+          "note": "hulking purple curse-spirit with many glowing eyes and curved horns"
+        }
+      ],
+      "items": [
+        "hex-seal",
+        "curse-chain",
+        "exorcism-bell"
+      ],
+      "places": [
+        "hexwork-courtyard",
+        "haunted-tower"
+      ]
+    },
+    {
+      "id": "gildwright-guild",
+      "name": "Gildwright Guild",
+      "genre": "alchemy and clockwork adventure",
+      "blurb": "Guild alchemists draw chalk circles, brass automatons hum in the workshops and the city runs on steam.",
+      "characters": [
+        {
+          "id": "gildwright-apprentice",
+          "name": "Gildwright Apprentice",
+          "note": "quick apprentice in a green waistcoat with brass goggles, brass gauntlets and a tool satchel"
+        },
+        {
+          "id": "sigil-marshal",
+          "name": "Sigil Marshal",
+          "note": "stern marshal in a long cream coat with a glowing violet sigil on the chest"
+        },
+        {
+          "id": "brass-automaton",
+          "name": "Brass Automaton",
+          "note": "tall clockwork guardian with a glowing amber core and a single antenna"
+        }
+      ],
+      "items": [
+        "alchemy-flask",
+        "chalk-tablet",
+        "clock-key"
+      ],
+      "places": [
+        "guildhall-library",
+        "brass-quarter"
+      ]
+    },
+    {
+      "id": "wayfarer-licence",
+      "name": "Wayfarer Licence",
+      "genre": "exam-taking explorers",
+      "blurb": "A licence that opens every door, an airship to the trial tower and strange examiners.",
+      "characters": [
+        {
+          "id": "licensed-wayfarer",
+          "name": "Licensed Wayfarer",
+          "note": "cheerful young explorer in a mustard vest, olive shorts and a travel pack"
+        },
+        {
+          "id": "prodigy-drifter",
+          "name": "Prodigy Drifter",
+          "note": "quiet prodigy in black with a long dark braid and a wine-red scarf"
+        },
+        {
+          "id": "exam-proctor",
+          "name": "Exam Proctor",
+          "note": "old proctor with round glasses, a white beard and a plum robe"
+        }
+      ],
+      "items": [
+        "wayfarer-card",
+        "rope-coil",
+        "field-map"
+      ],
+      "places": [
+        "airship-deck",
+        "trial-tower"
+      ]
+    },
+    {
+      "id": "sigil-guild",
+      "name": "Sigil Guild",
+      "genre": "guild-mage fantasy",
+      "blurb": "Rowdy guild halls, request boards, rune spells and a castle town market.",
+      "characters": [
+        {
+          "id": "sigil-mage",
+          "name": "Sigil Mage",
+          "note": "confident mage in a maroon robe with a rune-glowing chest and amber hair"
+        },
+        {
+          "id": "guild-brawler",
+          "name": "Guild Brawler",
+          "note": "heavy-built brawler with bandaged fists, steel shoulder guards and a red belt"
+        },
+        {
+          "id": "tome-keeper",
+          "name": "Tome Keeper",
+          "note": "tiny elderly tome keeper with spectacles and a very large green hat"
+        }
+      ],
+      "items": [
+        "rune-lance",
+        "guild-stamp",
+        "glow-grimoire"
+      ],
+      "places": [
+        "guild-hall",
+        "castle-town-market"
+      ]
+    },
+    {
+      "id": "aetherline-online",
+      "name": "Aetherline Online",
+      "genre": "full-immersion virtual world adventure",
+      "blurb": "Players log in to a glowing world of plazas, dungeons and raid bosses where every health bar is real.",
+      "characters": [
+        {
+          "id": "starter-avatar",
+          "name": "Starter Avatar",
+          "note": "plain new player with a floating cursor marker above their head"
+        },
+        {
+          "id": "raid-knight",
+          "name": "Raid Knight",
+          "note": "heavily armoured raid knight with glowing-edged plates and a long blue cape"
+        },
+        {
+          "id": "healer-sprite",
+          "name": "Healer Sprite",
+          "note": "tiny winged healer with mint hair and a halo of light"
+        }
+      ],
+      "items": [
+        "aether-blade",
+        "hp-crystal",
+        "menu-panel"
+      ],
+      "places": [
+        "aetherline-plaza",
+        "boss-dungeon"
+      ]
+    },
+    {
+      "id": "deadpan-champion",
+      "name": "Deadpan Champion",
+      "genre": "deadpan comedy hero",
+      "blurb": "A hero who ends every fight in one hit, an eager disciple, a loud rival and very ordinary errands.",
+      "characters": [
+        {
+          "id": "deadpan-champion",
+          "name": "Deadpan Champion",
+          "note": "unbothered hero in a grey hoodie with a towel round the neck and sandals"
+        },
+        {
+          "id": "eager-disciple",
+          "name": "Eager Disciple",
+          "note": "wide-eyed disciple with blue hair, a red headband and a stuffed notebook bag"
+        },
+        {
+          "id": "rival-brute",
+          "name": "Rival Brute",
+          "note": "huge shouting rival with a bald head, spiked pauldrons and a scarred face"
+        }
+      ],
+      "items": [
+        "sale-flyer",
+        "noodle-cup",
+        "ranking-slip"
+      ],
+      "places": [
+        "crater-suburb",
+        "hero-hall"
+      ]
+    },
+    {
+      "id": "starlane-bounty",
+      "name": "Starlane Bounty",
+      "genre": "space bounty-hunter drama",
+      "blurb": "A rusty freighter, a crew of misfit hunters, dust-planet outposts and neon bars at the edge of the lanes.",
+      "characters": [
+        {
+          "id": "starlane-drifter",
+          "name": "Starlane Drifter",
+          "note": "lazy-grinning bounty hunter in a rust jacket with a holstered blaster and mint hair"
+        },
+        {
+          "id": "freighter-pilot",
+          "name": "Freighter Pilot",
+          "note": "tall cool pilot with a glowing visor, a silver ponytail and a flight vest"
+        },
+        {
+          "id": "gadget-kid",
+          "name": "Gadget Kid",
+          "note": "tiny hacker kid with orange spiky hair, big goggles and a bag full of wires"
+        }
+      ],
+      "items": [
+        "blaster-pistol",
+        "bounty-slate",
+        "star-chart-orb"
+      ],
+      "places": [
+        "freighter-bridge",
+        "dust-outpost"
+      ]
+    },
+    {
+      "id": "ironhelm-pilots",
+      "name": "Ironhelm Pilots",
+      "genre": "giant-mecha pilot drama",
+      "blurb": "Hangars full of towering frames, a flight academy and the pilots who bond with their machines.",
+      "characters": [
+        {
+          "id": "ace-pilot",
+          "name": "Ace Pilot",
+          "note": "young ace in a teal flight suit with white stripes and tousled crimson hair"
+        },
+        {
+          "id": "iron-frame",
+          "name": "Iron Frame",
+          "note": "towering grey-white mecha with a glowing amber visor and shoulder armour"
+        },
+        {
+          "id": "chief-engineer",
+          "name": "Chief Engineer",
+          "note": "stout chief engineer in yellow overalls with a hard hat and welding goggles"
+        }
+      ],
+      "items": [
+        "plasma-torch",
+        "flight-helmet",
+        "control-yoke"
+      ],
+      "places": [
+        "mecha-hangar",
+        "launch-field"
+      ]
+    },
+    {
+      "id": "cloak-and-cradle",
+      "name": "Cloak & Cradle",
+      "genre": "double-life spy-comedy",
+      "blurb": "A quiet townhouse street where every neighbour hides a second job, plus a very curious kid reporter.",
+      "characters": [
+        {
+          "id": "agent-quill",
+          "name": "Agent Quill",
+          "note": "smooth-talking agent in a grey suit, red tie and round glasses"
+        },
+        {
+          "id": "cake-shop-owner",
+          "name": "Cake Shop Owner",
+          "note": "cheerful shop owner in a pink blouse and white apron with a hidden thigh dagger"
+        },
+        {
+          "id": "nosy-kid-reporter",
+          "name": "Nosy Kid Reporter",
+          "note": "tiny curly-haired reporter in an orange shirt with giant round glasses and a notebook bag"
+        }
+      ],
+      "items": [
+        "secret-dossier",
+        "tea-tray",
+        "lock-picks"
+      ],
+      "places": [
+        "quiet-townhouse",
+        "embassy-ballroom"
+      ]
+    },
+    {
+      "id": "brightline-city",
+      "name": "Brightline City",
+      "genre": "bright big-city superhero verse",
+      "blurb": "A glittering city of skyscrapers, a hero tower with a landing pad, and heroes with very different powers.",
+      "characters": [
+        {
+          "id": "voltcourier",
+          "name": "Voltcourier",
+          "note": "speedy teal-and-white hero with lightning-bolt belt and gold goggles"
+        },
+        {
+          "id": "bulwark-bronze",
+          "name": "Bulwark",
+          "note": "huge bronze-and-green armoured hero with a glowing chest crest"
+        },
+        {
+          "id": "gale-harrow",
+          "name": "Gale Harrow",
+          "note": "wind-rider with a huge flowing orange scarf, goggles and a slate jacket"
+        },
+        {
+          "id": "prism-kestrel",
+          "name": "Prism Kestrel",
+          "note": "winged hero in a deep violet suit with glowing magenta wings and a mirrored visor"
+        }
+      ],
+      "items": [
+        "arc-baton",
+        "hardlight-panel",
+        "signal-beacon"
+      ],
+      "places": [
+        "brightline-downtown",
+        "beacon-tower-roof",
+        "skybridge-harbor"
+      ]
+    },
+    {
+      "id": "pantheon-league",
+      "name": "Pantheon League",
+      "genre": "mythic-icon superhero verse",
+      "blurb": "Larger-than-life icons, a gleaming gold capital, a gloomy gothic harbour and a hidden island of temples.",
+      "characters": [
+        {
+          "id": "sunwarden",
+          "name": "Sunwarden",
+          "note": "golden-caped solar hero in ivory and gold with a glowing sun disc on the chest"
+        },
+        {
+          "id": "nightfinch",
+          "name": "Nightfinch",
+          "note": "brooding rooftop vigilante in a silver-and-violet hood with round glowing lenses"
+        },
+        {
+          "id": "tideheart-queen",
+          "name": "Tideheart Queen",
+          "note": "regal sea sovereign with teal hair, scale armour, fins and a golden crown"
+        },
+        {
+          "id": "pulse-sprinter",
+          "name": "Pulse Sprinter",
+          "note": "blur-fast sprinter in a white-and-cyan suit with a streamlined helmet and glowing trails"
+        }
+      ],
+      "items": [
+        "sunfire-band",
+        "tide-trident",
+        "twilight-case"
+      ],
+      "places": [
+        "gilded-capital",
+        "gloam-harbor",
+        "sun-citadel",
+        "mythic-isle"
+      ]
+    },
+    {
+      "id": "skyward-legacy",
+      "name": "Skyward Legacy",
+      "genre": "generations-of-heroes superhero verse",
+      "blurb": "A teenage hero grows into powers beside a world-famous father, with alien envoys, orbital stations and city fights.",
+      "characters": [
+        {
+          "id": "fledgling-hero",
+          "name": "Fledgling Hero",
+          "note": "teenage hero in a charcoal suit with magenta stripes, a glowing visor and a freshly made emblem"
+        },
+        {
+          "id": "elder-sentinel",
+          "name": "Elder Sentinel",
+          "note": "towering world-famous hero in a silver-and-violet suit with a long violet cape"
+        },
+        {
+          "id": "envoy-invader",
+          "name": "Envoy Invader",
+          "note": "blue-grey visitor from another world in dark teal armour with swept white hair"
+        },
+        {
+          "id": "campus-friend",
+          "name": "Campus Friend",
+          "note": "ordinary school friend in a hoodie with a skateboard-sticker backpack"
+        }
+      ],
+      "items": [
+        "family-photo",
+        "orbital-comm",
+        "hero-visor"
+      ],
+      "places": [
+        "legacy-suburb",
+        "orbital-station",
+        "ruined-city-block"
+      ]
+    }
+  ]
 }
