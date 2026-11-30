@@ -50,7 +50,34 @@
   "leak": {"kind": "over", "desc": "warm film light leaks drifting across the picture", "params": {"color": "#ff8a3d", "color2": "#ff4fa0"}},
   "camcorder": {"kind": "over", "desc": "found-footage viewfinder: corner brackets, blinking dot, running timecode (text = the label, default REC)", "params": {"text": "str:12", "color": "#ff2a2a"}},
   "hazard": {"kind": "over", "desc": "yellow and black warning-tape bars along the top and bottom", "params": {"size": [0.01, 0.15, 0.04], "speed": [0, 5, 1], "color": "#ffd21a"}},
-  "halftone": {"kind": "over", "desc": "comic-book dots that grow towards the edges (or the centre)", "params": {"size": [6, 40, 14], "style": ["edge", "center", "all"], "color": "#000000"}}
+  "halftone": {"kind": "over", "desc": "comic-book dots that grow towards the edges (or the centre)", "params": {"size": [6, 40, 14], "style": ["edge", "center", "all"], "color": "#000000"}},
+  "flames": {"kind": "over", "desc": "tongues of fire along the bottom, around the whole frame, or as a column of flame at x,y", "params": {"style": ["bottom", "frame", "aura"], "height": [0.1, 1, 0.45], "color": "#ff6a1a", "color2": "#ffc83a"}},
+  "frost": {"kind": "over", "desc": "ice crystals growing in from the screen edges with a pale frozen vignette and glints", "params": {"amount": [0, 1, 0.7], "color": "#bfe9ff"}},
+  "arcs": {"kind": "over", "desc": "crackling electric arcs jumping around x,y (static electricity, lightning powers)", "params": {"n": [1, 24, 9], "r": [0.1, 1, 0.45], "width": [0.4, 3, 1], "color": "#8fe3ff"}},
+  "hexshield": {"kind": "over", "desc": "a honeycomb energy shield (dome around x,y or across the whole picture) with ripples running over it", "params": {"style": ["dome", "full"], "r": [0.1, 1.2, 0.55], "size": [14, 80, 34], "color": "#4fd0ff", "color2": "#d6f6ff"}},
+  "vines": {"kind": "over", "desc": "vines with leaves growing in from the bottom, the sides or all around", "params": {"style": ["bottom", "sides", "frame"], "n": [1, 16, 7], "len": [0.1, 1.2, 0.55], "color": "#3fbf4a", "color2": "#9bf06a"}},
+  "tide": {"kind": "over", "desc": "a wave of water rising from the bottom with foam and bubbles", "params": {"level": [0.05, 1, 0.4], "speed": [0, 4, 1], "color": "#2a9df4", "color2": "#d6f1ff"}},
+  "tornado": {"kind": "over", "desc": "a swirling funnel of wind and debris whose tip touches the ground at x,y", "params": {"width": [0.1, 1, 0.5], "speed": [0, 5, 1.5], "y": [0, 1, 0.85], "color": "#d4dbe2"}},
+  "radar": {"kind": "over", "desc": "a radar screen: rings, a sweeping beam and blips that light up as it passes", "params": {"r": [0.1, 1.2, 0.55], "blips": [0, 14, 6], "color": "#4dff88", "color2": "#ffd24a"}},
+  "slashes": {"kind": "over", "desc": "bright blade cuts that slice across the picture one after another", "params": {"n": [1, 10, 3], "width": [1, 20, 5], "len": [0.2, 1.5, 0.9], "color": "#ffffff", "color2": "#7ad7ff"}},
+  "smoke": {"kind": "over", "desc": "billowing smoke that rises, rolls across or fills the picture", "params": {"style": ["rise", "roll", "fill"], "density": [0, 1, 0.6], "color": "#3a3a42"}},
+  "crystals": {"kind": "over", "desc": "glowing crystals shooting up from the ground (or from every edge)", "params": {"style": ["bottom", "frame"], "n": [1, 20, 8], "height": [0.1, 1, 0.45], "color": "#a56bff", "color2": "#8fe8ff"}},
+  "creep": {"kind": "over", "desc": "darkness and shadow tendrils crawling in from the edges, with eyes that blink in the dark", "params": {"amount": [0, 1, 0.6], "color": "#06000f", "color2": "#a64dff"}},
+  "nebula": {"kind": "over", "desc": "coloured space gas and twinkling stars", "params": {"density": [0, 1, 0.7], "stars": [0, 300, 120], "color": "#7a3cff", "color2": "#ff4fa0"}},
+  "shards": {"kind": "over", "desc": "glass or crystal splinters flying out of x,y", "params": {"n": [3, 80, 30], "size": [0.01, 0.2, 0.05], "speed": [0.1, 1.5, 0.7], "color": "#bfeaff", "color2": "#ffffff"}},
+  "pillar": {"kind": "over", "desc": "a column of light standing on the ground at x,y with rising sparkles", "params": {"width": [0.02, 0.6, 0.12], "y": [0, 1, 0.8], "color": "#ffd95a", "color2": "#fff2b0"}},
+  "clouds": {"kind": "over", "desc": "puffy clouds rushing past (pass) or streaming up as if you are falling (rush)", "params": {"style": ["pass", "rush"], "density": [0, 1, 0.6], "speed": [0.1, 5, 1.5], "color": "#ffffff", "color2": "#aebfd6"}},
+  "burst": {"kind": "over", "desc": "a power-up burst at x,y: hot core, jagged energy star and shock rings", "params": {"r": [0.1, 1.5, 0.55], "spikes": [4, 24, 12], "color": "#ffb347", "color2": "#ff5a3a"}},
+  "strobe": {"kind": "over", "desc": "hard flicker between two looks: strobe light, impact frame, panic", "params": {"rate": [1, 30, 10], "amount": [0, 1, 0.8], "style": ["white", "invert", "color", "black"]}},
+  "field": {"kind": "over", "desc": "magnetic field lines looping between two poles at x,y (set angle for the magnet direction)", "params": {"n": [2, 20, 7], "r": [0.1, 1.2, 0.5], "angle": [0, 360, 90], "color": "#ff4d6d", "color2": "#4da3ff"}},
+  "clockwork": {"kind": "over", "desc": "a clock face with spinning hands and/or meshing gears (time powers, steampunk, machines)", "params": {"style": ["clock", "gears", "both"], "r": [0.1, 1.2, 0.45], "speed": [-4, 4, 1], "color": "#ffd27a", "color2": "#fff0c0"}},
+  "posterize": {"kind": "post", "desc": "a few flat bands of colour, like a screen-printed poster or comic panel", "params": {"amount": [0, 1, 1], "levels": [2, 8, 4]}},
+  "thermal": {"kind": "post", "desc": "heat camera, night vision or x-ray: the picture mapped through a palette", "params": {"amount": [0, 1, 1], "style": ["heat", "night", "xray"]}},
+  "edges": {"kind": "post", "desc": "glowing outlines of everything, like a neon blueprint (keep = how much of the original shows through)", "params": {"amount": [0, 1, 1], "keep": [0, 1, 0.15], "color": "#00f0ff"}},
+  "swirl": {"kind": "post", "desc": "twist the picture around x,y like a whirlpool (angle in radians, negative = the other way)", "params": {"r": [0.1, 1.5, 0.6], "angle": [-8, 8, 3]}},
+  "slice": {"kind": "post", "desc": "cut the picture along a line through x,y and slide the halves apart, with a bright seam and a void between", "params": {"angle": [0, 180, 35], "gap": [0, 1, 0.35], "color": "#ffffff", "color2": "#0a0020"}},
+  "bleach": {"kind": "post", "desc": "bleach bypass: washed-out colour, hard contrast, gritty war-film look", "params": {"amount": [0, 1, 1]}},
+  "motionblur": {"kind": "post", "desc": "a straight smear along a direction, like a fast camera pan (dir in degrees)", "params": {"amount": [0, 1, 0.6], "dir": [0, 360, 0]}}
  },
  "presets": {
   "speedlines": {"desc": "manga speed lines streaming past (set dir 180 for a runner going right, 0 for left)", "sfx": "whoosh", "layers": [
@@ -649,6 +676,474 @@
    {"type": "particles", "motion": "wind", "dir": 100, "shape": "streak", "n": 180, "size": 16, "speed": 1, "life": 0.5, "spread": 1, "glow": 0, "color": "#7ad7ff"},
    {"type": "bloom", "amount": 0.6},
    {"type": "vignette", "amount": 0.4}
+  ]},
+  "flame-surge": {"desc": "fire power: fire licking round the whole frame, embers, heat shimmer", "sfx": "whoosh", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#ff6a1a", "amount": 0.35},
+   {"type": "wave", "amp": 0.12, "freq": 8, "speed": 4},
+   {"type": "flames", "style": "frame", "height": 0.5},
+   {"type": "particles", "motion": "up", "shape": "spark", "n": 70, "size": 4, "speed": 0.6, "life": 2, "spread": 1, "glow": 1, "color": "#ffb347", "color2": "#ffe08a", "y": 1},
+   {"type": "bloom", "amount": 0.45},
+   {"type": "vignette", "amount": 0.5, "color": "#2a0600"}
+  ]},
+  "frostbite": {"desc": "ice power: frost creeping in from the edges, drifting snow, cold glow", "sfx": "shimmer", "layers": [
+   {"type": "tint", "mode": "screen", "color": "#8fd0ff", "amount": 0.25},
+   {"type": "frost", "amount": 0.85},
+   {"type": "particles", "motion": "down", "shape": "star", "n": 60, "size": 5, "speed": 0.3, "life": 3.5, "spread": 1, "glow": 0.7, "color": "#e8f8ff", "y": 0},
+   {"type": "bloom", "amount": 0.4},
+   {"type": "vignette", "amount": 0.4, "color": "#06203a"}
+  ]},
+  "static-storm": {"desc": "lightning power: arcs of electricity, bolts, flickering flashes and shake", "sfx": "zap", "layers": [
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "shake", "amp": 0.3, "rate": 30},
+   {"type": "arcs", "n": 10, "r": 0.55, "color": "#9fe8ff", "y": 0.55},
+   {"type": "bolts", "n": 2, "x": 0.3, "y": 0, "x2": 0.5, "y2": 0.75, "color": "#e8f4ff", "color2": "#7aa8ff"},
+   {"type": "flash", "end": 0.12, "ramp": "burst", "i": 0.6},
+   {"type": "flash", "start": 0.5, "end": 0.58, "ramp": "burst", "i": 0.45},
+   {"type": "bloom", "amount": 0.55},
+   {"type": "vignette", "amount": 0.5, "color": "#000a20"}
+  ]},
+  "mind-storm": {"desc": "telekinesis: a purple mental storm swirling objects around", "sfx": "shimmer", "layers": [
+   {"type": "tint", "mode": "screen", "color": "#b06bff", "amount": 0.2},
+   {"type": "swirl", "r": 0.5, "angle": 1.2, "y": 0.45, "ramp": "pulse"},
+   {"type": "particles", "motion": "swirl", "shape": "diamond", "n": 50, "size": 7, "speed": 0.4, "life": 2.4, "spread": 0.7, "glow": 0.8, "color": "#d9b3ff", "y": 0.45},
+   {"type": "rings", "style": "pulse", "n": 3, "r": 0.5, "width": 4, "color": "#c58cff", "y": 0.45},
+   {"type": "bloom", "amount": 0.45},
+   {"type": "vignette", "amount": 0.55, "color": "#1a002e"}
+  ]},
+  "beam-clash": {"desc": "energy blast: two beams meeting in a blazing burst", "sfx": "boom", "layers": [
+   {"type": "shake", "amp": 0.6, "rate": 28},
+   {"type": "beam", "x": 0.05, "y": 0.55, "x2": 0.5, "y2": 0.55, "width": 26, "color": "#7ad7ff", "color2": "#2a6bff"},
+   {"type": "beam", "x": 0.95, "y": 0.55, "x2": 0.5, "y2": 0.55, "width": 26, "color": "#ff8a6a", "color2": "#ff2a2a"},
+   {"type": "burst", "x": 0.5, "y": 0.55, "r": 0.4, "color": "#ffffff", "color2": "#ffb347"},
+   {"type": "bloom", "amount": 0.6},
+   {"type": "vignette", "amount": 0.45}
+  ]},
+  "sky-rush": {"desc": "flight: clouds and wind streaming past as you soar", "sfx": "whoosh", "layers": [
+   {"type": "motionblur", "amount": 0.5, "dir": 90},
+   {"type": "tint", "mode": "screen", "color": "#7ad0ff", "amount": 0.12},
+   {"type": "clouds", "style": "rush", "density": 0.7, "speed": 2.5},
+   {"type": "lines", "style": "speed", "dir": 90, "count": 60, "len": 0.45, "width": 2, "speed": 2, "color": "#ffffff"},
+   {"type": "vignette", "amount": 0.35, "color": "#08243a"}
+  ]},
+  "speed-force": {"desc": "super speed: horizontal streaks, afterimages and yellow lightning", "sfx": "whoosh", "layers": [
+   {"type": "motionblur", "amount": 0.8, "dir": 0},
+   {"type": "echo", "count": 3, "dx": -0.02, "alpha": 0.35},
+   {"type": "rgbsplit", "amount": 0.3},
+   {"type": "lines", "style": "speed", "dir": 180, "count": 90, "len": 0.6, "width": 2.2, "speed": 2.4},
+   {"type": "arcs", "n": 6, "r": 0.5, "y": 0.6, "color": "#ffe14a"},
+   {"type": "vignette", "amount": 0.45}
+  ]},
+  "cloak-shimmer": {"desc": "invisibility: a rippling see-through shimmer with a faint cyan outline", "sfx": "shimmer", "layers": [
+   {"type": "wave", "amp": 0.25, "freq": 10, "speed": 3},
+   {"type": "edges", "amount": 0.35, "keep": 0.9, "color": "#6af0ff"},
+   {"type": "rgbsplit", "amount": 0.25},
+   {"type": "tint", "mode": "wash", "color": "#6ae0ff", "amount": 0.08},
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 40, "size": 3, "speed": 0.15, "life": 3, "spread": 0.6, "glow": 1, "color": "#bff6ff"},
+   {"type": "vignette", "amount": 0.35}
+  ]},
+  "earth-shatter": {"desc": "super strength: the ground cracks, rocks fly, the world shakes", "sfx": "impact", "layers": [
+   {"type": "zoom", "amount": 0.12, "ramp": "burst"},
+   {"type": "shake", "amp": 0.9, "ramp": "burst", "rate": 26},
+   {"type": "cracks", "n": 12, "len": 1, "y": 0.8, "color": "#2b1d12"},
+   {"type": "smoke", "style": "rise", "density": 0.5, "color": "#6b5a48"},
+   {"type": "particles", "motion": "burst", "shape": "square", "n": 60, "size": 8, "speed": 0.9, "life": 1.6, "spread": 0.3, "glow": 0, "color": "#8a6a4a", "y": 0.8},
+   {"type": "rings", "style": "out", "n": 2, "r": 1, "width": 8, "y": 0.8, "color": "#e6d3b0"},
+   {"type": "flash", "end": 0.1, "ramp": "burst", "i": 0.4},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+  "tiny-world": {"desc": "shrinking: a miniature world, giant grass and floating dust", "sfx": "pop", "layers": [
+   {"type": "tiltshift", "amount": 1, "focus": 0.2, "y": 0.55},
+   {"type": "lens", "r": 0.35, "mag": 1.4, "y": 0.6},
+   {"type": "tint", "mode": "overlay", "color": "#ffe0a0", "amount": 0.15},
+   {"type": "vines", "style": "bottom", "n": 14, "len": 0.3, "color": "#4fae3a", "color2": "#9bf06a"},
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 40, "size": 4, "speed": 0.1, "life": 4, "spread": 1, "glow": 0.8, "color": "#fff3c0"},
+   {"type": "bloom", "amount": 0.3},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "giant-steps": {"desc": "growing giant: heavy stomps, dust and a rumbling camera", "sfx": "rumble", "layers": [
+   {"type": "shake", "amp": 0.55, "rate": 6},
+   {"type": "rings", "style": "out", "n": 3, "r": 0.9, "width": 6, "y": 0.88, "color": "#c9b79c"},
+   {"type": "smoke", "style": "rise", "density": 0.4, "color": "#8a7a68"},
+   {"type": "particles", "motion": "down", "shape": "square", "n": 40, "size": 5, "speed": 0.6, "life": 1.5, "spread": 1, "glow": 0, "color": "#6b5a48", "y": 0},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+  "shield-dome": {"desc": "force field: a shimmering hexagonal dome around the hero", "sfx": "shimmer", "layers": [
+   {"type": "tint", "mode": "screen", "color": "#4fd0ff", "amount": 0.12},
+   {"type": "hexshield", "style": "dome", "r": 0.5, "size": 34},
+   {"type": "rings", "style": "pulse", "n": 2, "r": 0.5, "width": 3, "color": "#9fe8ff"},
+   {"type": "particles", "motion": "drift", "shape": "diamond", "n": 30, "size": 4, "speed": 0.1, "life": 3, "spread": 0.7, "glow": 1, "color": "#d6f6ff"},
+   {"type": "bloom", "amount": 0.4},
+   {"type": "vignette", "amount": 0.3, "color": "#001a2a"}
+  ]},
+  "shadow-creep": {"desc": "shadow power: darkness crawling in with tendrils and watching eyes", "sfx": "rumble", "layers": [
+   {"type": "tint", "mode": "multiply", "color": "#2a1a5e", "amount": 0.35},
+   {"type": "gray", "amount": 0.3},
+   {"type": "creep", "amount": 0.85},
+   {"type": "fog", "density": 0.6, "color": "#150a26", "y": 0.8},
+   {"type": "vignette", "amount": 0.6, "color": "#0a0014"},
+   {"type": "grain", "amount": 0.25}
+  ]},
+  "healing-light": {"desc": "healing: a soft green-gold column of light, rising sparkles and a warm glow", "sfx": "ding", "layers": [
+   {"type": "tint", "mode": "screen", "color": "#b8ffd0", "amount": 0.15},
+   {"type": "godrays", "x": 0.5, "y": 0, "color": "#d8ffe0"},
+   {"type": "pillar", "x": 0.5, "y": 0.85, "width": 0.16, "color": "#8dffb0", "color2": "#e8fff0"},
+   {"type": "particles", "motion": "up", "shape": "star", "n": 50, "size": 5, "speed": 0.3, "life": 3, "spread": 0.6, "glow": 1, "color": "#9bffb0"},
+   {"type": "rings", "style": "pulse", "n": 2, "r": 0.4, "width": 3, "color": "#7dffb0", "y": 0.7},
+   {"type": "bloom", "amount": 0.6}
+  ]},
+  "warp-jump": {"desc": "teleport: the picture twists, rings collapse, a flash and a colour split", "sfx": "zap", "layers": [
+   {"type": "swirl", "r": 0.6, "angle": 3, "ramp": "pulse"},
+   {"type": "zoomblur", "amount": 1, "ramp": "pulse"},
+   {"type": "rgbsplit", "amount": 0.7},
+   {"type": "rings", "style": "in", "n": 3, "r": 0.8, "width": 5, "color": "#9fe8ff"},
+   {"type": "lines", "style": "radial", "count": 70, "len": 0.5, "width": 2, "color": "#bff6ff"},
+   {"type": "flash", "start": 0.35, "end": 0.5, "ramp": "burst", "i": 0.8},
+   {"type": "bloom", "amount": 0.5}
+  ]},
+  "laser-burn": {"desc": "laser power: red beams from the eyes, a hot impact point with sparks", "sfx": "laser", "layers": [
+   {"type": "shake", "amp": 0.2, "rate": 30},
+   {"type": "beam", "x": 0.44, "y": 0.36, "x2": 1.05, "y2": 0.62, "width": 10, "color": "#ff5a4a", "color2": "#ff1a1a"},
+   {"type": "beam", "x": 0.56, "y": 0.36, "x2": 1.05, "y2": 0.62, "width": 10, "color": "#ff5a4a", "color2": "#ff1a1a"},
+   {"type": "burst", "x": 0.92, "y": 0.6, "r": 0.22, "color": "#ffd24a", "color2": "#ff3a1a"},
+   {"type": "particles", "motion": "burst", "shape": "spark", "n": 50, "size": 4, "speed": 0.7, "life": 1, "spread": 0.1, "glow": 1, "color": "#ffd24a", "x": 0.92, "y": 0.6},
+   {"type": "bloom", "amount": 0.6},
+   {"type": "vignette", "amount": 0.35, "color": "#300000"}
+  ]},
+  "clockwork": {"desc": "time stop: a clock face and gears over a drained, sepia world", "sfx": "riser", "layers": [
+   {"type": "gray", "amount": 0.7},
+   {"type": "tint", "mode": "overlay", "color": "#ffd890", "amount": 0.25},
+   {"type": "clockwork", "style": "both", "r": 0.5, "speed": 1.5, "y": 0.45},
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 40, "size": 3, "speed": 0.05, "life": 5, "spread": 1, "glow": 0.8, "color": "#fff0c0"},
+   {"type": "vignette", "amount": 0.5, "color": "#1a1000"},
+   {"type": "grain", "amount": 0.2}
+  ]},
+  "rockfall": {"desc": "earth power: rocks tumbling down, dust clouds and a shaking ground", "sfx": "rumble", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#a07040", "amount": 0.2},
+   {"type": "shake", "amp": 0.5, "rate": 22},
+   {"type": "cracks", "n": 8, "y": 0.85, "color": "#1a1208"},
+   {"type": "smoke", "style": "rise", "density": 0.5, "color": "#5a4a3a"},
+   {"type": "particles", "motion": "down", "shape": "square", "n": 60, "size": 14, "speed": 0.8, "life": 1.2, "spread": 1, "glow": 0, "color": "#7a6248", "y": 0},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+  "tidal-wave": {"desc": "water power: a wave rising up the screen with foam, bubbles and light from above", "sfx": "whoosh", "layers": [
+   {"type": "ripple", "amp": 0.3, "freq": 6, "speed": 4},
+   {"type": "tint", "mode": "multiply", "color": "#6ab8ff", "amount": 0.2},
+   {"type": "godrays", "x": 0.5, "y": 0, "n": 6, "color": "#bfeaff"},
+   {"type": "tide", "level": 0.55},
+   {"type": "particles", "motion": "up", "shape": "bubble", "n": 50, "size": 8, "speed": 0.4, "life": 2.4, "spread": 1, "glow": 0.2, "color": "#d6f1ff", "y": 1},
+   {"type": "vignette", "amount": 0.4, "color": "#001a33"}
+  ]},
+  "twister": {"desc": "wind power: a tornado funnel, flying leaves and a gale", "sfx": "whoosh", "layers": [
+   {"type": "motionblur", "amount": 0.3, "dir": 0},
+   {"type": "shake", "amp": 0.3, "rate": 14},
+   {"type": "tint", "mode": "wash", "color": "#aab8c4", "amount": 0.15},
+   {"type": "tornado", "x": 0.5, "y": 0.85, "width": 0.55},
+   {"type": "particles", "motion": "wind", "shape": "leaf", "n": 60, "size": 9, "speed": 1, "life": 1.4, "spread": 1, "glow": 0, "color": "#8aa84a", "dir": 180},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "overgrowth": {"desc": "plant power: vines and leaves growing in all around, petals and fireflies", "sfx": "shimmer", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#7cff9a", "amount": 0.18},
+   {"type": "vines", "style": "frame", "n": 8, "len": 0.6},
+   {"type": "particles", "motion": "drift", "shape": "petal", "n": 40, "size": 8, "speed": 0.15, "life": 4, "spread": 1, "glow": 0, "color": "#ffc0e0"},
+   {"type": "particles", "motion": "up", "shape": "dot", "n": 25, "size": 4, "speed": 0.1, "life": 4, "spread": 1, "glow": 1, "color": "#e8ff9a", "y": 1},
+   {"type": "bloom", "amount": 0.3},
+   {"type": "vignette", "amount": 0.45, "color": "#041a08"}
+  ]},
+  "black-hole": {"desc": "gravity power: space is dragged into a dark centre", "sfx": "riser", "layers": [
+   {"type": "swirl", "r": 0.9, "angle": 4, "ramp": "up"},
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "vortex", "inner": 0.12, "color": "#b57bff"},
+   {"type": "rings", "style": "in", "n": 4, "r": 1, "width": 4, "color": "#b57bff"},
+   {"type": "particles", "motion": "in", "shape": "streak", "n": 80, "size": 10, "speed": 0.9, "life": 1.2, "spread": 0.9, "glow": 0.8, "color": "#d9b3ff"},
+   {"type": "vignette", "amount": 0.8}
+  ]},
+  "sonic-boom": {"desc": "sonic power: shock rings, a blast of sound and rattling picture", "sfx": "boom", "layers": [
+   {"type": "zoomblur", "amount": 0.8, "ramp": "burst"},
+   {"type": "shake", "amp": 1, "ramp": "burst", "rate": 30},
+   {"type": "ripple", "amp": 0.5, "freq": 8, "speed": 12},
+   {"type": "rgbsplit", "amount": 0.6},
+   {"type": "rings", "style": "out", "n": 4, "r": 1.1, "width": 12, "color": "#ffffff"},
+   {"type": "burst", "r": 0.6, "color": "#9fd0ff", "color2": "#ffffff", "ramp": "burst"},
+   {"type": "flash", "end": 0.12, "ramp": "burst", "i": 0.7}
+  ]},
+  "deep-space": {"desc": "cosmic power: drifting nebula gas and a field of stars", "sfx": "shimmer", "layers": [
+   {"type": "rgbsplit", "amount": 0.15},
+   {"type": "nebula", "density": 0.85, "stars": 160},
+   {"type": "particles", "motion": "drift", "shape": "star", "n": 40, "size": 5, "speed": 0.08, "life": 5, "spread": 1, "glow": 1, "color": "#ffffff"},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "vignette", "amount": 0.5, "color": "#02000a"}
+  ]},
+  "chrome-flash": {"desc": "metal power: a hard white glint, rays and a gritty steel look", "sfx": "ding", "layers": [
+   {"type": "bleach", "amount": 1},
+   {"type": "tint", "mode": "overlay", "color": "#cfe0f0", "amount": 0.2},
+   {"type": "rays", "n": 12, "color": "#ffffff", "color2": "#cfe0f0", "spin": 0.3, "i": 0.45},
+   {"type": "lensflare", "x": 0.7, "y": 0.3, "size": 0.5},
+   {"type": "flash", "end": 0.25, "ramp": "burst", "i": 0.6},
+   {"type": "particles", "motion": "burst", "shape": "spark", "n": 30, "size": 3, "speed": 0.5, "life": 1, "spread": 0.2, "glow": 1, "color": "#ffffff"},
+   {"type": "bloom", "amount": 0.6}
+  ]},
+  "spirit-haze": {"desc": "ghost power: pale spectral mist, drifting wisps and a ghostly echo", "sfx": "shimmer", "layers": [
+   {"type": "gray", "amount": 0.35},
+   {"type": "wave", "amp": 0.2, "freq": 5, "speed": 2},
+   {"type": "echo", "count": 2, "dy": -0.01, "alpha": 0.25},
+   {"type": "tint", "mode": "screen", "color": "#7ee8d4", "amount": 0.18},
+   {"type": "fog", "density": 0.8, "color": "#a8f0e0", "y": 0.6},
+   {"type": "particles", "motion": "up", "shape": "dot", "n": 40, "size": 5, "speed": 0.2, "life": 3, "spread": 1, "glow": 1, "color": "#d8fff6", "y": 1},
+   {"type": "vignette", "amount": 0.55, "color": "#00201c"}
+  ]},
+  "mirror-split": {"desc": "clone power: the picture splits in two with echoes and a glowing seam", "sfx": "glitch", "layers": [
+   {"type": "slice", "angle": 90, "gap": 0.18, "color": "#9fe8ff"},
+   {"type": "echo", "count": 3, "dx": 0.04, "alpha": 0.4},
+   {"type": "rgbsplit", "amount": 0.4},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+  "rage-burst": {"desc": "rage: a red-hot burst, strobing red, a shaking comic-book frame", "sfx": "impact", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#ff2a1a", "amount": 0.35},
+   {"type": "shake", "amp": 0.8, "rate": 34},
+   {"type": "zoom", "amount": 0.08, "ramp": "pulse"},
+   {"type": "burst", "r": 0.7, "color": "#ff3b2a", "color2": "#ffb347"},
+   {"type": "lines", "style": "burst", "count": 70, "len": 0.5, "width": 3, "color": "#ffcf9a"},
+   {"type": "strobe", "style": "color", "color": "#ff1a1a", "rate": 6, "amount": 0.25},
+   {"type": "halftone", "style": "edge", "color": "#000000"},
+   {"type": "vignette", "amount": 0.7, "color": "#400000"}
+  ]},
+  "slash-cut": {"desc": "blade power: white cuts across the screen that tear the picture apart", "sfx": "whoosh", "layers": [
+   {"type": "slice", "angle": 35, "gap": 0.4, "start": 0.4, "end": 1, "ramp": "up"},
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "shake", "amp": 0.4, "rate": 30, "ramp": "burst"},
+   {"type": "slashes", "n": 4, "width": 6},
+   {"type": "flash", "start": 0.1, "end": 0.2, "ramp": "burst", "i": 0.5},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+  "magnetic-field": {"desc": "magnet power: red and blue field lines looping around, iron filings pulled in", "sfx": "zap", "layers": [
+   {"type": "ripple", "amp": 0.1, "freq": 4, "speed": 3},
+   {"type": "field", "n": 8, "r": 0.6, "angle": 90, "y": 0.5},
+   {"type": "particles", "motion": "in", "shape": "streak", "n": 80, "size": 6, "speed": 0.6, "life": 1.4, "spread": 0.9, "glow": 0.2, "color": "#c0c8d0"},
+   {"type": "arcs", "n": 4, "r": 0.5, "color": "#ff6a8a"},
+   {"type": "bloom", "amount": 0.4},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "thermal-vision": {"desc": "heat camera look: the world in purple, red and yellow, with scanlines", "sfx": "none", "layers": [
+   {"type": "thermal", "style": "heat"},
+   {"type": "scanlines", "gap": 4, "alpha": 0.15},
+   {"type": "grain", "amount": 0.15},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+  "neon-outline": {"desc": "everything redrawn as glowing neon outlines", "sfx": "shimmer", "layers": [
+   {"type": "edges", "amount": 1, "keep": 0.1, "color": "#00f0ff"},
+   {"type": "bloom", "amount": 0.7},
+   {"type": "grain", "amount": 0.1},
+   {"type": "vignette", "amount": 0.45}
+  ]},
+  "comic-poster": {"desc": "flat poster colours with comic-book dots", "sfx": "pop", "layers": [
+   {"type": "posterize", "levels": 4},
+   {"type": "halftone", "style": "edge", "size": 12, "color": "#000000"},
+   {"type": "vignette", "amount": 0.3}
+  ]},
+  "impact-frame": {"desc": "anime impact frame: inverted flicker, speed burst, a hard punch-in", "sfx": "impact", "layers": [
+   {"type": "zoom", "amount": 0.15, "ramp": "burst"},
+   {"type": "shake", "amp": 0.8, "ramp": "burst", "rate": 30},
+   {"type": "posterize", "levels": 2, "start": 0.1, "end": 0.45},
+   {"type": "strobe", "style": "invert", "rate": 12, "amount": 1, "start": 0.1, "end": 0.45},
+   {"type": "lines", "style": "burst", "count": 90, "len": 0.6, "width": 3, "color": "#ffffff", "end": 0.6}
+  ]},
+  "radar-ping": {"desc": "a green radar sweep over a scanline screen", "sfx": "ding", "layers": [
+   {"type": "tint", "mode": "multiply", "color": "#00ff66", "amount": 0.15},
+   {"type": "radar", "r": 0.5, "blips": 6},
+   {"type": "scanlines", "gap": 4, "alpha": 0.2},
+   {"type": "grain", "amount": 0.15},
+   {"type": "vignette", "amount": 0.5, "color": "#001a08"}
+  ]},
+  "sonar-ping": {"desc": "deep-water sonar: ping rings spreading through dark teal water", "sfx": "ding", "layers": [
+   {"type": "tint", "mode": "multiply", "color": "#2aa0b0", "amount": 0.35},
+   {"type": "fog", "density": 0.5, "color": "#0a4a58", "y": 0.6},
+   {"type": "rings", "style": "out", "n": 4, "r": 1, "width": 3, "color": "#7affc8"},
+   {"type": "particles", "motion": "up", "shape": "bubble", "n": 30, "size": 6, "speed": 0.25, "life": 3, "spread": 1, "glow": 0.2, "color": "#bff6ee", "y": 1},
+   {"type": "vignette", "amount": 0.6, "color": "#00141a"}
+  ]},
+  "smoke-screen": {"desc": "thick smoke rolling over everything", "sfx": "whoosh", "layers": [
+   {"type": "blur", "amount": 0.25, "ramp": "up"},
+   {"type": "tint", "mode": "wash", "color": "#888888", "amount": 0.1},
+   {"type": "smoke", "style": "fill", "density": 0.9},
+   {"type": "fog", "density": 0.5, "color": "#9a9a9a", "y": 0.7},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "wildfire": {"desc": "a raging fire: flames on every side, smoke and embers", "sfx": "rumble", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#ff4a10", "amount": 0.3},
+   {"type": "wave", "amp": 0.2, "freq": 8, "speed": 4},
+   {"type": "flames", "style": "frame", "height": 0.7},
+   {"type": "smoke", "style": "rise", "density": 0.6, "color": "#2a2220"},
+   {"type": "particles", "motion": "up", "shape": "spark", "n": 90, "size": 4, "speed": 0.7, "life": 2, "spread": 1, "glow": 1, "color": "#ffb347", "y": 1},
+   {"type": "bloom", "amount": 0.5},
+   {"type": "vignette", "amount": 0.6, "color": "#200000"}
+  ]},
+  "crystal-cave": {"desc": "glowing violet crystals all around, sparkles and a cold light", "sfx": "shimmer", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#7a4bff", "amount": 0.25},
+   {"type": "crystals", "style": "frame", "n": 9, "height": 0.5},
+   {"type": "lensflare", "x": 0.8, "y": 0.2, "color": "#d9c8ff"},
+   {"type": "particles", "motion": "drift", "shape": "diamond", "n": 40, "size": 4, "speed": 0.1, "life": 4, "spread": 1, "glow": 1, "color": "#e8dcff"},
+   {"type": "bloom", "amount": 0.6},
+   {"type": "vignette", "amount": 0.55, "color": "#0a0020"}
+  ]},
+  "whirlpool": {"desc": "the picture swirls down a drain of water", "sfx": "whoosh", "layers": [
+   {"type": "swirl", "r": 1, "angle": 5, "ramp": "up"},
+   {"type": "ripple", "amp": 0.35, "freq": 6, "speed": 5},
+   {"type": "tint", "mode": "wash", "color": "#2a9df4", "amount": 0.2},
+   {"type": "particles", "motion": "swirl", "shape": "bubble", "n": 40, "size": 7, "speed": 0.4, "life": 2, "spread": 0.8, "glow": 0.2, "color": "#d6f1ff"},
+   {"type": "vignette", "amount": 0.5, "color": "#001a33"}
+  ]},
+  "bleach-bypass": {"desc": "gritty, washed-out war-film colour with heavy contrast", "sfx": "none", "layers": [
+   {"type": "bleach", "amount": 1},
+   {"type": "grain", "amount": 0.3},
+   {"type": "vignette", "amount": 0.5}
+  ]},
+  "moonlight": {"desc": "cool blue night, moon rays, low mist and fireflies", "sfx": "none", "layers": [
+   {"type": "tint", "mode": "multiply", "color": "#6a82ff", "amount": 0.45},
+   {"type": "gray", "amount": 0.3},
+   {"type": "godrays", "x": 0.8, "y": 0, "color": "#cfe0ff"},
+   {"type": "fog", "density": 0.35, "color": "#8aa0d0", "y": 0.85},
+   {"type": "lensflare", "x": 0.85, "y": 0.1, "size": 0.3, "color": "#e8f0ff"},
+   {"type": "particles", "motion": "drift", "shape": "dot", "n": 25, "size": 4, "speed": 0.1, "life": 4, "spread": 1, "glow": 1, "color": "#d9ff6a"},
+   {"type": "vignette", "amount": 0.6, "color": "#00061a"}
+  ]},
+  "tech-shield": {"desc": "a honeycomb energy field across the whole screen with scanlines", "sfx": "shimmer", "layers": [
+   {"type": "tint", "mode": "screen", "color": "#4fd0ff", "amount": 0.1},
+   {"type": "hexshield", "style": "full", "size": 40},
+   {"type": "scanlines", "gap": 4, "alpha": 0.15},
+   {"type": "bloom", "amount": 0.4},
+   {"type": "vignette", "amount": 0.4, "color": "#001a2a"}
+  ]},
+  "war-zone": {"desc": "battlefield: smoke, fire at the horizon, flashes and a shaking camera", "sfx": "rumble", "layers": [
+   {"type": "bleach", "amount": 1},
+   {"type": "shake", "amp": 0.5, "rate": 18},
+   {"type": "smoke", "style": "fill", "density": 0.7, "color": "#2a2622"},
+   {"type": "flames", "style": "bottom", "height": 0.3},
+   {"type": "flash", "start": 0.3, "end": 0.36, "ramp": "burst", "i": 0.5},
+   {"type": "particles", "motion": "up", "shape": "spark", "n": 60, "size": 3, "speed": 0.6, "life": 1.8, "spread": 1, "glow": 1, "color": "#ffb347", "y": 1},
+   {"type": "vignette", "amount": 0.7, "color": "#100800"}
+  ]},
+  "jungle": {"desc": "dense jungle: vines on every side, mist, sunbeams and falling leaves", "sfx": "none", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#5cd070", "amount": 0.15},
+   {"type": "godrays", "x": 0.8, "y": 0, "color": "#fff3c0"},
+   {"type": "fog", "density": 0.4, "color": "#bfe8c0", "y": 0.75},
+   {"type": "vines", "style": "frame", "n": 9, "len": 0.5},
+   {"type": "particles", "motion": "down", "shape": "leaf", "n": 20, "size": 9, "speed": 0.2, "life": 4, "spread": 1, "glow": 0, "color": "#6aa83a", "y": 0},
+   {"type": "vignette", "amount": 0.5, "color": "#031a06"}
+  ]},
+  "abyss": {"desc": "deep ocean: dark blue water, light from far above, bubbles", "sfx": "rumble", "layers": [
+   {"type": "tint", "mode": "multiply", "color": "#0a3a7a", "amount": 0.55},
+   {"type": "fog", "density": 0.8, "color": "#0a3a6a", "y": 0.5},
+   {"type": "godrays", "x": 0.5, "y": 0, "len": 1.4, "color": "#7ad0ff"},
+   {"type": "particles", "motion": "up", "shape": "bubble", "n": 40, "size": 7, "speed": 0.25, "life": 3.5, "spread": 1, "glow": 0.2, "color": "#9fd8ff", "y": 1},
+   {"type": "vignette", "amount": 0.8, "color": "#00081a"}
+  ]},
+  "cloud-dive": {"desc": "falling through the sky: clouds streaming upward and speed streaks", "sfx": "whoosh", "layers": [
+   {"type": "zoomblur", "amount": 0.5},
+   {"type": "tint", "mode": "screen", "color": "#a8d8ff", "amount": 0.12},
+   {"type": "clouds", "style": "rush", "density": 0.8, "speed": 3},
+   {"type": "lines", "style": "speed", "dir": 270, "count": 60, "len": 0.5, "width": 2, "speed": 2.4, "color": "#ffffff"},
+   {"type": "vignette", "amount": 0.3, "color": "#08243a"}
+  ]},
+  "aftershock": {"desc": "after a huge impact: rings, a fading tremor, dust and falling debris", "sfx": "rumble", "layers": [
+   {"type": "shake", "amp": 0.7, "ramp": "down", "rate": 20},
+   {"type": "ripple", "amp": 0.2, "ramp": "down", "freq": 5, "speed": 6},
+   {"type": "rings", "style": "out", "n": 3, "r": 1, "width": 7, "y": 0.8, "color": "#ffffff"},
+   {"type": "smoke", "style": "rise", "density": 0.5, "color": "#6b6258"},
+   {"type": "particles", "motion": "down", "shape": "square", "n": 40, "size": 5, "speed": 0.5, "life": 1.6, "spread": 1, "glow": 0, "color": "#8a7a68", "y": 0},
+   {"type": "flash", "end": 0.15, "ramp": "burst", "i": 0.5}
+  ]},
+  "aura-burst": {"desc": "a golden power-up: burst, pillar of light, rising sparks", "sfx": "riser", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#ffd24a", "amount": 0.15},
+   {"type": "shake", "amp": 0.4, "rate": 24},
+   {"type": "pillar", "x": 0.5, "y": 0.85, "width": 0.16},
+   {"type": "burst", "y": 0.6, "r": 0.65, "color": "#ffd24a", "color2": "#ff7a1a"},
+   {"type": "rings", "style": "out", "n": 2, "r": 0.9, "width": 5, "y": 0.7, "color": "#ffe08a"},
+   {"type": "particles", "motion": "up", "shape": "spark", "n": 60, "size": 4, "speed": 0.7, "life": 1.8, "spread": 0.5, "glow": 1, "color": "#ffe08a", "y": 0.9},
+   {"type": "bloom", "amount": 0.7}
+  ]},
+  "final-blow": {"desc": "the last strike: a punch-in, strobing invert, one huge slash, letterbox bars", "sfx": "impact", "layers": [
+   {"type": "zoom", "amount": 0.25, "ramp": "burst"},
+   {"type": "shake", "amp": 1, "ramp": "burst", "rate": 30},
+   {"type": "rgbsplit", "amount": 0.8},
+   {"type": "strobe", "style": "invert", "rate": 14, "end": 0.2},
+   {"type": "slashes", "n": 1, "width": 12, "len": 1.3, "start": 0.1},
+   {"type": "flash", "end": 0.1, "ramp": "burst", "i": 0.8},
+   {"type": "bars", "size": 0.08},
+   {"type": "vignette", "amount": 0.7}
+  ]},
+  "dimension-cut": {"desc": "reality is cut open: a slice, a starry void and glitching colour", "sfx": "glitch", "layers": [
+   {"type": "slice", "angle": 110, "gap": 0.6, "start": 0.2, "ramp": "up", "color2": "#05000f"},
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "nebula", "density": 0.7, "start": 0.2},
+   {"type": "slashes", "n": 1, "width": 7, "start": 0.15, "end": 0.5},
+   {"type": "bloom", "amount": 0.45}
+  ]},
+  "ember-storm": {"desc": "a hot gale of embers blowing across the picture", "sfx": "whoosh", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#ff7a2a", "amount": 0.2},
+   {"type": "motionblur", "amount": 0.25, "dir": 0},
+   {"type": "wave", "amp": 0.1, "freq": 8, "speed": 4},
+   {"type": "flames", "style": "bottom", "height": 0.25},
+   {"type": "particles", "motion": "wind", "shape": "spark", "n": 150, "size": 5, "speed": 0.9, "life": 1.6, "spread": 1, "glow": 1, "color": "#ffb347", "dir": 180},
+   {"type": "vignette", "amount": 0.5, "color": "#1a0600"}
+  ]},
+  "glass-shatter": {"desc": "the picture shatters: cracks, flying glass, a flash", "sfx": "impact", "layers": [
+   {"type": "zoom", "amount": 0.1, "ramp": "burst"},
+   {"type": "shake", "amp": 0.7, "ramp": "burst", "rate": 28},
+   {"type": "rgbsplit", "amount": 0.5},
+   {"type": "cracks", "n": 14, "len": 1, "color": "#ffffff"},
+   {"type": "shards", "n": 40, "size": 0.06},
+   {"type": "flash", "end": 0.1, "ramp": "burst", "i": 0.6},
+   {"type": "vignette", "amount": 0.4}
+  ]},
+  "storm-front": {"desc": "a dark storm: heavy clouds, rain, a thunder flash", "sfx": "rumble", "layers": [
+   {"type": "tint", "mode": "multiply", "color": "#4a5a70", "amount": 0.4},
+   {"type": "shake", "amp": 0.15, "rate": 12},
+   {"type": "clouds", "style": "pass", "density": 1, "speed": 2, "color": "#6a7280", "color2": "#3a4048"},
+   {"type": "particles", "motion": "down", "shape": "streak", "n": 120, "size": 14, "speed": 1.6, "life": 0.6, "spread": 1, "glow": 0, "color": "#bcd8ff", "y": 0},
+   {"type": "bolts", "n": 2, "x": 0.3, "y": 0, "x2": 0.4, "y2": 0.7},
+   {"type": "flash", "start": 0.5, "end": 0.56, "ramp": "burst", "i": 0.6},
+   {"type": "vignette", "amount": 0.5, "color": "#00061a"}
+  ]},
+  "hypno-spiral": {"desc": "hypnosis: a twisting picture, shrinking pink rings and a dizzy wobble", "sfx": "shimmer", "layers": [
+   {"type": "swirl", "r": 1.2, "angle": 6},
+   {"type": "wave", "amp": 0.15, "freq": 4, "speed": 2},
+   {"type": "tint", "mode": "overlay", "color": "#ff4fa0", "amount": 0.2},
+   {"type": "rings", "style": "in", "n": 6, "r": 1, "width": 6, "color": "#ffffff"},
+   {"type": "vignette", "amount": 0.5, "color": "#2a0030"}
+  ]},
+  "blueprint": {"desc": "a blueprint: bright outlines on deep blue with a grid", "sfx": "none", "layers": [
+   {"type": "edges", "amount": 1, "keep": 0, "color": "#bfe0ff"},
+   {"type": "tint", "mode": "screen", "color": "#0a2f7a", "amount": 0.8},
+   {"type": "grid", "style": "wall", "size": 40, "color": "#5aa8ff"},
+   {"type": "vignette", "amount": 0.35, "color": "#00123a"}
+  ]},
+  "photocopy": {"desc": "a harsh black-and-white photocopy", "sfx": "none", "layers": [
+   {"type": "gray", "amount": 1},
+   {"type": "posterize", "levels": 2},
+   {"type": "grain", "amount": 0.4, "style": "static"}
+  ]},
+  "barrier-break": {"desc": "a force field breaks: hexagons flare, glass flies, a flash and shake", "sfx": "impact", "layers": [
+   {"type": "shake", "amp": 0.7, "ramp": "burst", "rate": 26},
+   {"type": "hexshield", "style": "dome", "r": 0.55, "end": 0.5},
+   {"type": "shards", "n": 36, "size": 0.05, "color": "#4fd0ff", "start": 0.3},
+   {"type": "flash", "start": 0.3, "end": 0.4, "ramp": "burst", "i": 0.7},
+   {"type": "bloom", "amount": 0.5}
+  ]},
+  "ice-spikes": {"desc": "ice spikes erupt from the ground and the air turns frosty", "sfx": "impact", "layers": [
+   {"type": "tint", "mode": "screen", "color": "#8fd0ff", "amount": 0.2},
+   {"type": "crystals", "style": "bottom", "n": 10, "height": 0.6, "color": "#bfe9ff", "color2": "#ffffff"},
+   {"type": "frost", "amount": 0.5},
+   {"type": "particles", "motion": "burst", "shape": "star", "n": 40, "size": 5, "speed": 0.6, "life": 1.4, "spread": 0.3, "glow": 0.8, "color": "#e8f8ff", "y": 0.85},
+   {"type": "shake", "amp": 0.4, "ramp": "burst", "rate": 24},
+   {"type": "bloom", "amount": 0.4}
+  ]},
+  "lava-ground": {"desc": "a lava floor: glowing flames below, rising smoke and heat shimmer", "sfx": "rumble", "layers": [
+   {"type": "tint", "mode": "overlay", "color": "#ff3a10", "amount": 0.3},
+   {"type": "wave", "amp": 0.25, "freq": 7, "speed": 3},
+   {"type": "flames", "style": "bottom", "height": 0.35},
+   {"type": "smoke", "style": "rise", "density": 0.5, "color": "#2a1a14"},
+   {"type": "particles", "motion": "up", "shape": "dot", "n": 50, "size": 4, "speed": 0.4, "life": 2.2, "spread": 1, "glow": 1, "color": "#ffb347", "y": 1},
+   {"type": "vignette", "amount": 0.6, "color": "#200000"}
   ]}
  }
 }

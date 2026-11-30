@@ -79,6 +79,22 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       await pg.waitForTimeout(1100);
       const c0 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')).cast[0]);
       note(picked > 60 && c0.shirt === '#2c3038' && c0.design && c0.design.parts.length >= 4, 'the Pack character picker gives a character a ready-made look (' + picked + ' options)');
+      // superpowers: the pack character brings a signature power, both pickers exist and write to the project, and the AI is taught the list
+      note(c0.power === 'fire', 'the Pack character picker also gives the character their signature superpower');
+      note(/SUPERPOWERS/.test(lp.prompt) && /flame-surge/.test(lp.prompt) && /"power": "none"/.test(lp.prompt) && /\[power: fire\]/.test(lp.prompt), 'story prompt teaches the superpowers, their screen effects and the pack characters\' powers');
+      const setSel = (sel, val) => pg.evaluate(([q, v]) => { const el = document.querySelector(q); if (!el) return -1; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return el.options.length; }, [sel, val]);
+      const proj0 = () => pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+      const nOpts = await setSel('#castList .cast-item:nth-child(1) select[data-cf2="power"]', 'ice'); await pg.waitForTimeout(1100);
+      note(nOpts >= 31 && (await proj0()).cast[0].power === 'ice', 'the cast "Signature superpower" picker lists every power and saves the choice (' + nOpts + ' options)');
+      await setSel('#castList .cast-item:nth-child(1) select[data-cf2="power"]', 'none'); await pg.waitForTimeout(1100);
+      note(!('power' in (await proj0()).cast[0]), 'choosing "none" removes the signature power');
+      await setSel('#castList .cast-item:nth-child(1) select[data-cf2="power"]', 'metal'); await pg.waitForTimeout(1100);
+      const sOpts = await setSel('#sceneList .scene:nth-child(1) select[data-cf="power"]', 'lightning'); await pg.waitForTimeout(1100);
+      note(sOpts >= 32 && (await proj0()).scenes[0].chars[0].power === 'lightning', 'a scene character can be given a superpower from the scene card (' + sOpts + ' options incl. none and signature)');
+      await setSel('#sceneList .scene:nth-child(1) select[data-cf="power"]', 'signature'); await pg.waitForTimeout(1100);
+      note((await proj0()).scenes[0].chars[0].power === 'signature', '"their signature power" can be chosen for a scene');
+      await setSel('#sceneList .scene:nth-child(1) select[data-cf="power"]', 'none'); await pg.waitForTimeout(1100);
+      note(!('power' in (await proj0()).scenes[0].chars[0]), 'choosing "none" on a scene character removes the power');
     }
   }
   await pg.fill('#sceneList .scene:nth-child(2) textarea', 'Edited narration test line for the second scene.');
@@ -365,6 +381,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     await pg.waitForTimeout(500);
     const pr = await (await fetch(MOCK + '/__last_prompt')).json();
     note(/VISUAL EFFECTS/.test(pr.prompt) && /INVENT YOUR OWN/.test(pr.prompt) && /reality-break/.test(pr.prompt) && /time-freeze/.test(pr.prompt) && /"type": "cracks"/.test(pr.prompt) && /cracks \(drawn on top\)/.test(pr.prompt) && /"effects": \{\}/.test(pr.prompt), 'the AI is taught the effects library and how to invent its own (blocks + presets are listed from the shared file)');
+    note(/flame-surge/.test(pr.prompt) && /flames \(drawn on top\)/.test(pr.prompt) && /posterize/.test(pr.prompt) && /hexshield/.test(pr.prompt) && /thermal-vision/.test(pr.prompt), 'the AI is taught the newest building blocks (flames, hexshield, posterize...) and presets');
     note(/SPEED AND MOTION/.test(pr.prompt) && /"pace": \[1, 3\]/.test(pr.prompt) && /"pace": null/.test(pr.prompt), 'the AI is taught the speed ramp ("pace") for running faster and faster');
     const proj = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
     const [s0, s1, s2, s3] = proj.scenes;
@@ -733,7 +750,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v9'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/js/life.js', '/js/props.js', '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/js/floors.js', '/js/crowd.js', '/js/places.js', '/js/placekit.js', '/js/packkit.js', '/js/packs.js', '/js/packs-anime.js', '/js/packs-anime2.js', '/js/packs-hero.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v10'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/fx-more.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/js/life.js', '/js/props.js', '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/js/floors.js', '/js/crowd.js', '/js/places.js', '/js/placekit.js', '/js/powers.js', '/js/packkit.js', '/js/packs.js', '/js/packs-anime.js', '/js/packs-anime2.js', '/js/packs-hero.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {

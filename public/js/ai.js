@@ -1,6 +1,7 @@
 // Client for the built-in AI (served by this app's own server; the key never reaches the browser)
 // plus strict validation of whatever the AI returns, and an offline fallback writer.
 import { TEMPLATES } from './packs.js';
+import { POWER_IDS } from './powers.js';
 import { sanitizeDesign, sanitizeScenery, sanitizeProp, sceneryKey } from './design.js';
 import { cleanSceneFx, cleanProjectEffects, suggestedSfx } from './fx-schema.js';
 import { cleanSceneGraphics, cleanBanner, cleanEmphasis } from './gfx-schema.js';
@@ -148,6 +149,7 @@ export function sanitizeScript(raw, lib) {
       hairStyle: pick(c.hairStyle, lib.hairStyles, T.hairStyle || 'short'), shirt: col(c.shirt, T.shirt || SHIRT_DEFAULTS[i % 6]), pants: col(c.pants, T.pants || PANTS_DEFAULTS[i % 6]),
       accessory: pick(c.accessory, lib.accessories, T.accessory || 'none'), shirtText: txt(c.shirtText, 5, T.shirtText || ''),
     });
+    const sig = pick(typeof c.power === 'string' ? c.power.trim().toLowerCase() : '', POWER_IDS, T.power || null); if (sig) cast[cast.length - 1].power = sig;   // the character's signature power (a scene's "power": "signature" uses it)
     const mine = c.design && typeof c.design === 'object' ? c.design : null;
     const design = sanitizeDesign(tpl ? { ...tpl.design, ...(mine || {}) } : mine, lib); if (design) cast[cast.length - 1].design = design;
   });
@@ -165,7 +167,8 @@ export function sanitizeScript(raw, lib) {
       let id = ids.includes(c.id) ? c.id : ids[i % ids.length];
       if (used.has(id)) id = ids.find(x => !used.has(x)) || id;
       used.add(id);
-      return { id, emote: pick(c.emote, lib.emotes, 'talk'), face: pick(c.face, lib.faces, 'neutral'), pos: pick(c.pos, lib.positions, 'center'), move: pick(c.move, lib.moves, 'none') };
+      const pw = typeof c.power === 'string' ? c.power.trim().toLowerCase() : '';
+      return { id, emote: pick(c.emote, lib.emotes, 'talk'), face: pick(c.face, lib.faces, 'neutral'), pos: pick(c.pos, lib.positions, 'center'), move: pick(c.move, lib.moves, 'none'), ...(pw === 'signature' || POWER_IDS.includes(pw) ? { power: pw } : {}) };
     });
     const readout = s.hud && s.hud.style === 'readout';   // minimal documentary readout: a small label, a big value, a tiny line under it
     const hud = s.hud && typeof s.hud === 'object' && (s.hud.label || s.hud.value)

@@ -10,6 +10,7 @@ import { SAMPLE, IDEA_FALLBACKS } from './sample.js';
 import { initInstall } from './install.js';
 import { propName } from './props.js';
 import { PACKS, TEMPLATES } from './packs.js';
+import { POWER_INFO } from './powers.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -254,6 +255,9 @@ const opt = (list, val) => list.map((v) => `<option value="${esc(v)}"${v === val
 const field = (label, f, list, val) => `<div><label class="mini">${label}</label><select data-f="${f}">${opt(list, val)}</select></div>`;
 const castName = (id) => (project.cast.find((c) => c.id === id) || {}).name || id;
 
+/** the Superpower picker: none, the character's own signature power (if it has one) and every power */
+const powerOpts = (val, cm) => `<option value="none"${val === 'none' ? ' selected' : ''}>None</option>${cm && cm.power ? `<option value="signature"${val === 'signature' ? ' selected' : ''}>★ Signature (${esc((POWER_INFO.find((p) => p.id === cm.power) || {}).name || cm.power)})</option>` : ''}${POWER_INFO.map((p) => `<option value="${p.id}"${p.id === val ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}`;
+
 function sceneHtml(s, i) {
   const castOpts = (sel) => project.cast.map((c) => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
   const chars = s.chars.map((c, ci) => `<div class="charrow" data-ci="${ci}">
@@ -262,6 +266,7 @@ function sceneHtml(s, i) {
       <div><label class="mini">Face</label><select data-cf="face">${opt(lib.faces, c.face)}</select></div>
       <div><label class="mini">Position</label><select data-cf="pos">${opt(lib.positions, c.pos)}</select></div>
       <div><label class="mini">Moves</label><select data-cf="move">${opt(lib.moves, c.move)}</select></div>
+      <div><label class="mini">Superpower</label><select data-cf="power">${powerOpts(c.power || 'none', project.cast.find((x) => x.id === c.id))}</select></div>
       ${s.chars.length > 1 ? `<button class="btn small danger" data-act="delchar" data-ci="${ci}" type="button" style="grid-column:1/-1">Remove ${esc(castName(c.id))} from this scene</button>` : ''}
     </div>`).join('');
   const propChips = s.props.map((p, k) => `<button type="button" class="tgl" data-act="propdel" data-k="${k}" aria-pressed="true" title="Take this prop away">🎒 ${esc(pretty(propName(p)))} ✕</button>`).join('');
@@ -335,6 +340,7 @@ function castHtml(c) {
   return `<div class="cast-item" data-cid="${esc(c.id)}">
     <div class="row" style="flex-wrap:nowrap"><input type="text" data-cf2="name" maxlength="24" value="${esc(c.name)}" aria-label="Character name"><button class="btn small danger" data-act="delcast" type="button" aria-label="Delete character">🗑</button></div>
     ${PACK_SELECT}
+    <div style="margin-top:6px"><label class="mini">Signature superpower (pick "★ Signature" in a scene to use it)</label><select data-cf2="power"><option value="none"${c.power ? '' : ' selected'}>None</option>${POWER_INFO.map((p) => `<option value="${p.id}"${p.id === c.power ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
     <div class="grid2"><div><label class="mini">Hair style</label><select data-cf2="hairStyle">${opt(lib.hairStyles, c.hairStyle)}</select></div><div><label class="mini">Accessory</label><select data-cf2="accessory">${opt(lib.accessories, c.accessory)}</select></div></div>
     <div class="colors"><label>Shirt <input type="color" data-cf2="shirt" value="${esc(c.shirt)}"></label><label>Pants <input type="color" data-cf2="pants" value="${esc(c.pants)}"></label><label>Hair <input type="color" data-cf2="hair" value="${esc(c.hair)}"></label><label>Skin <input type="color" data-cf2="skin" value="${esc(c.skin)}"></label></div>
     <div style="margin-top:8px"><label class="mini">Text on shirt (up to 5 letters)</label><input type="text" data-cf2="shirtText" maxlength="5" value="${esc(c.shirtText)}"></div>
@@ -413,7 +419,7 @@ function wireScenes() {
     if (e.target.dataset.f === 'time' && s.scenery) { s.scenery.light = e.target.value; s.time = e.target.value; }
     else if (e.target.dataset.f === 'setting' && s.scenery) { delete s.scenery; s.setting = e.target.value; toast('Switched to the built-in place.'); renderScenes(); }
     else if (e.target.dataset.f && e.target.dataset.f !== 'text') s[e.target.dataset.f] = e.target.value;
-    else if (e.target.dataset.cf) { const row = e.target.closest('.charrow'); s.chars[Number(row.dataset.ci)][e.target.dataset.cf] = e.target.value; }
+    else if (e.target.dataset.cf) { const row = e.target.closest('.charrow'), ch = s.chars[Number(row.dataset.ci)]; if (e.target.dataset.cf === 'power' && e.target.value === 'none') delete ch.power; else ch[e.target.dataset.cf] = e.target.value; if (e.target.dataset.cf === 'id') renderScenes(); }
     refresh(); seekScene(i);
   });
   list.addEventListener('focusin', (e) => { const card = e.target.closest('.scene'); if (card && !e.target.matches('button')) { const i = sceneIndex(card.dataset.sid); if (i !== activeScene) seekScene(i); } });
@@ -449,6 +455,7 @@ function wireScenes() {
     }
     const el = e.target.closest('[data-cid]'); if (!el || !e.target.dataset.cf2) return;
     const c = project.cast.find((x) => x.id === el.dataset.cid); if (!c) return;
+    if (e.target.dataset.cf2 === 'power') { if (e.target.value === 'none') delete c.power; else c.power = e.target.value; renderScenes(); refresh(); return; }
     c[e.target.dataset.cf2] = e.target.value; refresh();
     if (e.target.dataset.cf2 === 'name') { /* names appear in scene pickers; refreshed on next full render */ }
   });
@@ -457,6 +464,7 @@ function wireScenes() {
     const c = project.cast.find((x) => x.id === e.target.closest('[data-cid]').dataset.cid), t = TEMPLATES[e.target.value]; if (!c || !t) return;
     for (const k of ['skin', 'hair', 'hairStyle', 'shirt', 'pants', 'accessory', 'shirtText']) c[k] = t[k];
     c.design = JSON.parse(JSON.stringify(t.design));
+    if (t.power) c.power = t.power; else delete c.power;
     if (/^Character \d+$/.test(c.name)) c.name = t.name;
     renderScenes(); refresh();
   });

@@ -145,4 +145,28 @@ ok(cleanPace([0, 99]).join() === '0.4,4' && cleanPace(2).join() === '2,2' && cle
   ok(suggestedSfx(['fireworks'], schema) === 'boom' && suggestedSfx(['found-footage'], schema) === 'none', 'new presets bring (or skip) their sound');
 }
 
+// --- the third wave: elemental, energy, nature and sci-fi building blocks, picture looks, and a screen effect for every superpower
+{
+  const { FX_RENDERERS } = await import('../public/js/fx.js');
+  const { POWER_INFO } = await import('../public/js/powers.js');
+  const NEW_OVER = ['flames', 'frost', 'arcs', 'hexshield', 'vines', 'tide', 'tornado', 'radar', 'slashes', 'smoke', 'crystals', 'creep', 'nebula', 'shards', 'pillar', 'clouds', 'burst', 'strobe', 'field', 'clockwork'];
+  const NEW_POST = ['posterize', 'thermal', 'edges', 'swirl', 'slice', 'bleach', 'motionblur'];
+  ok(Object.keys(schema.types).length >= 77 && Object.keys(schema.presets).length >= 167, '77+ building blocks and 167+ presets');
+  ok(NEW_OVER.every((t) => schema.types[t] && schema.types[t].desc && schema.types[t].kind === 'over') && NEW_POST.every((t) => schema.types[t] && schema.types[t].desc && schema.types[t].kind === 'post'), 'every new building block is described and has the right kind');
+  ok(Object.entries(schema.types).every(([name, t]) => FX_RENDERERS[t.kind].includes(name)), 'every building block in effects.json has a renderer of the same kind');
+  ok([...FX_RENDERERS.post, ...FX_RENDERERS.over].every((name) => schema.types[name]), 'every renderer is described in effects.json (so the AI and the editor know it)');
+  ok(Object.keys(schema.presets).every((name) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && schema.presets[name].desc.length > 10), 'preset names are tidy kebab-case words with a description');
+  ok(POWER_INFO.length >= 30 && POWER_INFO.every((p) => p.fx && schema.presets[p.fx]), 'every superpower points at a screen-effect preset that exists');
+  ok(new Set(POWER_INFO.map((p) => p.fx)).size === POWER_INFO.length, 'no two superpowers share a screen effect');
+  for (const p of POWER_INFO) ok(expandSceneFx([p.fx], schema, {}).length === schema.presets[p.fx].layers.length, `power effect "${p.fx}" expands to all its layers`);
+  const f = resolveLayer(cleanLayer({ type: 'flames', style: 'LAVA', height: 9 }, schema), schema).p;
+  ok(f.style === 'bottom' && f.height === 1, 'flames: unknown style falls back to the first one, numbers are clamped');
+  const sw = resolveLayer(cleanLayer({ type: 'swirl', angle: -99, r: 0 }, schema), schema).p;
+  ok(sw.angle === -8 && sw.r === 0.1, 'swirl: angle and radius are clamped');
+  const st = resolveLayer(cleanLayer({ type: 'strobe', style: 'Invert', rate: 500 }, schema), schema).p;
+  ok(st.style === 'invert' && st.rate === 30, 'strobe: reads styles, clamps the rate');
+  ok(expandSceneFx(['thermal-vision', 'neon-outline'], schema, {}).filter((l) => l.post).length >= 2, 'picture-changing presets expand into post layers');
+  ok(suggestedSfx(['sonic-boom'], schema) === 'boom' && suggestedSfx(['healing-light'], schema) === 'ding', 'power presets bring a fitting sound');
+}
+
 console.log(`fx.test: ${n} checks passed`);

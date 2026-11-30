@@ -1,6 +1,7 @@
 // Composes a 3D low-poly scene frame: lighting look, camera, set, characters, crowd, shadows.
 import { GL3D } from './gl3d.js';
 import { drawCharacter, drawBench } from './chars3d.js';
+import { resolvePower, powerFrame } from './powers.js';
 import { getSet, drawSet, drawCrowd } from './sets3d.js';
 import { getCustomSet } from './scenery3d.js';
 import { placeScenery } from './places.js';
@@ -21,7 +22,7 @@ const SUN_OVERRIDE = {
 };
 const designOf = (p) => p.ch.design || null;
 // overall size factor of the cast on screen (AI-designed characters can be tiny or huge)
-const heightK = (placed) => clamp(placed.reduce((m, p) => Math.max(m, (designOf(p)?.height || 1) * (1 + ((designOf(p)?.headSize || 1) - 1) * 0.12)), 0.01) || 1, 0.6, 1.7);
+const heightK = (placed) => clamp(placed.reduce((m, p) => Math.max(m, (designOf(p)?.height || 1) * (1 + ((designOf(p)?.headSize || 1) - 1) * 0.12) * (p.pk || 1)), 0.01) || 1, 0.6, 2.0);
 const widthK = (placed) => clamp(placed.reduce((m, p) => Math.max(m, designOf(p)?.build || 1), 1), 1, 1.5);
 const GROUND_Y = { court: 0.09, park: 0.06, street: 0.04, city: 0.04, cafe: 0.02, desert: 0.0, room: 0.0 };
 const CHAR_Z = { cafe: -1.7, room: -0.8 };
@@ -62,7 +63,8 @@ export class Renderer3D {
         const d = DIRV[mv];
         x += d[0] * (u - 1) * L; z += d[1] * (u - 1) * L; yaw = YAW[mv];
       } else if (n > 1) yaw = (slot[0] < 0 ? 1 : slot[0] > 0 ? -1 : 0) * 0.38;
-      return { ch, st: { emote, face: c.face || defaultFace(emote) }, at: { x, y: gy, z, yaw }, slot: [slot[0], slot[1] + cz], ph: i * 1.7 };
+      const power = resolvePower(c.power, ch);
+      return { ch, st: { emote, face: c.face || defaultFace(emote) }, at: { x, y: gy, z, yaw }, slot: [slot[0], slot[1] + cz], ph: i * 1.7, power, pk: power ? powerFrame(power) : 1 };
     });
   }
 
@@ -118,7 +120,7 @@ export class Renderer3D {
     const props = scene.props || [], pace = paceAt(scene.pace, t, dur);
     placed.forEach((p, i) => {
       if (p.st.emote === 'sit') drawBench(g, p.at.x, p.at.y, p.at.z - 0.02, p.at.yaw);
-      drawCharacter(g, p.ch, p.st, p.at, (isStride(p.st.emote) ? pace.phase : t) + p.ph, props[i] || null);
+      drawCharacter(g, p.ch, p.st, p.at, (isStride(p.st.emote) ? pace.phase : t) + p.ph, props[i] || null, p.power ? { id: p.power, t } : null);
     });
     g.mode = { shadow: false, visible: true, list: 'main' };
     drawCrowd(g, set, t, !!scene.crowd);

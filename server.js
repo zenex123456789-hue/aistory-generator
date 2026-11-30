@@ -81,7 +81,7 @@ const SHAPE = `{
   "scenes": [ {
     "text": "narration for this scene (also shown as captions)",
     "place": "p1", "setting": "park", "time": "day", "shot": "medium", "camera": "push",
-    "chars": [ { "id": "a", "emote": "talk", "face": "smile", "pos": "center", "move": "none" } ],
+    "chars": [ { "id": "a", "emote": "talk", "face": "smile", "pos": "center", "move": "none", "power": "none" } ],
     "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none", "fx": [], "pace": null,
     "emphasis": [], "graphics": []
   } ]
@@ -130,7 +130,13 @@ const ART_GUIDE = `ART DIRECTION - you design how everything looks. Do not rely 
    - A cast entry may add "template": "<character id>" to get that character's whole look (body, outfit, hair, colours and extra pieces). You still write your own "id" and "name"; any field you also write ("shirt", "hair", "design"...) overrides the template. A template character works in ANY place: a "what if I gained the powers of a hero" story in an ordinary street, school or kitchen is fine, so never force a character into its own pack's places.
    - A pack place is a valid scene "setting" and a pack item is a valid "props" name. Use them with any cast, or leave them out.
    - These packs are original. Never copy an existing franchise's characters, outfits, items, maps or names: if the story names one, write an original character of the same genre (from a pack, with an original name) and keep the details generic.
-   Packs:\${LIB_PACKS}`;
+   Packs:\${LIB_PACKS}
+
+4) SUPERPOWERS: every character in a scene can have a power, set with "power" on that scene's "chars" entry. The power is drawn on the character itself (glowing hands, auras, floating objects, a changed body) and on the ground around it, in the 2D and the 3D picture alike, in ANY place; it charges up in the first moment of the scene and then keeps going, so use it for the beats where the power is the point (the first time it shows up, the fight, the reveal) and leave ordinary beats at "none".
+   - "power": "none" | "<power id>" | "signature". "signature" uses the character's own power: a cast entry may set its own "power" (any id below), and every story-pack character already has one (listed in the pack list above) that comes with "template".
+   - The powers (all original):\${LIB_POWERS}
+   - Pair a power with its matching screen effect preset (listed after each power) for a big moment, e.g. a fire power with the "flame-surge" preset in that scene's "fx". Powers that change the body (flight, giant, shrink, strength, invisible, metal, shadow) work best on a calm "idle" or "talk" action; a walking, running or dancing character keeps its own motion and only gets the glow.
+   - Describe powers by what they do and look like. They are generic: never write a famous character's name or a famous move's name; use the original ids above.`;
 
 function allowedBlock() {
   const L = LIB;
@@ -143,6 +149,7 @@ function allowedBlock() {
     `face: ${L.faces.join(' | ')}`,
     `pos: ${L.positions.join(' | ')}`,
     `move: ${L.moves.join(' | ')}`,
+    `power: none | signature | ${(L.powers || []).map((p) => p.id).join(' | ')}`,
     `hairStyle: ${L.hairStyles.join(' | ')}`,
     `accessory: ${L.accessories.join(' | ')}`,
     `props: any of ${L.props.join(', ')}`,
@@ -200,8 +207,9 @@ Use the whole toolbox, but do not decorate for its own sake: every effect and gr
 
 function artGuide() {
   const D = LIB.design || {};
-  const packs = (LIB.packs || []).map((p) => `\n   - ${p.id} (${p.name}, ${p.genre}): characters ${p.characters.map((c) => c.id + ' = ' + c.note).join('; ')}. items: ${p.items.join(', ')}. places: ${p.places.join(', ')}.`).join('');
-  return ART_GUIDE.split('${LIB_OUTFITS}').join((D.outfits || []).join(' | ')).split('${LIB_TYPES}').join((D.sceneryTypes || []).join(', ')).split('${LIB_PACKS}').join(packs);
+  const packs = (LIB.packs || []).map((p) => `\n   - ${p.id} (${p.name}, ${p.genre}): characters ${p.characters.map((c) => c.id + ' = ' + c.note + (c.power ? ' [power: ' + c.power + ']' : '')).join('; ')}. items: ${p.items.join(', ')}. places: ${p.places.join(', ')}.`).join('');
+  const powers = (LIB.powers || []).map((p) => `\n   - ${p.id}: ${p.note} (screen effect: ${p.fx})`).join('');
+  return ART_GUIDE.split('${LIB_POWERS}').join(powers).split('${LIB_OUTFITS}').join((D.outfits || []).join(' | ')).split('${LIB_TYPES}').join((D.sceneryTypes || []).join(', ')).split('${LIB_PACKS}').join(packs);
 }
 
 function scriptSystemPrompt(sceneCount, lengthLabel) {

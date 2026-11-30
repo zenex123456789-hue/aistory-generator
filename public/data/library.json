@@ -551,17 +551,20 @@
         {
           "id": "veil-scout",
           "name": "Veil Scout",
-          "note": "young clan scout in a charcoal tunic with an ember scarf"
+          "note": "young clan scout in a charcoal tunic with an ember scarf",
+          "power": "fire"
         },
         {
           "id": "clan-elder",
           "name": "Clan Elder",
-          "note": "wise old clan head with a long white beard and a heavy mantle"
+          "note": "wise old clan head with a long white beard and a heavy mantle",
+          "power": "earth"
         },
         {
           "id": "mist-rogue",
           "name": "Mist Rogue",
-          "note": "tall wandering blade-for-hire with a half mask and twin back blades"
+          "note": "tall wandering blade-for-hire with a half mask and twin back blades",
+          "power": "slash"
         }
       ],
       "items": [
@@ -583,17 +586,20 @@
         {
           "id": "sky-challenger",
           "name": "Sky Challenger",
-          "note": "teal-tunic fighter with violet flame-shaped hair and a glowing aura"
+          "note": "teal-tunic fighter with violet flame-shaped hair and a glowing aura",
+          "power": "rage"
         },
         {
           "id": "tide-monk",
           "name": "Tide Monk",
-          "note": "broad bald temple master with a glowing halo and prayer beads"
+          "note": "broad bald temple master with a glowing halo and prayer beads",
+          "power": "forcefield"
         },
         {
           "id": "starforged-rival",
           "name": "Starforged Rival",
-          "note": "tall green-skinned armoured warrior with a white mane and a tail"
+          "note": "tall green-skinned armoured warrior with a white mane and a tail",
+          "power": "blast"
         }
       ],
       "items": [
@@ -615,17 +621,20 @@
         {
           "id": "rim-scout",
           "name": "Rim Scout",
-          "note": "young scout in a slate-grey cloak with a patched backpack"
+          "note": "young scout in a slate-grey cloak with a patched backpack",
+          "power": "wind"
         },
         {
           "id": "garrison-captain",
           "name": "Garrison Captain",
-          "note": "broad wall-guard captain in a heavy grey mantle and steel breastplate"
+          "note": "broad wall-guard captain in a heavy grey mantle and steel breastplate",
+          "power": "strength"
         },
         {
           "id": "stoneside-giant",
           "name": "Stoneside Giant",
-          "note": "towering grey giant with rock plating and glowing amber eyes"
+          "note": "towering grey giant with rock plating and glowing amber eyes",
+          "power": "giant"
         }
       ],
       "items": [
@@ -648,17 +657,20 @@
         {
           "id": "tide-captain",
           "name": "Tide Captain",
-          "note": "swaggering captain in a long teal coat and a plum brimmed hat"
+          "note": "swaggering captain in a long teal coat and a plum brimmed hat",
+          "power": "water"
         },
         {
           "id": "bosk-quartermaster",
           "name": "Quartermaster Bosk",
-          "note": "huge ruddy-bearded quartermaster with a red bandana and an eyepatch"
+          "note": "huge ruddy-bearded quartermaster with a red bandana and an eyepatch",
+          "power": "strength"
         },
         {
           "id": "fenn-navigator",
           "name": "Fenn the Navigator",
-          "note": "small quick navigator with copper hair, brass goggles and a chart satchel"
+          "note": "small quick navigator with copper hair, brass goggles and a chart satchel",
+          "power": "wind"
         }
       ],
       "items": [
@@ -681,17 +693,20 @@
         {
           "id": "dusk-courier",
           "name": "Dusk Courier",
-          "note": "young warden in a pale grey coat with a lavender scarf and a hip lantern"
+          "note": "young warden in a pale grey coat with a lavender scarf and a hip lantern",
+          "power": "ghost"
         },
         {
           "id": "veiled-elder",
           "name": "Veiled Elder",
-          "note": "tall elder warden hidden under a white veil and a layered robe"
+          "note": "tall elder warden hidden under a white veil and a layered robe",
+          "power": "telekinesis"
         },
         {
           "id": "mournful-wisp",
           "name": "Mournful Wisp",
-          "note": "small glowing spirit in a hooded shroud with pale blue eyes"
+          "note": "small glowing spirit in a hooded shroud with pale blue eyes",
+          "power": "ghost"
         }
       ],
       "items": [
@@ -713,17 +728,20 @@
         {
           "id": "camp-striker",
           "name": "Camp Striker",
-          "note": "hungry young striker in a lime camp kit, number 9"
+          "note": "hungry young striker in a lime camp kit, number 9",
+          "power": "blast"
         },
         {
           "id": "rival-playmaker",
           "name": "Rival Playmaker",
-          "note": "cool violet-kit playmaker with sharp eyes and swept silver hair"
+          "note": "cool violet-kit playmaker with sharp eyes and swept silver hair",
+          "power": "speed"
         },
         {
           "id": "coach-brisk",
           "name": "Coach Brisk",
-          "note": "stern coach in a track jacket, mirror shades and a whistle"
+          "note": "stern coach in a track jacket, mirror shades and a whistle",
+          "power": "sonic"
         }
       ],
       "items": [
@@ -745,17 +763,20 @@
         {
           "id": "rookie-luminary",
           "name": "Rookie Luminary",
-          "note": "eager first-year in a white-and-teal training suit with a glowing bracer"
+          "note": "eager first-year in a white-and-teal training suit with a glowing bracer",
+          "power": "lightning"
         },
         {
           "id": "veteran-beacon",
           "name": "Veteran Beacon",
-          "note": "tall famous pro hero with a gold-trimmed white coat and a bright halo-star emblem"
+          "note": "tall famous pro hero with a gold-trimmed white coat and a bright halo-star emblem",
+          "power": "flight"
         },
         {
           "id": "rescue-medic",
           "name": "Rescue Medic",
-          "note": "calm rescue hero in a coral-and-white suit with a respirator hood"
+          "note": "calm rescue hero in a coral-and-white suit with a respirator hood",
+          "power": "healing"
         }
       ],
       "items": [
@@ -778,17 +799,20 @@
         {
           "id": "moonblade-initiate",
           "name": "Moonblade Initiate",
-          "note": "earnest young hunter in a deep navy coat with a softly glowing blade on his back"
+          "note": "earnest young hunter in a deep navy coat with a softly glowing blade on his back",
+          "power": "slash"
         },
         {
           "id": "veteran-hunter",
           "name": "Veteran Hunter",
-          "note": "scarred veteran with a long white braid, an eyepatch and a wine-red cloak"
+          "note": "scarred veteran with a long white braid, an eyepatch and a wine-red cloak",
+          "power": "ice"
         },
         {
           "id": "shrine-guide",
           "name": "Shrine Guide",
-          "note": "calm shrine guide in a white blouse and crimson skirt with a long ponytail"
+          "note": "calm shrine guide in a white blouse and crimson skirt with a long ponytail",
+          "power": "forcefield"
         }
       ],
       "items": [
@@ -810,17 +834,20 @@
         {
           "id": "hexwork-student",
           "name": "Hexwork Student",
-          "note": "sharp first-year in a burgundy high-collar jacket with a gold hex bracelet"
+          "note": "sharp first-year in a burgundy high-collar jacket with a gold hex bracelet",
+          "power": "telekinesis"
         },
         {
           "id": "mirror-mentor",
           "name": "Mirror Mentor",
-          "note": "tall laid-back mentor with mirror shades, lavender hair and a long dark coat"
+          "note": "tall laid-back mentor with mirror shades, lavender hair and a long dark coat",
+          "power": "timestop"
         },
         {
           "id": "whisper-curse",
           "name": "Whisper Curse",
-          "note": "hulking purple curse-spirit with many glowing eyes and curved horns"
+          "note": "hulking purple curse-spirit with many glowing eyes and curved horns",
+          "power": "shadow"
         }
       ],
       "items": [
@@ -842,17 +869,20 @@
         {
           "id": "gildwright-apprentice",
           "name": "Gildwright Apprentice",
-          "note": "quick apprentice in a green waistcoat with brass goggles, brass gauntlets and a tool satchel"
+          "note": "quick apprentice in a green waistcoat with brass goggles, brass gauntlets and a tool satchel",
+          "power": "magnet"
         },
         {
           "id": "sigil-marshal",
           "name": "Sigil Marshal",
-          "note": "stern marshal in a long cream coat with a glowing violet sigil on the chest"
+          "note": "stern marshal in a long cream coat with a glowing violet sigil on the chest",
+          "power": "gravity"
         },
         {
           "id": "brass-automaton",
           "name": "Brass Automaton",
-          "note": "tall clockwork guardian with a glowing amber core and a single antenna"
+          "note": "tall clockwork guardian with a glowing amber core and a single antenna",
+          "power": "metal"
         }
       ],
       "items": [
@@ -874,17 +904,20 @@
         {
           "id": "licensed-wayfarer",
           "name": "Licensed Wayfarer",
-          "note": "cheerful young explorer in a mustard vest, olive shorts and a travel pack"
+          "note": "cheerful young explorer in a mustard vest, olive shorts and a travel pack",
+          "power": "plant"
         },
         {
           "id": "prodigy-drifter",
           "name": "Prodigy Drifter",
-          "note": "quiet prodigy in black with a long dark braid and a wine-red scarf"
+          "note": "quiet prodigy in black with a long dark braid and a wine-red scarf",
+          "power": "shadow"
         },
         {
           "id": "exam-proctor",
           "name": "Exam Proctor",
-          "note": "old proctor with round glasses, a white beard and a plum robe"
+          "note": "old proctor with round glasses, a white beard and a plum robe",
+          "power": "telekinesis"
         }
       ],
       "items": [
@@ -906,17 +939,20 @@
         {
           "id": "sigil-mage",
           "name": "Sigil Mage",
-          "note": "confident mage in a maroon robe with a rune-glowing chest and amber hair"
+          "note": "confident mage in a maroon robe with a rune-glowing chest and amber hair",
+          "power": "fire"
         },
         {
           "id": "guild-brawler",
           "name": "Guild Brawler",
-          "note": "heavy-built brawler with bandaged fists, steel shoulder guards and a red belt"
+          "note": "heavy-built brawler with bandaged fists, steel shoulder guards and a red belt",
+          "power": "strength"
         },
         {
           "id": "tome-keeper",
           "name": "Tome Keeper",
-          "note": "tiny elderly tome keeper with spectacles and a very large green hat"
+          "note": "tiny elderly tome keeper with spectacles and a very large green hat",
+          "power": "cosmic"
         }
       ],
       "items": [
@@ -938,17 +974,20 @@
         {
           "id": "starter-avatar",
           "name": "Starter Avatar",
-          "note": "plain new player with a floating cursor marker above their head"
+          "note": "plain new player with a floating cursor marker above their head",
+          "power": "teleport"
         },
         {
           "id": "raid-knight",
           "name": "Raid Knight",
-          "note": "heavily armoured raid knight with glowing-edged plates and a long blue cape"
+          "note": "heavily armoured raid knight with glowing-edged plates and a long blue cape",
+          "power": "slash"
         },
         {
           "id": "healer-sprite",
           "name": "Healer Sprite",
-          "note": "tiny winged healer with mint hair and a halo of light"
+          "note": "tiny winged healer with mint hair and a halo of light",
+          "power": "healing"
         }
       ],
       "items": [
@@ -970,17 +1009,20 @@
         {
           "id": "deadpan-champion",
           "name": "Deadpan Champion",
-          "note": "unbothered hero in a grey hoodie with a towel round the neck and sandals"
+          "note": "unbothered hero in a grey hoodie with a towel round the neck and sandals",
+          "power": "strength"
         },
         {
           "id": "eager-disciple",
           "name": "Eager Disciple",
-          "note": "wide-eyed disciple with blue hair, a red headband and a stuffed notebook bag"
+          "note": "wide-eyed disciple with blue hair, a red headband and a stuffed notebook bag",
+          "power": "clone"
         },
         {
           "id": "rival-brute",
           "name": "Rival Brute",
-          "note": "huge shouting rival with a bald head, spiked pauldrons and a scarred face"
+          "note": "huge shouting rival with a bald head, spiked pauldrons and a scarred face",
+          "power": "rage"
         }
       ],
       "items": [
@@ -1002,17 +1044,20 @@
         {
           "id": "starlane-drifter",
           "name": "Starlane Drifter",
-          "note": "lazy-grinning bounty hunter in a rust jacket with a holstered blaster and mint hair"
+          "note": "lazy-grinning bounty hunter in a rust jacket with a holstered blaster and mint hair",
+          "power": "blast"
         },
         {
           "id": "freighter-pilot",
           "name": "Freighter Pilot",
-          "note": "tall cool pilot with a glowing visor, a silver ponytail and a flight vest"
+          "note": "tall cool pilot with a glowing visor, a silver ponytail and a flight vest",
+          "power": "laser"
         },
         {
           "id": "gadget-kid",
           "name": "Gadget Kid",
-          "note": "tiny hacker kid with orange spiky hair, big goggles and a bag full of wires"
+          "note": "tiny hacker kid with orange spiky hair, big goggles and a bag full of wires",
+          "power": "magnet"
         }
       ],
       "items": [
@@ -1034,17 +1079,20 @@
         {
           "id": "ace-pilot",
           "name": "Ace Pilot",
-          "note": "young ace in a teal flight suit with white stripes and tousled crimson hair"
+          "note": "young ace in a teal flight suit with white stripes and tousled crimson hair",
+          "power": "speed"
         },
         {
           "id": "iron-frame",
           "name": "Iron Frame",
-          "note": "towering grey-white mecha with a glowing amber visor and shoulder armour"
+          "note": "towering grey-white mecha with a glowing amber visor and shoulder armour",
+          "power": "metal"
         },
         {
           "id": "chief-engineer",
           "name": "Chief Engineer",
-          "note": "stout chief engineer in yellow overalls with a hard hat and welding goggles"
+          "note": "stout chief engineer in yellow overalls with a hard hat and welding goggles",
+          "power": "lightning"
         }
       ],
       "items": [
@@ -1066,17 +1114,20 @@
         {
           "id": "agent-quill",
           "name": "Agent Quill",
-          "note": "smooth-talking agent in a grey suit, red tie and round glasses"
+          "note": "smooth-talking agent in a grey suit, red tie and round glasses",
+          "power": "invisible"
         },
         {
           "id": "cake-shop-owner",
           "name": "Cake Shop Owner",
-          "note": "cheerful shop owner in a pink blouse and white apron with a hidden thigh dagger"
+          "note": "cheerful shop owner in a pink blouse and white apron with a hidden thigh dagger",
+          "power": "slash"
         },
         {
           "id": "nosy-kid-reporter",
           "name": "Nosy Kid Reporter",
-          "note": "tiny curly-haired reporter in an orange shirt with giant round glasses and a notebook bag"
+          "note": "tiny curly-haired reporter in an orange shirt with giant round glasses and a notebook bag",
+          "power": "shrink"
         }
       ],
       "items": [
@@ -1098,22 +1149,26 @@
         {
           "id": "voltcourier",
           "name": "Voltcourier",
-          "note": "speedy teal-and-white hero with lightning-bolt belt and gold goggles"
+          "note": "speedy teal-and-white hero with lightning-bolt belt and gold goggles",
+          "power": "lightning"
         },
         {
           "id": "bulwark-bronze",
           "name": "Bulwark",
-          "note": "huge bronze-and-green armoured hero with a glowing chest crest"
+          "note": "huge bronze-and-green armoured hero with a glowing chest crest",
+          "power": "strength"
         },
         {
           "id": "gale-harrow",
           "name": "Gale Harrow",
-          "note": "wind-rider with a huge flowing orange scarf, goggles and a slate jacket"
+          "note": "wind-rider with a huge flowing orange scarf, goggles and a slate jacket",
+          "power": "wind"
         },
         {
           "id": "prism-kestrel",
           "name": "Prism Kestrel",
-          "note": "winged hero in a deep violet suit with glowing magenta wings and a mirrored visor"
+          "note": "winged hero in a deep violet suit with glowing magenta wings and a mirrored visor",
+          "power": "flight"
         }
       ],
       "items": [
@@ -1136,22 +1191,26 @@
         {
           "id": "sunwarden",
           "name": "Sunwarden",
-          "note": "golden-caped solar hero in ivory and gold with a glowing sun disc on the chest"
+          "note": "golden-caped solar hero in ivory and gold with a glowing sun disc on the chest",
+          "power": "laser"
         },
         {
           "id": "nightfinch",
           "name": "Nightfinch",
-          "note": "brooding rooftop vigilante in a silver-and-violet hood with round glowing lenses"
+          "note": "brooding rooftop vigilante in a silver-and-violet hood with round glowing lenses",
+          "power": "shadow"
         },
         {
           "id": "tideheart-queen",
           "name": "Tideheart Queen",
-          "note": "regal sea sovereign with teal hair, scale armour, fins and a golden crown"
+          "note": "regal sea sovereign with teal hair, scale armour, fins and a golden crown",
+          "power": "water"
         },
         {
           "id": "pulse-sprinter",
           "name": "Pulse Sprinter",
-          "note": "blur-fast sprinter in a white-and-cyan suit with a streamlined helmet and glowing trails"
+          "note": "blur-fast sprinter in a white-and-cyan suit with a streamlined helmet and glowing trails",
+          "power": "speed"
         }
       ],
       "items": [
@@ -1175,17 +1234,20 @@
         {
           "id": "fledgling-hero",
           "name": "Fledgling Hero",
-          "note": "teenage hero in a charcoal suit with magenta stripes, a glowing visor and a freshly made emblem"
+          "note": "teenage hero in a charcoal suit with magenta stripes, a glowing visor and a freshly made emblem",
+          "power": "flight"
         },
         {
           "id": "elder-sentinel",
           "name": "Elder Sentinel",
-          "note": "towering world-famous hero in a silver-and-violet suit with a long violet cape"
+          "note": "towering world-famous hero in a silver-and-violet suit with a long violet cape",
+          "power": "laser"
         },
         {
           "id": "envoy-invader",
           "name": "Envoy Invader",
-          "note": "blue-grey visitor from another world in dark teal armour with swept white hair"
+          "note": "blue-grey visitor from another world in dark teal armour with swept white hair",
+          "power": "gravity"
         },
         {
           "id": "campus-friend",
@@ -1203,6 +1265,188 @@
         "orbital-station",
         "ruined-city-block"
       ]
+    }
+  ],
+  "powers": [
+    {
+      "id": "fire",
+      "name": "Fire",
+      "note": "flames in both hands, a crown of fire and embers rising off the body",
+      "fx": "flame-surge"
+    },
+    {
+      "id": "ice",
+      "name": "Ice",
+      "note": "frost crystals, orbiting ice shards, a frozen floor and falling snow",
+      "fx": "frostbite"
+    },
+    {
+      "id": "lightning",
+      "name": "Lightning",
+      "note": "electric arcs crawling over the body, a spark in each hand, hair standing up",
+      "fx": "static-storm"
+    },
+    {
+      "id": "telekinesis",
+      "name": "Telekinesis",
+      "note": "glowing eyes and hands, rubble and objects floating around in orbit",
+      "fx": "mind-storm"
+    },
+    {
+      "id": "blast",
+      "name": "Energy blast",
+      "note": "both hands push forward: an energy ball charges, then fires a beam",
+      "fx": "beam-clash"
+    },
+    {
+      "id": "flight",
+      "name": "Flight",
+      "note": "hovers above the ground, tilts forward like a superhero in flight; streaks of air",
+      "fx": "sky-rush"
+    },
+    {
+      "id": "speed",
+      "name": "Super speed",
+      "note": "a blur of afterimages and speed streaks, legs pumping at an impossible pace",
+      "fx": "speed-force"
+    },
+    {
+      "id": "invisible",
+      "name": "Invisibility",
+      "note": "the character fades to a shimmering outline and flickers back into view",
+      "fx": "cloak-shimmer"
+    },
+    {
+      "id": "strength",
+      "name": "Super strength",
+      "note": "a bigger, heavier body with glowing fists, cracked ground and flying rubble",
+      "fx": "earth-shatter"
+    },
+    {
+      "id": "shrink",
+      "name": "Shrinking",
+      "note": "the character becomes tiny (about a third of its size) in a puff of sparkles",
+      "fx": "tiny-world"
+    },
+    {
+      "id": "giant",
+      "name": "Giant size",
+      "note": "the character towers at nearly double size; each step kicks up dust and rings",
+      "fx": "giant-steps"
+    },
+    {
+      "id": "forcefield",
+      "name": "Force field",
+      "note": "a glowing energy bubble with hexagon glints and ripples where it is hit",
+      "fx": "shield-dome"
+    },
+    {
+      "id": "shadow",
+      "name": "Shadow",
+      "note": "a black silhouette with glowing eyes, writhing dark tendrils and a spreading pool of darkness",
+      "fx": "shadow-creep"
+    },
+    {
+      "id": "healing",
+      "name": "Healing light",
+      "note": "a golden halo, rising green crosses and a glowing rune circle on the ground",
+      "fx": "healing-light"
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport",
+      "note": "beams away in a pillar of light, is gone for a moment, then flashes back in",
+      "fx": "warp-jump"
+    },
+    {
+      "id": "laser",
+      "name": "Laser eyes",
+      "note": "red beams burst from the eyes with a hot spot where they land",
+      "fx": "laser-burn"
+    },
+    {
+      "id": "timestop",
+      "name": "Time stop",
+      "note": "a golden clock face with spinning hands, frozen debris hanging in the air",
+      "fx": "clockwork"
+    },
+    {
+      "id": "earth",
+      "name": "Earth",
+      "note": "rock spikes burst from the ground, boulders orbit, stone fists with glowing cracks",
+      "fx": "rockfall"
+    },
+    {
+      "id": "water",
+      "name": "Water",
+      "note": "orbs and a spiral ribbon of water around the body, a puddle and ripples underfoot",
+      "fx": "tidal-wave"
+    },
+    {
+      "id": "wind",
+      "name": "Wind",
+      "note": "a swirling cyclone of air streaks and leaves wraps around the character",
+      "fx": "twister"
+    },
+    {
+      "id": "plant",
+      "name": "Plant",
+      "note": "vines and flowers grow around the character; a flower crown, pollen in the air",
+      "fx": "overgrowth"
+    },
+    {
+      "id": "gravity",
+      "name": "Gravity",
+      "note": "a dark core with a spinning ring, rubble spiralling in, the character floats; ground cracks",
+      "fx": "black-hole"
+    },
+    {
+      "id": "sonic",
+      "name": "Sonic scream",
+      "note": "rings of sound roll out from the mouth, the ground ripples, the body trembles",
+      "fx": "sonic-boom"
+    },
+    {
+      "id": "cosmic",
+      "name": "Cosmic",
+      "note": "a starry nebula aura with twinkling stars, small orbiting planets and a star above the head",
+      "fx": "deep-space"
+    },
+    {
+      "id": "metal",
+      "name": "Metal body",
+      "note": "the whole body turns to polished steel; glints slide across it and sparks fly",
+      "fx": "chrome-flash"
+    },
+    {
+      "id": "ghost",
+      "name": "Spirit",
+      "note": "a pale, see-through spirit that floats and trails wisps instead of legs",
+      "fx": "spirit-haze"
+    },
+    {
+      "id": "clone",
+      "name": "Clones",
+      "note": "two see-through copies stand beside the character, moving out of step with it",
+      "fx": "mirror-split"
+    },
+    {
+      "id": "rage",
+      "name": "Rage aura",
+      "note": "a roaring red-white aura, hair on end, glowing eyes, steam, trembling ground",
+      "fx": "rage-burst"
+    },
+    {
+      "id": "slash",
+      "name": "Blade waves",
+      "note": "glowing crescent slashes sweep outward one after another",
+      "fx": "slash-cut"
+    },
+    {
+      "id": "magnet",
+      "name": "Magnetism",
+      "note": "a red and a blue pole in the hands, metal scraps and field lines swirling between them",
+      "fx": "magnetic-field"
     }
   ]
 }

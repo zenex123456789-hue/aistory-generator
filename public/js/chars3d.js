@@ -2,6 +2,7 @@
 import { Stack, hex } from './gl3d.js';
 import { pose } from './anim.js';
 import { propParts } from './props.js';
+import { powerState, recoloured } from './powers.js';
 
 const S = new Stack();
 const EYE = '#17171c', MOUTH = '#3b1f24';
@@ -180,34 +181,89 @@ function heldProp(g, kind) {
   S.pop();
 }
 
+// ---- superpowers (see powers.js) -------------------------------------------------------------------------------------
+const PKIND = { flat: 'cyl', fring: 'torus', ring: 'torus', box: 'box', sph: 'sph', cyl: 'cyl', cone: 'cone', prism: 'prism' };
+/** a view of the renderer that draws everything see-through and flat (no face, no shadow): used for afterimages, clones and ghosts */
+function ghostView(g, a) {
+  const v = Object.create(g);
+  v.prim = (kind, m, sx, sy, sz, color, o) => g.prim(kind, m, sx, sy, sz, color, { ...(o || {}), alpha: a, noShadow: true });
+  v.box = (m, sx, sy, sz, color, o) => v.prim('box', m, sx, sy, sz, color, o);
+  v.quad = () => {};
+  return v;
+}
+/** remember a power piece with the matrix of the anchor it is fixed to (drawn after the body, see flushPower) */
+function queuePower(late, parts, anchor) {
+  for (const p of parts) {
+    if (p.on !== anchor) continue;
+    S.push(); S.translate(p.pos[0], p.pos[1] + (p.shape === 'flat' || p.shape === 'fring' ? 0.02 : 0), p.pos[2]); S.rotY(p.rot[1]); S.rotX(p.rot[0]); S.rotZ(p.rot[2]);
+    if (p.shape === 'ring') S.rotX(Math.PI / 2);
+    const [x, y, z] = p.size;
+    late.push({ kind: PKIND[p.shape] || 'box', m: S.m.slice(), sx: x, sy: p.shape === 'ring' ? x * 0.5 : p.shape === 'fring' ? 0.5 : y, sz: p.shape === 'ring' ? x : z, color: p.color, glow: p.glow, a: p.a });
+    S.pop();
+  }
+}
+function flushPower(g, late) {
+  if (!late.length || !g.mode.visible) return;
+  const gl = g.gl;
+  for (const p of late) if (p.a >= 1) g.prim(p.kind, p.m, p.sx, p.sy, p.sz, p.color, { em: p.glow ? 0.9 : 0, noShadow: true });
+  if (gl) gl.depthMask(false);
+  for (const p of late) if (p.a < 1) g.prim(p.kind, p.m, p.sx, p.sy, p.sz, p.color, { em: p.glow ? 0.9 : 0, alpha: Math.max(0.01, p.a), noShadow: true });
+  if (gl) gl.depthMask(true);
+}
+
 /**
  * Draw one character.
  *  ch: cast entry   st: {emote, face}   at: {x,y,z,yaw}   t: seconds   prop: held prop name or null
+ *  pw: { id, t } = a superpower (powers.js) and the real scene time, or null
  */
-export function drawCharacter(g, ch, st, at, t, prop) {
+export function drawCharacter(g, ch0, st, at, t, prop, pw) {
   const emote = st.emote || 'idle';
-  const P = pose(emote, t);
+  const PW = pw ? powerState(pw.id, pw.t, emote) : null, M = PW ? PW.mod : null;
+  const ch = M && M.recolor ? recoloured(ch0, M.recolor) : ch0;
+  const late = PW ? [] : null;
+  if (PW) {
+    // afterimages and clones: the same character again, see-through, beside or behind it
+    if (M.copies) for (const c of M.copies) {
+      const yaw = at.yaw || 0, dx = c.dx || 0, dz = c.dz || 0;
+      const at2 = { x: at.x + dx * Math.cos(yaw) + dz * Math.sin(yaw), y: at.y, z: at.z - dx * Math.sin(yaw) + dz * Math.cos(yaw), yaw };
+      drawCharacter(ghostView(g, c.a), recoloured(ch0, { tint: c.tint }), st, at2, t + (c.dt || 0), prop, null);
+    }
+    S.reset(); S.translate(at.x, at.y, at.z); S.rotY(at.yaw || 0);
+    queuePower(late, PW.parts, 'root');
+  }
+  if (!(M && M.hide)) drawBody(M && M.alpha < 0.995 ? ghostView(g, Math.max(0.04, M.alpha)) : g, ch, st, at, t, prop, PW, late);
+  if (PW) flushPower(g, late);
+}
+
+function drawBody(g, ch, st, at, t, prop, PW, late) {
+  const emote = st.emote || 'idle';
+  const P = pose(emote, t), M = PW ? PW.mod : null;
+  if (M && M.pose) M.pose(P, PW.t, emote);
   const D = ch.design || null;
   const skin = ch.skin, shirt = ch.shirt, pants = ch.pants;
   const shoe = (D && D.shoes) || (luminance(pants) > 0.55 ? '#2a2a30' : '#f2f2f2');
   const covered = D && (D.outfit === 'dress' || D.outfit === 'robe');
   const legSegs = D && D.bottoms === 'shorts' && !covered ? [[0.34, pants], [0.5, skin], [0.16, shoe]] : (covered ? [[0.84, skin], [0.16, shoe]] : [[0.84, pants], [0.16, shoe]]);
-  S.reset(); S.translate(at.x, at.y + P.y, at.z); S.rotY((at.yaw || 0) + P.yaw); S.rotX(P.pitch); S.rotZ(P.roll);
+  const pp = (anchor) => { if (late) queuePower(late, PW.parts, anchor); };
+  S.reset(); S.translate(at.x + (M ? M.dx : 0), at.y + P.y + (M ? M.lift : 0), at.z); S.rotY((at.yaw || 0) + P.yaw); S.rotX(P.pitch); S.rotZ(P.roll + (M ? M.roll : 0));
+  if (M && (M.sx !== 1 || M.sy !== 1 || M.sz !== 1)) S.scale(M.sx, M.sy, M.sz);
   if (D) { const bw = D.build; S.scale(D.height * bw, D.height, D.height * (0.55 + 0.45 * bw)); }
 
   // legs
-  for (const sx of [-1, 1]) {
+  if (!(M && M.hideLegs)) for (const sx of [-1, 1]) {
     const L = sx < 0 ? P.lL : P.lR;
     S.push(); S.translate(sx * 0.19, 0.8, 0); S.rotZ(sx * L.sp); S.rotX(-L.sw);
     limbSegs(g, 0.35, 0.8, 0.36, legSegs);
     S.pop();
   }
   // upper body pivots at the hips
-  S.push(); S.translate(0, 0.8, 0); S.rotX(P.lean);
+  S.push(); S.translate(0, 0.8, 0); S.rotX(P.lean + (M ? M.lean : 0));
   if (D && D.parts.length) drawParts(g, D.parts, 'hips');
+  pp('hips');
   S.push(); S.translate(0, 0.4, 0); g.box(S.m, 0.78, 0.8, 0.42, shirt);
   if (D) outfitExtras(g, D, ch);
   if (D && D.parts.length) drawParts(g, D.parts, 'torso');
+  pp('torso');
   const t1 = ch.shirtText && ch.shirtText.trim();
   if (t1 && !(D && (D.outfit === 'armor' || D.outfit === 'suit' || D.outfit === 'overalls'))) {
     S.translate(0, 0.08, 0.214);
@@ -221,7 +277,8 @@ export function drawCharacter(g, ch, st, at, t, prop) {
     limb(g, 0.3, 0.8, 0.32, shirt, skin, 0.78);
     S.push(); S.translate(0, -0.8, 0);
     if (D && D.parts.length) drawParts(g, D.parts, sx > 0 ? 'handR' : 'handL');
-    if (sx > 0 && prop) { const pp = propParts(prop); if (pp) drawParts(g, pp, 'handR'); else if (typeof prop === 'string' && !(emote === 'dribble' && prop === 'ball')) heldProp(g, prop); }
+    if (sx > 0 && prop) { const pp2 = propParts(prop); if (pp2) drawParts(g, pp2, 'handR'); else if (typeof prop === 'string' && !(emote === 'dribble' && prop === 'ball')) heldProp(g, prop); }
+    pp(sx > 0 ? 'handR' : 'handL');
     S.pop();
     S.pop();
   }
@@ -232,6 +289,7 @@ export function drawCharacter(g, ch, st, at, t, prop) {
   face(g, st.face || 'neutral', t, (ch.id || 'a').charCodeAt(0) * 0.37);
   hairAndHat(g, ch);
   if (D && D.parts.length) drawParts(g, D.parts, 'head');
+  pp('head');
   S.pop();
   S.pop();
 

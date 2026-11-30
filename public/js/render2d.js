@@ -1,5 +1,6 @@
 // 2D stick-figure renderer (flat layered scenery, black round-head figures with a rim light).
 import { pose, MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
+import { powerState, recoloured, resolvePower, powerFrame } from './powers.js';
 import { rng } from './sets3d.js';
 import { drawCustomScenery, shade2 } from './scenery2d.js';
 import { placeScenery } from './places.js';
@@ -51,14 +52,15 @@ export class Renderer2D {
         else if (mv === 'toward') { scale *= 0.55 + 0.45 * ef; depth = 1 - ef; dir = 1; }
         else { scale *= 1.35 - 0.35 * ef; dir = 1; }
       }
-      return { ch, st: { emote, face: c.face || defaultFace(emote) }, x, dir, scale, depth, ph: i * 1.7, mv };
+      const power = resolvePower(c.power, ch);
+      return { ch, st: { emote, face: c.face || defaultFace(emote) }, x, dir, scale, depth, ph: i * 1.7, mv, power, pk: power ? powerFrame(power) : 1 };
     });
     let cx = placed.length ? placed.reduce((a, p) => a + p.x, 0) / placed.length : 0;
     if ((scene.shot === 'closeup' || scene.shot === 'extreme') && placed[0]) cx = placed[0].x;
     const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.x - cx)), 0) + 1.0;
     const unit = (W / 3.6);
     // AI-designed bodies can be tall, wide or big-headed: frame the biggest one like a normal-sized character
-    const fit = clamp(placed.reduce((m, p) => { const D = p.ch.design; return Math.max(m, D ? Math.max(D.height, D.height * D.build, D.height * D.headSize * 0.9) : 1); }, 0.01) || 1, 0.65, 1.8);
+    const fit = clamp(placed.reduce((m, p) => { const D = p.ch.design; return Math.max(m, (D ? Math.max(D.height, D.height * D.build, D.height * D.headSize * 0.9) : 1) * (p.pk || 1)); }, 0.01) || 1, 0.65, 2.1);
     zoom = Math.min(zoom / fit, (W / 2 / (half * fit * unit)) * 0.95);
     if (scene.camera === 'push') zoom *= 0.9 + 0.2 * e; else if (scene.camera === 'pull') zoom *= 1.1 - 0.2 * e;
     if (scene.camera === 'pan') cx += (e - 0.5) * 2.2;
@@ -78,7 +80,7 @@ export class Renderer2D {
     // characters back-to-front
     placed.sort((a, b) => b.depth - a.depth);
     const props = scene.props || [];
-    placed.forEach((p, i) => this.figure(ctx, cam, p, (isStride(p.st.emote) ? pc.phase : t) + p.ph, props[i] || null, scene));
+    placed.forEach((p, i) => this.figure(ctx, cam, p, (isStride(p.st.emote) ? pc.phase : t) + p.ph, props[i] || null, scene, null, t));
     if (!sc) this.foreground(ctx, cam, scene.setting || 'street');
     // soft vignette
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.78);
@@ -220,20 +222,28 @@ export class Renderer2D {
   parts2d(ctx, D, anchor, ox, oy, u, dir, pass, k = 1, rot = 0) {
     for (const q of D.parts) {
       if (q.on !== anchor) continue;
-      const back = q.pos[2] < -0.05;
+      const fx = q.a !== undefined;                                    // a superpower piece (powers.js): see-through, no outline
+      const ground = fx && (q.shape === 'flat' || q.shape === 'fring');
+      const back = ground || q.pos[2] < -0.05;
       if ((pass === 'back') !== back) continue;
-      const w = Math.max(q.size[0], q.size[2] * 0.7) * u * k, h = q.size[1] * u * k;
-      ctx.save(); ctx.translate(ox + (q.pos[0] * 0.9 + dir * q.pos[2] * 0.6) * u * k, oy - q.pos[1] * u * k);
+      const w = (ground || q.shape === 'ring' ? q.size[0] : Math.max(q.size[0], q.size[2] * 0.7)) * u * k, h = (ground ? q.size[2] * 0.22 : q.shape === 'ring' ? q.size[0] : q.size[1]) * u * k;
+      let px = (q.pos[0] * 0.9 + dir * q.pos[2] * 0.6) * u * k, py = -q.pos[1] * u * k;
+      if (fx && rot) { const cr = Math.cos(rot), sr = Math.sin(rot), nx = px * cr - py * sr; py = px * sr + py * cr; px = nx; }   // a power piece on a raised arm turns with the arm
+      ctx.save(); ctx.translate(ox + px, oy + py);
+      if (fx) ctx.globalAlpha = Math.max(0, Math.min(1, q.a));
       if (rot) ctx.rotate(rot);
       ctx.rotate(-q.rot[2] + dir * q.rot[0] * 0.8);
       if (q.glow) { ctx.shadowColor = q.color; ctx.shadowBlur = u * 0.35; }
-      ctx.fillStyle = q.color; ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = Math.max(1, u * 0.02);
+      ctx.fillStyle = q.color; ctx.strokeStyle = fx ? q.color : 'rgba(0,0,0,0.3)'; ctx.lineWidth = Math.max(1, u * 0.02);
       ctx.beginPath();
-      if (q.shape === 'sph') ctx.ellipse(0, 0, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
-      else if (q.shape === 'cone' || q.shape === 'prism') { ctx.moveTo(-w / 2, h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(0, -h / 2); ctx.closePath(); }
-      else if (q.shape === 'cyl') { if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * 0.3); else ctx.rect(-w / 2, -h / 2, w, h); }
-      else ctx.rect(-w / 2, -h / 2, w, h);
-      ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+      if (q.shape === 'ring' || q.shape === 'fring') { ctx.ellipse(0, 0, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.2, w * 0.035); ctx.stroke(); }
+      else {
+        if (q.shape === 'sph' || q.shape === 'flat') ctx.ellipse(0, 0, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+        else if (q.shape === 'cone' || q.shape === 'prism') { ctx.moveTo(-w / 2, h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(0, -h / 2); ctx.closePath(); }
+        else if (q.shape === 'cyl') { if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * 0.3); else ctx.rect(-w / 2, -h / 2, w, h); }
+        else ctx.rect(-w / 2, -h / 2, w, h);
+        ctx.fill(); ctx.shadowBlur = 0; if (!fx) ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -256,27 +266,40 @@ export class Renderer2D {
     }
   }
 
-  figure(ctx, c, p, t, prop, scene) {
-    const { ch, st, dir } = p, P = pose(st.emote, t);
+  /** ghost: { a, tint, dx, dz, dt } draws a see-through copy (afterimage, clone) with no power of its own;  rt: the real scene time (powers) */
+  figure(ctx, c, p, t, prop, scene, ghost, rt) {
+    const { st, dir } = p;
+    const emote0 = st.emote;
+    const PW = !ghost && p.power ? powerState(p.power, rt === undefined ? t : rt, emote0) : null, M = PW ? PW.mod : null;
+    let ch = p.ch;
+    if (ghost && ghost.tint) ch = recoloured(ch, { tint: ghost.tint }); else if (M && M.recolor) ch = recoloured(ch, M.recolor);
+    const P = pose(st.emote, t);
+    if (M && M.pose) M.pose(P, PW.t, emote0);
     const D = ch.design || null;
     const u = c.ppu * p.scale;
-    const gx = c.W / 2 + (p.x - c.x) * c.ppu, gyy = c.gy - p.depth * c.ppu * 0.1;
+    const gx = c.W / 2 + (p.x - c.x + (M ? M.dx : 0) + (ghost && !ghost.trail ? (ghost.dx || 0) : 0) + (ghost && ghost.dz ? ghost.dz * dir * 0.6 : 0)) * c.ppu, gyy = c.gy - p.depth * c.ppu * 0.1;
     const ink = c.pal.ink, rim = c.pal.rim, shirt = ch.shirt, pants = ch.pants;
     const a = (A, k) => (A.sw + A.sp * 0.95) * 1;           // planar arm/leg angle from straight down (forward positive)
-    const Y = P.y * u;
+    if (M && M.copies) for (const cp of M.copies) this.figure(ctx, c, p, t + (cp.dt || 0), prop, scene, cp, rt);
+    const Y = (P.y + (M ? M.lift : 0)) * u;
     const kh = D ? D.height : 1, kw = D ? D.height * D.build : 1;
     const covered = !!D && (D.outfit === 'dress' || D.outfit === 'robe'), shorts = !!D && D.bottoms === 'shorts' && !covered;
     const shoeCol = (D && D.shoes) || '#f2f2f2';
     // ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(gx, gyy + u * 0.02, u * 0.55 * kw, u * 0.09, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(gx, gyy - Y);
+    const msx = M ? M.sx : 1, msy = M ? M.sy : 1;
+    if (!ghost) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(gx, gyy + u * 0.02, u * 0.55 * kw * msx, u * 0.09 * msx, 0, 0, Math.PI * 2); ctx.fill(); }
+    if (PW) this.parts2d(ctx, { parts: PW.parts }, 'root', gx, gyy, u, dir, 'back');
+    ctx.save();
+    if (ghost) ctx.globalAlpha = ghost.a; else if (M && M.alpha < 0.995) ctx.globalAlpha = Math.max(0.04, M.alpha);
+    ctx.translate(gx, gyy - Y);
     if (P.pitch) ctx.rotate(P.pitch * dir);
-    if (D) ctx.scale(kw, kh);
-    const hasParts = !!D && D.parts.length > 0;
+    if (D || M) ctx.scale((D ? kw : 1) * msx, (D ? kh : 1) * msy);
+    const hasParts = !!D && D.parts.length > 0, PD = PW ? { parts: PW.parts } : null;
     const body = (stroke, extra) => {
       const hipY = -u * 0.8, shY = -u * 1.6;
       // legs
       for (const [A, s] of [[P.lR, 1], [P.lL, -1]]) {
+        if (M && M.hideLegs) break;
         const ang = A.sw * dir + s * A.sp * 0.4;
         const ex = Math.sin(ang) * u * 0.8, ey = Math.cos(ang) * u * 0.8;
         const w = u * (stroke ? 0.2 : 0.17), x0 = s * u * 0.08;
@@ -290,6 +313,7 @@ export class Renderer2D {
       ctx.save(); ctx.translate(0, hipY); ctx.rotate(P.lean * dir + P.roll);
       if (!stroke && D) this.outfit2d(ctx, D, ch, u, dir, 'under');
       if (!stroke && hasParts) { this.parts2d(ctx, D, 'hips', 0, 0, u, dir, 'back'); this.parts2d(ctx, D, 'torso', 0, -0.39 * u, u, dir, 'back'); }
+      if (!stroke && PD) { this.parts2d(ctx, PD, 'hips', 0, 0, u, dir, 'back'); this.parts2d(ctx, PD, 'torso', 0, -0.39 * u, u, dir, 'back'); }
       if (stroke) { rr(ctx, -u * 0.33, -u * 0.86, u * 0.66, u * 0.92, u * 0.18); ctx.lineWidth = u * 0.06; ctx.strokeStyle = rim; ctx.stroke(); }
       else {
         rr(ctx, -u * 0.3, -u * 0.82, u * 0.6, u * 0.86, u * 0.16); ctx.fillStyle = shirt; ctx.fill();
@@ -297,6 +321,7 @@ export class Renderer2D {
         if (D) this.outfit2d(ctx, D, ch, u, dir, 'over');
         if (ch.shirtText && !(D && (D.outfit === 'armor' || D.outfit === 'suit' || D.outfit === 'overalls'))) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `${Math.round(u * 0.17)}px "Archivo Black", Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(ch.shirtText).slice(0, 5).toUpperCase(), 0, -u * 0.64); }
         if (hasParts) { this.parts2d(ctx, D, 'hips', 0, 0, u, dir, 'front'); this.parts2d(ctx, D, 'torso', 0, -0.39 * u, u, dir, 'front'); }
+        if (PD) { this.parts2d(ctx, PD, 'hips', 0, 0, u, dir, 'front'); this.parts2d(ctx, PD, 'torso', 0, -0.39 * u, u, dir, 'front'); }
       }
       // arms (from shoulders)
       for (const [A, s] of [[P.aR, 1], [P.aL, -1]]) {
@@ -308,6 +333,7 @@ export class Renderer2D {
           circle(ctx, sx + ex, sy + ey, u * 0.09, ink);
           if (prop && s === 1) { const pp = propParts2d(prop); if (pp) { const PD = { parts: pp }; this.parts2d(ctx, PD, 'handR', sx + ex, sy + ey, u, dir, 'back', 1, -ang); this.parts2d(ctx, PD, 'handR', sx + ex, sy + ey, u, dir, 'front', 1, -ang); } else if (typeof prop === 'string') this.prop(ctx, prop, sx + ex, sy + ey, u, dir, st.emote, t); }
           if (hasParts) { const an = s > 0 ? 'handR' : 'handL'; this.parts2d(ctx, D, an, sx + ex, sy + ey, u, dir, 'back', 1, -ang); this.parts2d(ctx, D, an, sx + ex, sy + ey, u, dir, 'front', 1, -ang); }
+          if (PD) { const an = s > 0 ? 'handR' : 'handL'; this.parts2d(ctx, PD, an, sx + ex, sy + ey, u, dir, 'back', 1, -ang); this.parts2d(ctx, PD, an, sx + ex, sy + ey, u, dir, 'front', 1, -ang); }
         }
       }
       // head
@@ -316,16 +342,19 @@ export class Renderer2D {
       if (stroke) { ctx.beginPath(); ctx.arc(0, -hr, hr + u * 0.03, 0, Math.PI * 2); ctx.lineWidth = u * 0.05; ctx.strokeStyle = rim; ctx.stroke(); }
       else {
         if (hasParts) this.parts2d(ctx, D, 'head', 0, -hr, u, dir, 'back', hs);
+        if (PD) this.parts2d(ctx, PD, 'head', 0, -hr, u, dir, 'back', hs);
         circle(ctx, 0, -hr, hr, ink);
         this.face(ctx, st.face, u, dir, hr, t, ch);
         this.hair(ctx, ch, u, dir, hr);
         if (hasParts) this.parts2d(ctx, D, 'head', 0, -hr, u, dir, 'front', hs);
+        if (PD) this.parts2d(ctx, PD, 'head', 0, -hr, u, dir, 'front', hs);
       }
       ctx.restore(); ctx.restore();
     };
     // rim pass, then fill pass (gives the glowing outline look)
-    body(true); body(false);
+    if (!(M && M.hide)) { body(true); body(false); }
     ctx.restore();
+    if (PW) this.parts2d(ctx, PD, 'root', gx, gyy, u, dir, 'front');
     if (st.emote === 'dribble' && prop === 'ball') {
       const d = t * 7, by = gyy - u * (0.16 + Math.abs(Math.sin(d + 0.6)) * 0.75);
       this.ball(ctx, gx + dir * u * 0.55, by, u * 0.17);

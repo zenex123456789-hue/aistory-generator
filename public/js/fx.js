@@ -3,6 +3,7 @@
 // pausing and video export all look identical.  "post" layers change the picture itself (shake, glitch, bend...);
 // "over" layers are drawn on top of it (flash, particles, beams...).
 import { expandSceneFx } from './fx-schema.js';
+import { MORE_POST, MORE_OVER } from './fx-more.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -599,5 +600,8 @@ export class FxRunner {
     }
   }
 }
+
+// more building blocks live in fx-more.js (elements, energy, nature, sci-fi, picture looks)
+Object.assign(POST, MORE_POST); Object.assign(OVER, MORE_OVER);
 
 export const FX_RENDERERS = { post: Object.keys(POST), over: Object.keys(OVER) };
