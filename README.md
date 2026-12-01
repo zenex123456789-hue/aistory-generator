@@ -6,7 +6,7 @@ Describe any idea, like you would to an assistant, and get a vertical (9:16) nar
 
 - **Prompt anything**: a story, an explainer ("how do black holes work?"), a how-to, an ad, a skit, a motivational clip. The AI picks the format, follows any details you give (characters, place, mood, language, length) and writes the scenes to match.
 - **Chat to change it**: under the video (beside it on wide screens) ask for changes in plain words ("make it funnier", "set it at night", "add a dragon"). The AI rewrites the video and replies, and **Undo** steps back up to five changes.
-- **8 designs**: 3D low-poly (day, golden hour, night, AI picks) and 2D stick figure (same four looks).
+- **3 character types × 3 looks, in 3D and 2D.** The type comes from the prompt (`public/js/body.js`, unit-tested): say *roblox*, *blocky* or *minecraft* and the people are **blocky** (Blocks / Voxel / Brick); say *stickman* or *stick figure* and they are **stick figures** (Ink / Neon / Marker); say nothing and they are **normal** (3D: smooth toy-like people, looks Toy / City / Cel; 2D: Classic silhouettes / Cartoon / Comic). Both the 3D and the 2D renderer draw all of them from the same poses, faces and outfits (`bodies3d.js`, `bodies2d.js`, `cartoon2d.js`). On the Create tab: **Design** (3D / 2D), **Characters** (Auto follows the idea; or force one), the three **Look** cards, and **Lighting** (AI picks / Day / Golden hour / Night). A follow-up like "make it a stickman" in the chat changes the type. Old saved settings are migrated.
 - **3D low-poly scenes** with blocky characters, crowds, long sunset shadows and a "dancing wall shadow" effect for café and room scenes.
 - **Built-in AI**: the story writer and the narrator voices (ElevenLabs and Gemini) run on this app's server, so everyone who opens the app can use them without typing a key.
 - **Dark / light / system** theme.
@@ -75,7 +75,39 @@ The AI does not just pick from the built-in places. For every story it also writ
 - **Space and cosmic looks** (black holes, planets, "what if" science): a place can be open space (`ground.kind: "none"`: no floor, automatic starfield) with `blackhole`, `planet` and `nebula` objects that are painted procedurally (`public/js/cosmic.js`, no image files) and look the same in 2D and 3D. `grow` makes an object swell over a scene so the viewer seems to fall towards it. A scene can add a full-screen `fx`: `vortex` (light streaks rushing out of a dark centre), `flash`, `fade` or `vignette`. For a documentary look the script can ask for `captions: "cinema"` (italic serif subtitles; also a manual option in Settings) and a minimal `hud` with `style: "readout"` (small label, big serif value, tiny sub-line). Try: *"What if Earth fell into a black hole? Documentary style, 6 scenes."*
 - **Places** are built from scratch: sky colours, ground (plain, checker or one of 13 real floors, see below), lighting (day / sunset / night), optional indoor room, background people (`crowd`), and scenery objects (trees, mountains, castles, crystals, signs, lamps, cars, boats, stars, the moon and a free-form "block" for anything else).
 
-The same description is drawn by both the 3D and the 2D renderer (`public/js/scenery3d.js`, `scenery2d.js`, `design.js`). Everything the AI sends is validated and clamped before drawing, so odd answers can't crash the app. In the **Scenes** tab you can tweak the body sliders and outfit, remove the AI's extra parts, or switch a scene back to a built-in place. Choose the **3D · AI designs** or **2D · AI designs** style to let the AI also choose each scene's time of day and sky; the fixed day / sunset / night styles keep the AI's objects but use their own lighting.
+The same description is drawn by both the 3D and the 2D renderer (`public/js/scenery3d.js`, `scenery2d.js`, `design.js`). Everything the AI sends is validated and clamped before drawing, so odd answers can't crash the app. In the **Scenes** tab you can tweak the body sliders and outfit, remove the AI's extra parts, or switch a scene back to a built-in place. Leave **Lighting** on *AI picks* to let the AI choose each scene's time of day and sky; Day / Golden hour / Night keep the AI's objects but use their own lighting.
+
+## Sizes, creatures and a more realistic normal 3D look
+
+Every character can have a **size**: `baby`, `toddler`, `kid`, `teen`, `adult` (the default), `tall`, `brute`, `giant`, `titan`, `tiny`, `goblin`, `troll` or `monster`. A size is a full set of body proportions, not a plain scale: a kid has a big head, big eyes and short legs, a brute is wide with long arms, a giant is about 2.5 times an adult and a titan 4 times. The AI picks one by name (`"size": "kid"` on a cast member); numbers it writes itself (height, build, head, legs, arms, eyes) still win over the size, and an exact `1` counts as "not set". The camera frames the biggest character in the scene and spaces everyone out, in both the 3D and 2D renderers, for all three body types.
+
+**Creature features** (`design.features`): `horns`, `fangs`, `tusks`, `pointy-ears`, `tail`, `wings`, `spikes`, `antenna`. They are ready-made pieces, coloured from the character's skin, drawn on every body in 2D and 3D. A goblin has pointy ears, a troll tusks and a monster horns and fangs unless the AI lists its own set.
+
+In the **Scenes** tab each character has a **Size** picker (it fills in the proportions and features), sliders from 30% to 400% (height, build, head, legs, arms, eyes) and a chip for each feature. The code is in `public/js/sizes.js` (pure, unit-tested) and `design.js`; the generated pieces are rebuilt whenever the skin colour changes, never kept from the AI's raw output and never sent back to it.
+
+The normal 3D body (`bodies3d.js`) was reworked to look less like a toy: smaller head, tapered limbs with knees and elbows, hands with fingers and a thumb, shoes with soles, a nose and chin, eyes with iris and highlight, thick brows, skin that wraps soft light and glows warmly at the edge of a shadow, a sky-light rim, a contact shadow under the feet and a light filmic curve. It is still a stylised low-poly engine, not photoreal (see "Limitations").
+
+## Moving action: fights, chases and flights in one scene
+
+A scene does not have to be one pose in one spot. Any character can carry `acts`, a timeline of **beats** (`{ "at": 0..1, "do": "run", "toward": "b" }`) so they travel across the scene, fly, trade blows and get knocked down **on screen**, with the camera following, instead of cutting from "they face off" to "he is on the floor". A scene's `hold` (seconds, 1-30) keeps it on screen longer than its narration.
+
+- A beat has a pose (`do`: any emote, including the new `fly`, `hover`, `charge`, `leap`, `crouch`, `strike`, `kick`, `slam`, `block`, `dodge`, `lie`, `getup`) and optionally `to` (a place name or `[x, z]` metres), `toward` (run or fly up to another character), `alt` (flying height), `hit` (this blow connects with that character) and `force` (`light` / `heavy`).
+- The engine (`public/js/motion.js`, pure and deterministic: the same time always gives the same picture, so preview, scrubbing and export agree) does the physics. A blow that lands makes the victim stagger back, or fly and crash to the floor on their own, and gives an impact flash (`impact.js`), a camera shake and a hit sound. Nobody has to write the reaction.
+- **The AI's own moves:** when none of the built-in poses fits (a backflip, a spin kick, a signature dance step), the AI can write its own as a few keyframes in the script's `moves` (`public/js/moves.js`): body lift, flip, spin and lean, and arm and leg angles at moments in the move, which the engine smooths between. A flip can turn about the middle of the body (`pivot`), a move can loop, keep a flyer's height, say when its blow lands and count as a dodge. It is plain numbers, clamped and validated like everything else, and it plays in every look in 2D and 3D. The names then work in a beat's `do` or as a character's Action; the **Scenes** tab lists the story's custom moves and lets you remove one.
+- Both renderers, every character type (normal, blocky, stick) and all looks use it. Scenes without `acts` take the old code paths untouched.
+- The AI is taught when and how to write it (the "MOVING ACTION" section of its prompt, `server.js`). In the **Scenes** tab a choreographed character shows how many moves it has, with a **Clear moves** button, and the scene gets an **Action length** menu.
+
+## Dialogue: characters with their own voices, and the narrator on/off switch
+
+Characters can talk. Each scene has an optional list of **lines** (`"lines": [{ "who": "a", "text": "That slice is mine!" }, ...]`, up to 8 per scene), and the scene's `text` stays the narrator's line.
+
+- **Narrator switch** (Scenes tab, above the characters): on, the narrator reads each scene's text and then the characters speak their lines; off, only the characters speak (`"narrator": false` in the script). With the narrator off the scene text becomes a silent note, and a scene with nobody speaking is a short 2.5 s beat. The AI is told about the switch, so "no narrator, just the characters talking" in the prompt or in a change request works.
+- **A voice for every character** (`voice` on each cast member, a pick of 8 types in `library.json`: deep man, bright woman, firm man, breezy woman, fierce man, young girl, calm woman, upbeat guy). The AI chooses one that fits each character, anything missing gets the next unused one so friends do not sound alike, and you can change it in the **Characters** card. A type maps to a Gemini voice, an ElevenLabs voice and a device-voice pitch, so it works with all three voice modes.
+- **On screen**: the speaker's mouth moves and the others stand quietly, the close-up shots follow whoever is talking, and the captions show a name tag in the speaker's colour (Big word, Phrase and Cinematic styles). Nobody on screen talks while the narrator does.
+- **Editing**: each scene lists its lines with a "who" menu, a text box and a remove button; **Add line** picks someone other than the last speaker, so a conversation goes back and forth.
+- **Cost**: every spoken line is its own voice request, so a 3-scene dialogue is about 8 requests instead of 3 (they are cached; free Gemini keys can hit their rate limit, in which case the app waits and retries). The device voice is for the preview only, as before.
+
+The pure logic (cleaning lines, segments, voice assignment) is in `public/js/speech.js`; timing and playback are in `studio.js`.
 
 ## A living world: assets, ambient life and props
 
@@ -167,7 +199,7 @@ Add pictures or videos (the 📎 button on the Create tab, in the chat box, and 
 
 1. **Create** – describe what you want (or tap *Surprise me*), choose length, design, caption style, voice, then **Make my video**.
 2. **Chat** – ask for changes under the video; the AI answers and updates it. **Undo** reverts the last change.
-3. **Scenes** – edit narration, places, camera, characters, props, crowds, counters by hand.
+3. **Scenes** – edit narration, character dialogue and voices (and the narrator on/off switch), places, camera, characters, props, crowds, counters by hand.
 4. **Preview** – play it, scrub, then **Export video**.
 
 ## Leaving the app while it works
@@ -188,6 +220,7 @@ Open **Settings → Test the voices**. It tries each voice once and says what is
 
 ## Limitations (please read)
 
+- The 3D engine is custom, low-poly WebGL with no photoreal materials: "more realistic" here means better proportions, faces, lighting and skin, not real-life photographs. People have no skeleton or cloth simulation, so loose clothing and hair do not flex. Up to 6 characters per story.
 - Export records the video **in real time** in your browser, so a 40-second story takes about 40 seconds. It pauses while the app is in the background and carries on when you return (see *Leaving the app while it works*). Output is MP4 where the browser supports it (Safari, recent Chrome), otherwise WebM. Some WebM files show no length in a few players.
 - The **ElevenLabs and Gemini voices** are recorded into the video. The **device voice** (your phone's built-in voice) can be heard in the preview but browsers can't record it, so a video exported with the device voice has music and effects only. If the AI voice is unavailable the app switches to the device voice and tells you.
 - 3D needs WebGL. If a device has no WebGL the app falls back to the 2D designs.
@@ -215,6 +248,12 @@ node test/packs.test.mjs               # story packs: valid designs, items, plac
 node test/packs-smoke.cjs http://localhost:3100 /tmp/packshots # draws every pack character and item in 2D and 3D, saves a contact sheet (characters.png)
 node test/powers.test.mjs              # superpowers: every power at many moments and poses, signature powers, script validation, library and effects agree (no browser needed)
 node test/powers-smoke.cjs http://localhost:3100 /tmp/powershots # draws every power in 2D and 3D and checks it visibly changes the picture, saves a contact sheet (powers.png)
+node test/moves.test.mjs               # the AI's own keyframe moves: cleaning, smooth playback, flips about the body's middle, timing, the sanitizer (no browser needed)
+node test/motion.test.mjs              # choreography engine: poses, fights, flights, falls, continuity, determinism, the sanitizer (no browser needed)
+node test/motion-smoke.cjs http://localhost:3100 /tmp/motionshots # a fight in 2D and 3D for every character type: the picture keeps changing, it lasts its hold, blows make sounds
+node test/speech.test.mjs             # dialogue: cleaning lines, segments, voice assignment, who-is-talking poses, timing, the sanitizer (no browser needed)
+node test/dialogue-smoke.cjs http://localhost:3100 # dialogue in Chrome: timing, narrator switch, one voice request per speaker (Gemini / ElevenLabs / device), name tags in all caption styles, playback order, recording, seeking
+node test/sizes.test.mjs              # sizes and creature features: presets, how numbers and sizes combine, parts from features, the sanitizers, the AI prompt (no browser needed)
 node test/export-pause.cjs                # leaving the app mid-export: the recording pauses and carries on (needs the mock server running)
 node test/voice-double-tap.cjs          # tapping play twice while the narration is made must not start two runs (needs the mock server running)
 npm run sync:library                   # after adding scenery types or props: updates public/data/library.json (the AI's toolkit)

@@ -21,6 +21,7 @@ const TYPE_ALIAS = {
   graph: 'chart', diagram: 'chart', barchart: 'chart', 'bar-chart': 'chart', 'line-chart': 'chart',
   emoji: 'sticker', icon: 'sticker', symbol: 'sticker',
   checklist: 'list', steps: 'list', ranking: 'list', rules: 'list',
+  ghost: 'hologram', projection: 'hologram', blueprint: 'hologram', scan: 'hologram', preview: 'hologram', 'ghost-object': 'hologram',
 };
 const PARAM_ALIAS = { colour: 'color', colour2: 'color2', fromValue: 'from', toValue: 'to', text2: 'sub', subtitle: 'sub', labels: 'labels' };
 

@@ -1,19 +1,36 @@
 // 2D stick-figure renderer (flat layered scenery, black round-head figures with a rim light).
-import { pose, MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease } from './anim.js';
+import { moveInfo } from './moves.js';
+import { pose, poseOf, MOVE_SPEED, paceAt, isStride, defaultFace, clamp, ease, withSpeaker } from './anim.js';
+import { hasActs, motionOf, framesAt, trailAt, impactsAt, shakeAt } from './motion.js';
 import { powerState, recoloured, resolvePower, powerFrame } from './powers.js';
 import { rng } from './sets3d.js';
 import { drawCustomScenery, shade2 } from './scenery2d.js';
 import { placeScenery } from './places.js';
 import { ambientScenery } from './ambient.js';
 import { propParts2d } from './props.js';
+import { cartoonBody } from './cartoon2d.js';
+import { blockyBody, stickBody } from './bodies2d.js';
 
+const FLAT = new Set(['fly', 'lie', 'fall']);
 const PAL = {
   day: { top: '#8fb8e3', bot: '#e8f1f4', far: '#b6c6d8', mid: '#9db0c6', near: '#8497b0', ground: '#c8c3b6', road: '#6c7079', grass: '#86b872', ink: '#14141a', rim: 'rgba(255,236,200,0.55)', warm: '#f6d79a', glass: '#7fa6cf', wall: '#e9dcc4' },
   sunset: { top: '#d79a7b', bot: '#f8dfb8', far: '#c9a28f', mid: '#a98578', near: '#8d6f6c', ground: '#caa57d', road: '#7a6a68', grass: '#9fa86a', ink: '#17121a', rim: 'rgba(255,200,140,0.75)', warm: '#ffd27a', glass: '#b98d7c', wall: '#e8c9a3' },
   night: { top: '#0b1030', bot: '#2d386a', far: '#1e2650', mid: '#171d42', near: '#11163a', ground: '#252c52', road: '#1b2040', grass: '#1f3a4a', ink: '#05060c', rim: 'rgba(150,180,255,0.6)', warm: '#ffe08a', glass: '#223062', wall: '#2a3258' },
 };
+const PALC = {
+  day: { top: '#5cb4f7', bot: '#dff3ff', far: '#a9bff0', mid: '#8ea8dc', near: '#7590c9', ground: '#e3d6b8', road: '#6d7280', grass: '#6cc15a', ink: '#1b1b26', rim: 'rgba(255,255,255,0.5)', warm: '#ffd36b', glass: '#8ec9ff', wall: '#f5e6c8' },
+  sunset: { top: '#ee9460', bot: '#f9e28e', far: '#c0809e', mid: '#a86a92', near: '#8a5380', ground: '#e6cb9c', road: '#80697a', grass: '#5fa84a', ink: '#1b1420', rim: 'rgba(255,200,140,0.75)', warm: '#ffe08a', glass: '#e3a68e', wall: '#f3d3a8' },
+  night: { top: '#141a46', bot: '#3c4b8c', far: '#2c3672', mid: '#242e62', near: '#1c2554', ground: '#2f3868', road: '#262c56', grass: '#2a6a50', ink: '#05060c', rim: 'rgba(150,180,255,0.6)', warm: '#ffe08a', glass: '#243468', wall: '#2c3560' },
+};
+// stick-figure worlds: pale paper, a dark neon night, warm marker paper (the scenery is also washed toward one colour, see wash())
+const PALS = [
+  { top: '#fbfaf4', bot: '#f1ede0', far: '#e3dfd1', mid: '#d7d3c4', near: '#c9c5b6', ground: '#ebe7da', road: '#d2cec0', grass: '#e0e4d1', ink: '#2a2a30', rim: 'rgba(0,0,0,0)', warm: '#f3ead0', glass: '#e2e7ea', wall: '#efebdf' },
+  { top: '#04051a', bot: '#141a4a', far: '#1a2058', mid: '#141a48', near: '#0f143a', ground: '#12163c', road: '#0c1030', grass: '#101c40', ink: '#05060c', rim: 'rgba(0,0,0,0)', warm: '#8fa0ff', glass: '#1a2258', wall: '#161c4a' },
+  { top: '#fff1c2', bot: '#ffe5a6', far: '#f0d9a2', mid: '#e6cc94', near: '#d9bd84', ground: '#f4e2b0', road: '#e0cc9a', grass: '#e8dc9c', ink: '#3a2e1a', rim: 'rgba(0,0,0,0)', warm: '#ffe08a', glass: '#f0e2b6', wall: '#f8eabc' },
+];
 const SLOT = { center: [0, 0, 1], left: [-1.25, 0, 1], right: [1.25, 0, 1], 'back-left': [-2.3, 1, 0.8], 'back-right': [2.3, 1, 0.8] };
 const SHOT = { wide: { z: 0.8, gy: 0.76 }, medium: { z: 1.4, gy: 0.82 }, closeup: { z: 2.4, gy: 0.93 }, low: { z: 1.4, gy: 0.92 }, high: { z: 1.1, gy: 0.7 }, extreme: { z: 3.7, gy: 1.06 }, drone: { z: 0.66, gy: 0.62 } };
+const SHOTC = { ...SHOT, closeup: { z: 1.7, gy: 0.9 }, extreme: { z: 2.45, gy: 1.0 }, medium: { z: 1.3, gy: 0.84 } };
 const DEFAULT_CHAR = { id: 'x', skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#2fa39a', pants: '#2a3350', accessory: 'none', shirtText: '' };
 const DIRV = { toward: 0, away: 0, right: 1, left: -1 };
 
@@ -23,7 +40,7 @@ function poly2(ctx, pts, fill) { ctx.beginPath(); pts.forEach(([x, y], i) => (i 
 function cap(ctx, x1, y1, x2, y2, w, color) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.stroke(); }
 
 export class Renderer2D {
-  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); }
+  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.speaking = null; }   // speaking: who is heard right now (see withSpeaker)
   resize(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
 
   render(scene, cast, t, dur, style) {
@@ -31,15 +48,22 @@ export class Renderer2D {
     const fixedLook = !!(style && style.look && style.look !== 'auto') && !(scene.scenery && scene.scenery.ground && scene.scenery.ground.kind === 'none');
     const sc = scene.scenery || placeScenery(scene.setting || 'street', fixedLook ? style.look : (scene.time || 'day'));   // ready-made places (beach, kitchen...) are scenery descriptions too
     const time = fixedLook ? style.look : (sc ? sc.light : (scene.time || 'day'));
-    const pal = PAL[time] || PAL.day;
-    const shot = SHOT[scene.shot] || SHOT.medium;
+    const kind = style && (style.char === 'cartoon' || style.char === 'blocky' || style.char === 'stick') ? style.char : null, skinI = style && style.skin | 0;
+    const cartoon = kind === 'cartoon' || kind === 'blocky' || kind === 'stick';      // the brighter palette and framing the front-facing bodies share
+    const pal = kind === 'stick' ? PALS[skinI] || PALS[0] : (cartoon ? PALC : PAL)[time] || PAL.day;
+    const shot = (cartoon ? SHOTC : SHOT)[scene.shot] || (cartoon ? SHOTC : SHOT).medium;
     const u = clamp(t / Math.max(0.1, dur), 0, 1), e = ease(u);
     const pc = paceAt(scene.pace, t, dur), uf = pc.frac, ef = ease(uf);      // walking / running can speed up or slow down over the scene
     let zoom = shot.z, camX = 0, camY = 0;
     const list = (scene.chars || []).slice(0, 4);
     const n = list.length;
+    const motion = hasActs(scene) ? motionOf(scene, dur) : null, frames = motion ? framesAt(motion, t) : null;   // scripted movement (acts): where everyone is, right now
     const placed = list.map((c, i) => {
       const ch = cast.get(c.id) || DEFAULT_CHAR;
+      if (frames) {
+        const S = frames[i], power = resolvePower(c.power, ch), tr = trailAt(motion, i, t, 0.6);
+        return { ch, st: withSpeaker({ emote: S.emote, face: S.face, blend: S.blend }, c.id, this.speaking), x: S.x, tx: tr.x, dir: S.dir, scale: clamp(1 + S.z * 0.08, 0.6, 1.35), depth: -S.z / 2.4, alt: S.alt, z: S.z, clock: S.clock, ph: 0, mv: null, power, pk: power ? powerFrame(power) : 1, inside: c.inside || null };
+      }
       const slot = SLOT[c.pos] || (n === 1 ? SLOT.center : [(i - (n - 1) / 2) * 2.4, 0, 1]);
       const emote = c.emote || 'idle';
       let x = slot[0];
@@ -53,21 +77,29 @@ export class Renderer2D {
         else { scale *= 1.35 - 0.35 * ef; dir = 1; }
       }
       const power = resolvePower(c.power, ch);
-      return { ch, st: { emote, face: c.face || defaultFace(emote) }, x, dir, scale, depth, ph: i * 1.7, mv, power, pk: power ? powerFrame(power) : 1 };
+      return { ch, st: withSpeaker({ emote, face: c.face || defaultFace(emote) }, c.id, this.speaking), x, dir, scale, depth, ph: i * 1.7, mv, power, pk: power ? powerFrame(power) : 1, inside: c.inside || null };
     });
-    let cx = placed.length ? placed.reduce((a, p) => a + p.x, 0) / placed.length : 0;
-    if ((scene.shot === 'closeup' || scene.shot === 'extreme') && placed[0]) cx = placed[0].x;
-    const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.x - cx)), 0) + 1.0;
+    const cxOf = (p) => (p.tx !== undefined ? p.tx : p.x);        // scripted movement: the camera follows where they have been, so it glides
+    let cx = placed.length ? placed.reduce((a, p) => a + cxOf(p), 0) / placed.length : 0;
+    const focus = (this.speaking && placed.find((p) => p.ch.id === this.speaking)) || placed[0];      // a close-up is on whoever is speaking
+    if ((scene.shot === 'closeup' || scene.shot === 'extreme') && focus) cx = cxOf(focus);
+    const half = placed.reduce((m, p) => Math.max(m, Math.abs(p.x - cx) + (frames ? (p.scale || 1) * (FLAT.has(p.st.emote) ? 2.15 : moveInfo(p.st.emote) ? 1.6 : 1.1) - 1.0 : 0)), 0) + 1.0;   // flyers and bodies on the floor are wider than they are tall
     const unit = (W / 3.6);
     // AI-designed bodies can be tall, wide or big-headed: frame the biggest one like a normal-sized character
-    const fit = clamp(placed.reduce((m, p) => { const D = p.ch.design; return Math.max(m, (D ? Math.max(D.height, D.height * D.build, D.height * D.headSize * 0.9) : 1) * (p.pk || 1)); }, 0.01) || 1, 0.65, 2.1);
+    const fit = !placed.length ? 0.65 : clamp(placed.reduce((m, p) => { const D = p.ch.design; return Math.max(m, (D ? Math.max(D.height, D.height * D.build, D.height * D.headSize * 0.9) : 1) * (p.pk || 1)); }, 0.01) || 1, 0.42, 4.2);
     zoom = Math.min(zoom / fit, (W / 2 / (half * fit * unit)) * 0.95);
+    if (frames) {   // flyers: keep the highest one on the screen
+      const top = placed.reduce((m, p) => Math.max(m, (p.alt + 1.9 * fit) * p.scale), 0);
+      if (scene.shot !== 'closeup' && scene.shot !== 'extreme') zoom = Math.min(zoom, (H * shot.gy - H * 0.16) / (top * unit));
+    }
     if (scene.camera === 'push') zoom *= 0.9 + 0.2 * e; else if (scene.camera === 'pull') zoom *= 1.1 - 0.2 * e;
     if (scene.camera === 'pan') cx += (e - 0.5) * 2.2;
     camX = cx;
     const ppu = unit * zoom * 1.0;
-    const gy = H * shot.gy + (scene.shot === 'closeup' || scene.shot === 'extreme' ? ppu * 0.2 : 0);
-    const cam = { W, H, ppu, gy, x: camX, t, pal, time };
+    let gy = H * shot.gy + (scene.shot === 'closeup' || scene.shot === 'extreme' ? ppu * 0.2 : 0);
+    const shake = motion ? shakeAt(motion, t) : 0;                  // blows shake the camera
+    if (shake > 0) { camX += (Math.sin(t * 97) + Math.sin(t * 61.3)) * 0.04 * shake; gy += (Math.sin(t * 83 + 1) + Math.sin(t * 47.7)) * ppu * 0.035 * shake; }
+    const cam = { W, H, ppu, gy, x: camX, t, pal, time, cartoon, kind, skinI };
 
     if (sc) drawCustomScenery(ctx, cam, sc, fixedLook);
     else {
@@ -76,16 +108,37 @@ export class Renderer2D {
       this.scenery(ctx, cam, set0);
       const pe = ambientScenery(set0, time, '2d', 'people'); if (pe) drawCustomScenery(ctx, cam, pe, false, true);   // background people go on top of the ground
     }
+    this.impacts = motion ? impactsAt(motion, t).map((im) => { const sc2 = clamp(1 + im.z * 0.08, 0.6, 1.35), gyy = gy - (-im.z / 2.4) * ppu * 0.1; return { sx: W / 2 + (im.x - camX) * ppu, sy: gyy - im.y * ppu * sc2, size: ppu * sc2, k: im.k, force: im.force, seed: im.seed }; }) : [];
+    if (kind === 'stick') this.wash(ctx, W, H, skinI);
     if (scene.crowd) this.crowd(ctx, cam, scene.setting || 'street');
     // characters back-to-front
     placed.sort((a, b) => b.depth - a.depth);
     const props = scene.props || [];
-    placed.forEach((p, i) => this.figure(ctx, cam, p, (isStride(p.st.emote) ? pc.phase : t) + p.ph, props[i] || null, scene, null, t));
-    if (!sc) this.foreground(ctx, cam, scene.setting || 'street');
+    placed.forEach((p, i) => this.figure(ctx, cam, p, p.clock !== undefined ? p.clock : (isStride(p.st.emote) ? pc.phase : t) + p.ph, props[i] || null, scene, null, t));
+    if (!sc && kind !== 'stick') this.foreground(ctx, cam, scene.setting || 'street');
     // soft vignette
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.78);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, time === 'night' ? 'rgba(0,0,10,0.35)' : 'rgba(40,20,0,0.18)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, time === 'night' ? (cartoon ? 'rgba(0,0,10,0.28)' : 'rgba(0,0,10,0.35)') : (cartoon ? 'rgba(40,20,0,0.1)' : 'rgba(40,20,0,0.18)'));
+    if (kind !== 'stick') { ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); }
+    if (kind === 'blocky' && skinI === 1) this.pixelate(ctx, W, H, Math.max(3, Math.round(W / 190)));
+  }
+
+  /** washes the scenery toward one colour so stick figures stand out of a sketch-like world (the figures are drawn after this) */
+  wash(ctx, W, H, skin) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = [0.9, 0.85, 0.8][skin] || 0.85; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = skin === 1 ? 'multiply' : 'source-over'; ctx.globalAlpha = 1;
+    ctx.fillStyle = skin === 0 ? 'rgba(251,250,244,0.5)' : skin === 1 ? '#4350c0' : 'rgba(255,236,180,0.5)'; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  /** the Voxel look: the whole picture is drawn again as big square pixels */
+  pixelate(ctx, W, H, px) {
+    const w = Math.ceil(W / px), h = Math.ceil(H / px);
+    if (!this._px) this._px = document.createElement('canvas');
+    const tmp = this._px; if (tmp.width !== w || tmp.height !== h) { tmp.width = w; tmp.height = h; }
+    const tc = tmp.getContext('2d'); tc.imageSmoothingEnabled = true; tc.clearRect(0, 0, w, h); tc.drawImage(this.canvas, 0, 0, W, H, 0, 0, w, h);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, 0, 0, w, h, 0, 0, W, H); ctx.restore();
   }
 
   sky(ctx, c) {
@@ -273,7 +326,7 @@ export class Renderer2D {
     const PW = !ghost && p.power ? powerState(p.power, rt === undefined ? t : rt, emote0) : null, M = PW ? PW.mod : null;
     let ch = p.ch;
     if (ghost && ghost.tint) ch = recoloured(ch, { tint: ghost.tint }); else if (M && M.recolor) ch = recoloured(ch, M.recolor);
-    const P = pose(st.emote, t);
+    const P = poseOf(st, t);
     if (M && M.pose) M.pose(P, PW.t, emote0);
     const D = ch.design || null;
     const u = c.ppu * p.scale;
@@ -281,17 +334,17 @@ export class Renderer2D {
     const ink = c.pal.ink, rim = c.pal.rim, shirt = ch.shirt, pants = ch.pants;
     const a = (A, k) => (A.sw + A.sp * 0.95) * 1;           // planar arm/leg angle from straight down (forward positive)
     if (M && M.copies) for (const cp of M.copies) this.figure(ctx, c, p, t + (cp.dt || 0), prop, scene, cp, rt);
-    const Y = (P.y + (M ? M.lift : 0)) * u;
+    const Y = (P.y + (M ? M.lift : 0) + (p.alt || 0)) * u;
     const kh = D ? D.height : 1, kw = D ? D.height * D.build : 1;
     const covered = !!D && (D.outfit === 'dress' || D.outfit === 'robe'), shorts = !!D && D.bottoms === 'shorts' && !covered;
     const shoeCol = (D && D.shoes) || '#f2f2f2';
     // ground shadow
     const msx = M ? M.sx : 1, msy = M ? M.sy : 1;
-    if (!ghost) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(gx, gyy + u * 0.02, u * 0.55 * kw * msx, u * 0.09 * msx, 0, 0, Math.PI * 2); ctx.fill(); }
+    if (!ghost) { const hi = 1 / (1 + (p.alt || 0) * 0.35); ctx.fillStyle = `rgba(0,0,0,${0.18 * hi})`; ctx.beginPath(); ctx.ellipse(gx, gyy + u * 0.02, u * 0.55 * kw * msx * (0.6 + 0.4 * hi), u * 0.09 * msx * (0.6 + 0.4 * hi), 0, 0, Math.PI * 2); ctx.fill(); }
     if (PW) this.parts2d(ctx, { parts: PW.parts }, 'root', gx, gyy, u, dir, 'back');
     ctx.save();
     if (ghost) ctx.globalAlpha = ghost.a; else if (M && M.alpha < 0.995) ctx.globalAlpha = Math.max(0.04, M.alpha);
-    ctx.translate(gx, gyy - Y);
+    ctx.translate(gx + (P.fz || 0) * dir * u, gyy - Y);       // fz: a flip turns about the middle of the body, so the body is shifted along the way it faces
     if (P.pitch) ctx.rotate(P.pitch * dir);
     if (D || M) ctx.scale((D ? kw : 1) * msx, (D ? kh : 1) * msy);
     const hasParts = !!D && D.parts.length > 0, PD = PW ? { parts: PW.parts } : null;
@@ -352,7 +405,8 @@ export class Renderer2D {
       ctx.restore(); ctx.restore();
     };
     // rim pass, then fill pass (gives the glowing outline look)
-    if (!(M && M.hide)) { body(true); body(false); }
+    if (c.kind) { if (!(M && M.hide)) (c.kind === 'blocky' ? blockyBody : c.kind === 'stick' ? stickBody : cartoonBody)(this, ctx, { ch, P, D, u, dir, t, PW, PD, prop, st, scene, inside: p.inside, talk: emote0 === 'talk', covered, shorts, shoeCol, hasParts, hideLegs: !!(M && M.hideLegs) }, c.skinI); }
+    else if (!(M && M.hide)) { body(true); body(false); }
     ctx.restore();
     if (PW) this.parts2d(ctx, PD, 'root', gx, gyy, u, dir, 'front');
     if (st.emote === 'dribble' && prop === 'ball') {

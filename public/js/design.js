@@ -5,6 +5,7 @@
 import { LIFE_KINDS, profileOf, FLOATERS, SKYLIFE } from './life.js';
 import { FLOOR_KINDS, FLOOR_DEFAULTS } from './floors.js';
 import { CROWD_LEVELS, crowdEntries } from './crowd.js';
+import { proportions, FEATURE_IDS, sizeFeatures } from './sizes.js';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const col = (v, def) => (typeof v === 'string' && HEX.test(v.trim()) ? v.trim().toLowerCase() : def);
@@ -37,13 +38,19 @@ export const DEFAULT_S = { mountain: 4, cloud: 3, star: 1.5, sun: 1.5, moon: 1.5
 export const DEFAULT_Y = { cloud: 22, moon: 38, sun: 34, star: 50, blackhole: 12, planet: 0, nebula: 22, birds: 14, plane: 20, balloon: 9, ufo: 11, aurora: 22, helicopter: 8, butterfly: 1.4, firefly: 1.5, leaf: 0.2, snow: 0.2, bubble: 0.3, ember: 0.5, smoke: 2.6, window: 2.2, wallclock: 2.6, painting: 2.3, door: 0, lantern: 4, banner: 0, neon: 2.5, billboard: 0 };
 const ANCHOR_ALIAS = { back: 'torso', chest: 'torso', body: 'torso', tail: 'hips', hip: 'hips', hand: 'handR', handr: 'handR', handl: 'handL', 'hand-l': 'handL', 'hand-r': 'handR', hat: 'head' };
 
-/** Custom character appearance (all fields optional). Returns null when nothing was designed. */
-export function sanitizeDesign(raw, lib) {
-  if (!raw || typeof raw !== 'object') return null;
+/**
+ * Custom character appearance (all fields optional). Returns null when nothing was designed.
+ * sizeId (optional): the character's size name (sizes.js). Its proportions are the starting point; numbers in `raw` win.
+ * `features` (horns, fangs, a tail...) are kept as names; ai.js / applyFeatures (sizes.js) turn them into parts coloured for the character.
+ */
+export function sanitizeDesign(raw, lib, sizeId) {
+  if (!raw || typeof raw !== 'object') raw = sizeId && sizeId !== 'adult' ? {} : null;
+  if (!raw) return null;
   const D = (lib && lib.design) || DESIGN_DEFAULTS;
   const parts = [];
-  for (const p of (Array.isArray(raw.parts) ? raw.parts : []).slice(0, 14)) {
-    if (!p || typeof p !== 'object') continue;
+  for (const p of (Array.isArray(raw.parts) ? raw.parts : []).slice(0, 22)) {
+    if (!p || typeof p !== 'object' || typeof p.gen === 'string') continue;       // pieces made from "features" are rebuilt, never kept
+    if (parts.length >= 14) break;
     const on = pick(ANCHOR_ALIAS[String(p.on).toLowerCase()] || p.on, D.partAnchors, null);
     if (!on) continue;
     parts.push({
@@ -52,12 +59,13 @@ export function sanitizeDesign(raw, lib) {
       color: col(p.color, '#cccccc'), glow: p.glow === true,
     });
   }
+  const feats = Array.isArray(raw.features) ? [...new Set(raw.features.map((f) => String(f).trim().toLowerCase()).filter((f) => FEATURE_IDS.includes(f)))].slice(0, 8) : sizeFeatures(sizeId);
   const d = {
-    height: num(raw.height, 0.55, 1.6, 1), build: num(raw.build, 0.65, 1.7, 1), headSize: num(raw.headSize, 0.7, 1.8, 1),
+    ...proportions(raw, sizeId),
     outfit: pick(raw.outfit, D.outfits, 'tee'), bottoms: pick(raw.bottoms, D.bottoms, 'pants'),
-    accent: col(raw.accent, '#ffd23f'), shoes: col(raw.shoes, null), parts,
+    accent: col(raw.accent, '#ffd23f'), shoes: col(raw.shoes, null), parts, ...(feats.length || Array.isArray(raw.features) ? { features: feats } : {}), ...(raw.freckles === true ? { freckles: true } : {}),
   };
-  const plain = d.height === 1 && d.build === 1 && d.headSize === 1 && d.outfit === 'tee' && d.bottoms === 'pants' && !d.shoes && !parts.length;
+  const plain = d.height === 1 && d.build === 1 && d.headSize === 1 && d.legs === 1 && d.arms === 1 && d.eyes === 1 && d.outfit === 'tee' && d.bottoms === 'pants' && !d.shoes && !parts.length && !feats.length && !d.freckles;
   return plain ? null : d;
 }
 

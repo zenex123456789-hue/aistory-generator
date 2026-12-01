@@ -72,14 +72,17 @@ const SHAPE = `{
   "format": "story",
   "note": "one friendly sentence to the user: what you made and one thing they could ask you to change",
   "captions": "",
+  "narrator": true,
   "banner": null,
   "effects": {},
-  "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "",
-    "design": { "height": 1, "build": 1, "headSize": 1, "outfit": "hoodie", "bottoms": "pants", "accent": "#ffd23f", "shoes": "#ffffff", "parts": [] } } ],
+  "moves": {},
+  "cast": [ { "id": "a", "name": "Name", "skin": "#f1c7a0", "hair": "#3b2a1e", "hairStyle": "short", "shirt": "#3b5bdb", "pants": "#243b9e", "accessory": "none", "shirtText": "", "voice": "deep-man", "size": "adult",
+    "design": { "outfit": "hoodie", "bottoms": "pants", "accent": "#ffd23f", "shoes": "#ffffff", "features": [], "parts": [] } } ],
   "places": { "p1": { "name": "Mossy valley", "light": "day", "sky": ["#3b8be0", "#cfeaff"], "ground": { "color": "#6fbf5a", "kind": "plain" },
     "objects": [ { "type": "mountain", "x": -30, "z": -95, "s": 4, "color": "#7f8fb0", "color2": "#ffffff" }, { "type": "tree", "count": 8, "xr": [-22, 22], "zr": [-6, -35], "sr": [0.9, 1.6], "seed": 3 }, { "type": "cloud", "count": 4, "xr": [-60, 60] }, { "type": "birds", "count": 2, "seed": 4 }, { "type": "bus", "z": -14, "life": "patrol" } ] } },
   "scenes": [ {
     "text": "narration for this scene (also shown as captions)",
+    "lines": [ { "who": "a", "text": "what this character says out loud" } ],
     "place": "p1", "setting": "park", "time": "day", "shot": "medium", "camera": "push",
     "chars": [ { "id": "a", "emote": "talk", "face": "smile", "pos": "center", "move": "none", "power": "none" } ],
     "props": [], "crowd": false, "shadowTwin": false, "hud": null, "sfx": "none", "fx": [], "pace": null,
@@ -91,7 +94,9 @@ const SHAPE = `{
 const ART_GUIDE = `ART DIRECTION - you design how everything looks. Do not rely on the presets: invent a look that fits THIS story.
 
 1) Characters: give every cast member a "design" that suits who they are (a robot, a dragon, a tiny kid, a knight, a chef, a giant, an alien, a ghost...). All fields are optional.
-   "height" 0.55-1.6 (1 = normal, kid 0.7, giant 1.5), "build" 0.65-1.7 (1 = normal, bulky 1.4), "headSize" 0.7-1.8,
+   SIZE: give every character a "size" (a field of the character, next to "voice"): \${LIB_SIZES}. A size is a full set of body proportions (a kid has a big head, big eyes and short legs; a brute is wide with long arms; a giant is two and a half times a person), so use it instead of guessing numbers: a child is "kid" (or "toddler" / "baby"), a teenager "teen", a grown-up "adult" (the default), a fairy or insect "tiny", a hulking bodyguard "brute", a fairy-tale ogre "troll", a small sneaky creature "goblin", a beast "monster". Mixed groups look best when each character has its own size (a family: adult, adult, kid, toddler). Sizes show in the scene, so the camera frames the biggest one.
+   "features" (optional, on the design): ready-made creature pieces, any of \${LIB_FEATURES}. A "monster" already has horns and fangs, a "goblin" pointy ears, a "troll" tusks; add "tail", "wings", "spikes" or "antenna" for more, or list your own set. Colour the skin to suit (a green troll, a purple monster, a blue-grey giant).
+   Fine control (optional, numbers beat the size): "height" 0.3-4 (1 = normal), "build" 0.5-2.2, "headSize" 0.6-2, "legs" 0.6-1.5 (leg length), "arms" 0.6-1.6, "eyes" 0.6-1.8,
    "outfit": \${LIB_OUTFITS} , "bottoms": pants | shorts, "accent": "#hex" (belt, tie, trim, gem), "shoes": "#hex",
    "parts": up to 8 extra pieces: { "on": head | torso | hips | handL | handR, "shape": box | sph | cone | cyl | prism, "size": [w,h,d], "pos": [x,y,z], "rot": [rx,ry,rz] (radians), "color": "#hex", "glow": true|false }.
    Body space: the character is about 2.2 tall, +y up, +z forward (the face), -z behind, +x to the side. The origin of each anchor is:
@@ -147,6 +152,7 @@ function allowedBlock() {
     `camera: ${L.cameras.join(' | ')}`,
     `emote: ${L.emotes.join(' | ')}`,
     `face: ${L.faces.join(' | ')}`,
+    `inside (optional, on a character: draws organs over the body, e.g. for how-the-body-works scenes): ${(L.insides || []).join(' | ')}`,
     `pos: ${L.positions.join(' | ')}`,
     `move: ${L.moves.join(' | ')}`,
     `power: none | signature | ${(L.powers || []).map((p) => p.id).join(' | ')}`,
@@ -154,6 +160,7 @@ function allowedBlock() {
     `accessory: ${L.accessories.join(' | ')}`,
     `props: any of ${L.props.join(', ')}`,
     `sfx: ${L.sfx.join(' | ')}`,
+    `voice (on a cast member): ${(L.castVoices || []).map((v) => v.id).join(' | ')}`,
   ].join('\n');
 }
 
@@ -209,7 +216,54 @@ function artGuide() {
   const D = LIB.design || {};
   const packs = (LIB.packs || []).map((p) => `\n   - ${p.id} (${p.name}, ${p.genre}): characters ${p.characters.map((c) => c.id + ' = ' + c.note + (c.power ? ' [power: ' + c.power + ']' : '')).join('; ')}. items: ${p.items.join(', ')}. places: ${p.places.join(', ')}.`).join('');
   const powers = (LIB.powers || []).map((p) => `\n   - ${p.id}: ${p.note} (screen effect: ${p.fx})`).join('');
-  return ART_GUIDE.split('${LIB_POWERS}').join(powers).split('${LIB_OUTFITS}').join((D.outfits || []).join(' | ')).split('${LIB_TYPES}').join((D.sceneryTypes || []).join(', ')).split('${LIB_PACKS}').join(packs);
+  return ART_GUIDE.split('${LIB_POWERS}').join(powers).split('${LIB_OUTFITS}').join((D.outfits || []).join(' | ')).split('${LIB_TYPES}').join((D.sceneryTypes || []).join(', ')).split('${LIB_PACKS}').join(packs).split('${LIB_SIZES}').join((LIB.sizes || []).map((z) => `${z.id} (${z.hint})`).join('; ')).split('${LIB_FEATURES}').join((LIB.features || []).map((f) => f.id).join(' | '));
+}
+
+// How the finished video is drawn, said to the AI so the script suits it.  mode: '3d' | '2d' | 'cartoon', figure: 'normal' | 'blocky' | 'stick'.
+const STYLE_TEXT = {
+  blocky: 'The video will be drawn as a ROBLOX / MINECRAFT-STYLE animation: every character is a blocky figure with a boxy head, body, arms and legs, in a blocky world. Plan simple, clear, colour-blocked outfits (a bold shirt and trousers colour per character) and big readable acting.',
+  stick: 'The video will be drawn as a STICKMAN animation: every character is a stick figure (a round head, line body, arms and legs) in both the animation and the scenery. Outfits are not drawn, so tell characters apart by their names, their colours (the shirt colour becomes the colour of their lines in some looks), and a hat, glasses or headphones. Keep the acting simple and physical: big poses, fights, chases, jumps, reactions.',
+  cartoon: 'The video will be a flat 2D CARTOON animation: front-facing, big-headed characters with expressive faces (eyes that look around, brows, many mouth shapes, blush), hands and gestures, over bold flat-vector backgrounds. Use the faces, gestures and "inside" overlays from the toolkit to act every beat; use shots "closeup" and "extreme" for faces.',
+  '2d': 'The video will be a flat 2D animation (side-on dark silhouette people with a rim light; keep backgrounds readable as layered flat shapes).',
+  '3d': 'The video will be a 3D animation with smooth, rounded, toy-like people (big heads, soft limbs, simple faces) in a stylised low-poly world; use shots, camera moves and lighting to give it a game-cinematic feel.',
+};
+function styleText(mode, figure) {
+  if (figure === 'blocky' || figure === 'stick') return STYLE_TEXT[figure];
+  return mode === 'cartoon' ? STYLE_TEXT.cartoon : mode === '2d' ? STYLE_TEXT['2d'] : STYLE_TEXT['3d'];
+}
+
+// Moving action: characters travel, fly and fight on screen inside ONE scene (the beats are played by public/js/motion.js).
+const ACTION_GUIDE = `MOVING ACTION - characters can run, fly and fight ON SCREEN inside one scene, instead of cutting between still poses. Whenever the story has a fight, chase, escape, flight, race, battle, dodge or crash, do NOT split it into scenes like "they face off" followed by "he is lying on the floor". Make it ONE longer scene and choreograph it:
+- Scene "hold" = the minimum length of the scene in seconds (1-30), so the action can outlast the narration. A fight is usually hold 8-14, a chase or flight 6-12. The narration can be one short line over the top.
+- On each character in that scene, "acts" is a timeline of up to 14 beats: [ { "at": 0..1, "do": <pose>, ... } ]. "at" is how far through the scene the beat starts (0 = start, 1 = end); a beat lasts until the next one. Optional on a beat: "to" (a position name from the pos list, or [x, z] in metres: x left - / right +, z toward the camera +; keep x within -14..14 and z within -8..6), "toward" (another character's id: run or fly right up to them), "alt" (height in metres for flying: 3-8), "hit" (a character id: this move connects with them), "force" ("light" or "heavy"), "face".
+- Poses for acts: idle, walk, run, fly, hover, charge, leap, crouch, strike (a punch), kick, slam (overhead smash, always heavy), block, dodge, lie, getup, and every other emote above.
+- The engine does the physics. When a beat has "hit", the target is knocked back or crashes to the floor on its own, the camera shakes and an impact flash pops. Do NOT write the victim's reaction, only give the attacker "hit". "force": "heavy" (or slam) sends the victim flying and then lying down until their own next beat, so give them a "getup" later if they stand up again. Attackers must be close: use "toward" first to close the gap.
+- Pacing: a beat is about 1-2 seconds. A fight: approach (run toward), exchange (a few strike / kick / block / dodge beats with hit), escalation (fly with alt, leap, slam), a finisher (force heavy), aftermath (lie or idle). Flights: fly with "to" and "alt" (hover to stay in place). Chases: the chaser runs "toward" the runner while the runner runs "to" a far place.
+- Use a "wide" or "medium" shot with acts: the camera follows the characters by itself. Start fighters apart at pos left and right (far-left / far-right only for a big chase or a long flight, they make everyone small). Indoors keep the moves small.
+- Everything else (talking, reactions, establishing shots) stays simple: just emote and face, no acts. A character with no acts keeps its emote.
+- Example: { "text": "The hero rushes the villain and the whole street shakes.", "hold": 10, "shot": "wide", "chars": [
+  { "id": "a", "emote": "run", "face": "determined", "pos": "far-left", "acts": [ {"at":0,"do":"run","toward":"b"}, {"at":0.3,"do":"strike","hit":"b"}, {"at":0.42,"do":"kick","hit":"b"}, {"at":0.55,"do":"fly","to":[2,-1],"alt":4}, {"at":0.7,"do":"strike","hit":"b","force":"heavy"}, {"at":0.9,"do":"idle"} ] },
+  { "id": "b", "emote": "charge", "face": "angry", "pos": "far-right", "acts": [ {"at":0,"do":"charge","toward":"a"}, {"at":0.3,"do":"block"}, {"at":0.55,"do":"fly","to":[3,-2],"alt":3.5}, {"at":0.9,"do":"getup"} ] } ] }`;
+
+// Moves the AI invents: keyframe animations for an action none of the built-in poses covers (public/js/moves.js validates and plays them).
+const MOVES_GUIDE = `YOUR OWN MOVES - the built-in poses are the emote list above. When the story names a specific action none of them can do (a backflip, a spin kick, a victory pose, a signature dance step), invent it: add it to the top-level "moves" and then use its name as a beat's "do" (or as a character's "emote"). Only invent a move when no built-in pose fits; never replace walk, run, talk or the fight poses, and keep it to 3 moves at most per video. Names are lowercase with hyphens (backflip, spin-kick).
+A move is a few keyframes: "moves": { "backflip": { "len": 0.9, "pivot": 0.5, "keys": [ {"t":0, ...}, {"t":0.5, ...}, {"t":1, ...} ] } }
+- "len" = seconds (0.3-2 for most moves). "t" = 0..1 of the move. 3-6 keys. A field a key leaves out keeps the previous key's value; the first key starts from standing, so write only what changes. After the last key the character holds that pose until their next beat, so end on a pose that makes sense (landing, standing).
+- Body fields (radians; "forward" = the way the character faces): "y" lift in metres (0 = standing, -0.3 = crouched, 1 = a high jump), "pitch" flip: -6.28 = a full backflip, 6.28 = a full front flip, 1.4 = flat like superman, "yaw" spin about the vertical: 6.28 = one full turn, "roll" tilt sideways, "lean" bend forward (+) or back (-) up to about 0.5, "hx" head nod down (+), "hy" head turn.
+- Limbs: "aL" and "aR" (the two arms) are [swing, spread, elbow]: swing 0 = hanging, 1.5 = pointing forward, 3 = straight up in front; spread 0 = at the side, 1.5 = out horizontal, 3 = straight up beside the head; elbow 0 = straight, 1.5 = bent. "lL" and "lR" (the legs) are [swing, spread]: swing 1.5 = leg held out in front (a kick), -0.5 = leg back; spread 0.3 = feet apart.
+- "pivot": 0 turns the body about the feet; use 0.5 for a flip so it turns about its middle (without it a flip looks like a pole vault). Spins (yaw) do not need it.
+- "loop": true repeats it (a dance step, a spinning idle) instead of playing once. "air": true keeps the height a flyer already has. "hitAt" (0..1 of the move) is when a blow in it lands, default 0.5, use it for attacks with "hit". "evade": true makes it count as dodging, so the one doing it is not hit.
+- Example: "moves": { "backflip": { "len": 0.9, "pivot": 0.5, "keys": [ {"t":0,"y":-0.3,"lean":0.3,"lL":[0.9,0],"lR":[0.8,0],"aL":[1,0.2,0],"aR":[1.1,0.2,0]}, {"t":0.3,"y":0.8,"pitch":-1.9,"lL":[1.3,0],"lR":[1.3,0],"aL":[1.8,0.4,1.4],"aR":[1.8,0.4,1.4]}, {"t":0.65,"y":0.9,"pitch":-4.7}, {"t":0.9,"y":-0.2,"pitch":-6.28,"lean":0.3,"aL":[0.6,0.8,0],"aR":[0.6,0.8,0]}, {"t":1,"y":0,"pitch":-6.28,"lean":0,"lL":[0,0],"lR":[0,0],"aL":[0,0.08,0],"aR":[0,0.08,0]} ] }, "spin-kick": { "len": 0.7, "hitAt": 0.45, "keys": [ {"t":0,"lean":-0.1,"aL":[0.3,1,0.6],"aR":[0.3,1,0.6]}, {"t":0.45,"yaw":-6.28,"lean":-0.3,"lR":[1.5,0.1],"aL":[0,1.4,0],"aR":[0,1.4,0]}, {"t":1,"yaw":-6.28,"lean":0,"lR":[0,0],"aL":[0,0.08,0],"aR":[0,0.08,0]} ] } }
+  used as: { "at": 0.15, "do": "backflip" }, { "at": 0.5, "do": "spin-kick", "hit": "b" }`;
+
+function dialogueGuide() {
+  const voices = (LIB.castVoices || []).map((v) => `${v.id} (${v.label})`).join(', ');
+  return `CHARACTER DIALOGUE - characters can speak with their own voices, and the narrator can be switched off.
+- What a character says goes in the scene's "lines": [ { "who": "<cast id>", "text": "..." } ], in the order spoken, spoken after the scene's narration. Write only the words: no "Name:" label and no quote marks, because the text is read aloud and shown as the caption (with the speaker's name over it). Keep each line short (3-14 words, 6 lines at most per scene). The speaker's mouth moves while their line plays and a close-up shows whoever is speaking. A cast member who is not in the scene's "chars" can still speak (a voice on the phone, from off screen).
+- The top-level "narrator" says whether the narrator speaks: true (the default) = the scene's "text" is read, then the lines; false = only the characters speak. Choose from the request: for a conversation, an argument, an interview, a skit, a podcast, "no narrator", "just the characters talking" or "let them speak" use "narrator": false, give EVERY scene 1-4 lines, and still write "text" as one short sentence describing the scene (it is not spoken or shown while the narrator is off). For an ordinary story, explainer or documentary keep the narrator on and add "lines" only on the moments where a character speaking beats the narrator telling it (a threat, a joke, a reveal, a promise), 1-3 lines, so narration and dialogue alternate.
+- Every cast member has a "voice", one of: ${voices}. Match it to who they are (a gruff giant: deep-man; a small kid: young-girl; a cocky rival: fierce-man or upbeat-guy) and give characters who talk to each other different voices. Think of the narrator as a separate voice that the user picks.
+- A line takes about 0.4 seconds per word, so spread a long conversation over several scenes (2-4 lines each) and change the shot or camera between them instead of one huge scene. Give the speaker a face that fits their line. In a fight or a chase a line can be shouted during the action; keep those to a few words.
+- Write the lines in the language of the user's idea, in each character's own voice and personality (not everyone talks the same way).`;
 }
 
 function scriptSystemPrompt(sceneCount, lengthLabel) {
@@ -217,7 +271,7 @@ function scriptSystemPrompt(sceneCount, lengthLabel) {
 
 CREATIVE FREEDOM: the user's message is the whole brief. Do what they ask, the way they ask it, even when it is unusual, silly, very specific, or does not match any format named below: pick the closest format and build it. Follow their instructions about tone, humour, point of view, who is speaking, language, accent, length, structure, characters, places, art look and ending. Do not swap their idea for a generic story, do not water it down, and never ask questions back: decide, then say what you decided in "note". If they quote lines they want spoken, use their exact words. If they ask for something this app cannot draw (real photos or footage, a specific copyrighted character), make the nearest original version and say so in "note".
 
-The videos are scenes played over animated characters and AI-designed backgrounds. The "text" of each scene is what is said out loud and shown as the on-screen caption. By default it is a narrator: one or two short, conversational sentences per scene (about 6-18 words), no stage directions, no emojis, no scene numbers. That is only the default. If the user asks for a particular narrator (sarcastic, a pirate, a nature-documentary host, a kid, a news anchor, rhyming, first person, second person, whispered horror...), for characters speaking their own lines, for longer or shorter lines, or for anything else about the voice-over, do that instead. When characters speak, write the words themselves as the scene text (no speaker labels, because the text is read aloud) and give the speaker the "talk" emote. Keep each scene's text under 500 characters. Set "format" to one short word for what you made (story, explainer, how-to, ad, comedy, facts, motivation, news, mood...).
+The videos are scenes played over animated characters and AI-designed backgrounds. The "text" of each scene is what is said out loud and shown as the on-screen caption. By default it is a narrator: one or two short, conversational sentences per scene (about 6-18 words), no stage directions, no emojis, no scene numbers. That is only the default. If the user asks for a particular narrator (sarcastic, a pirate, a nature-documentary host, a kid, a news anchor, rhyming, first person, second person, whispered horror...), for characters speaking their own lines, for longer or shorter lines, or for anything else about the voice-over, do that instead. The "text" is always the narrator's line; what the characters themselves say goes in the scene's "lines" (see CHARACTER DIALOGUE below). Keep each scene's text under 500 characters. Set "format" to one short word for what you made (story, explainer, how-to, ad, comedy, facts, motivation, news, mood...).
 
 Match the structure to the format:
 - story: a punchy hook in the first line, a scene change every 2-5 seconds, an escalation, then a twist or satisfying payoff.
@@ -241,12 +295,20 @@ ${graphicsGuide()}
 
 ${DIRECTOR}
 
+${ACTION_GUIDE}
+
+${MOVES_GUIDE}
+
+${dialogueGuide()}
+
 Rules:
 - Exactly ${sceneCount} scenes (${lengthLabel}), unless the user states a duration or a number of scenes: then match it (about 4 seconds per scene, between 3 and 24 scenes).
 - 1 to 6 characters in "cast"; every chars[].id must exist in the cast; at most 3 characters in one scene (the renderer's limit, so rotate who is on screen); give each character distinct colors; "hair", "skin", "shirt", "pants" are #rrggbb.
 - "shirtText" is optional, up to 5 letters printed on the shirt (e.g. a name or number), otherwise "".
 - Vary shots and camera moves (see the director's toolkit). Use extreme and closeup for emotional beats or clues, wide or drone to establish a place or show scale.
 - Match emote and face to the narration (shock for surprises, happy for wins, sad for losses, run/walk for travelling, talk when someone is speaking).
+- ACT every beat: the face and emote change from scene to scene with what the character feels, never the same pose twice in a row. Faces: smile / laugh (joy), shock / wow (surprise), scared (terror: wide eyes, a sweat drop), worried (nervous), strained (pain or effort: eyes squeezed, teeth gritted), determined (resolve), smirk (cocky or knowing), sleepy (fading, bored), sad / cry (loss), angry. Gestures: flinch (a hit or a flash), cover (shield the face), cower (crouch away), brace (lean into a force), panic (flailing), facepalm, shrug, clap, punch, jump (a leap for joy), lookup (staring up at something huge), point, think. Pick the one that fits the line being spoken. A character's face and gesture are the main acting tool, so combine them with a closeup or extreme shot on the big moments.
+- "inside" on a character (lungs | heart | brain | skeleton | stomach) draws that organ over the body, animated (lungs breathe, the heart beats). Use it for how-the-body-works scenes and "what if your body did X" stories, with a closeup so it is big. Add "freckles": true to a character's design for a cartoon touch.
 - "move" only makes sense with walk or run; otherwise "none".
 - "hud" is the small counter pill under the banner, for a running label or progression (days, speed, score, money): {"label":"DAY 3","value":"160 km/h","progress":0.3}. For a bigger, animated number use a "counter" graphic instead. Otherwise null.
 - "crowd" true only for stadiums, busy streets, parties.
@@ -502,7 +564,7 @@ async function handleApi(req, res, pathname) {
     if (idea.length < 3 && imgs.length) idea = 'Make a video in the style of the attached references.';
     if (idea.length < 3) throw new HttpError(400, 'Type your idea first.');
     const len = LENGTHS[body.length] || LENGTHS.medium;
-    const mode = body.mode === '2d' ? 'The video will be a flat 2D stick-figure animation (side-on silhouettes; keep backgrounds readable as layered flat shapes).' : 'The video will be a 3D low-poly blocky-character animation.';
+    const mode = styleText(body.mode, body.figure);
     const msgs = [
       { role: 'system', content: scriptSystemPrompt(len.scenes, len.label) + (imgs.length ? '\n\n' + REFERENCE_GUIDE : '') },
       { role: 'user', content: withImages(`${mode}\nThe user's idea or request: ${idea}`, imgs) },
@@ -521,7 +583,7 @@ async function handleApi(req, res, pathname) {
     if (!current || current.length > 70000) throw new HttpError(400, 'Script is missing or too large.');
     const n = Array.isArray(body.script && body.script.scenes) ? body.script.scenes.length : 8;
     const msgs = [
-      { role: 'system', content: scriptSystemPrompt(n, 'keep the current length unless asked otherwise') + '\n\nYou are EDITING an existing script. Apply the user\'s instruction and return the FULL updated script in the same JSON shape. Keep everything the instruction does not mention, including the "format". The scene count may change only if the instruction asks for it. Anything the user asks for is allowed: a different narrator or tone, language, characters, places, art look, length or ending, up to rewriting every line. Do not refuse or water it down. Set "note" to one short, friendly sentence saying what you changed.' + (imgs.length ? '\n\n' + REFERENCE_GUIDE : '') },
+      { role: 'system', content: scriptSystemPrompt(n, 'keep the current length unless asked otherwise') + '\n\nYou are EDITING an existing script. Apply the user\'s instruction and return the FULL updated script in the same JSON shape. Keep everything the instruction does not mention, including the "format". The scene count may change only if the instruction asks for it. Anything the user asks for is allowed: a different narrator or tone, language, characters, places, art look, length or ending, up to rewriting every line. Do not refuse or water it down. Set "note" to one short, friendly sentence saying what you changed.' + (body.figure || body.mode ? '\n\nHow the video is drawn: ' + styleText(body.mode, body.figure) + ' Keep the script suited to that, unless the instruction asks for a different look.' : '') + (imgs.length ? '\n\n' + REFERENCE_GUIDE : '') },
       { role: 'user', content: withImages(`Current script:\n${current}\n\nInstruction: ${instruction}`, imgs) },
     ], opts = { temperature: 0.7, maxTokens: 24000 };
     if (body.job === true) return send(res, 202, { job: startJob('revise', () => chatJson(msgs, opts)) });

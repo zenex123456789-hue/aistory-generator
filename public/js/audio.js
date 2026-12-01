@@ -128,6 +128,11 @@ export class AudioEngine {
         g.gain.setValueAtTime(1.0, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.8);
         this._noise(t, 0.28, 0.8, 'lowpass', 3000, out); break;
       }
+      case 'punch': {      // a blow landing (blows in a choreographed fight play this by themselves)
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.16);
+        g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25);
+        this._noise(t, 0.09, 0.6, 'lowpass', 2200, out); break;
+      }
       case 'shimmer': [1568, 1976, 2349, 2637].forEach((f, i) => this._tone(f, t + i * 0.07, 1.1, 'sine', 0.13, out)); break;
       case 'rumble': {
         const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 140;
@@ -159,11 +164,11 @@ export class AudioEngine {
 
   // Device voice (preview only: browsers can't capture it into a recording)
   voices() { return ('speechSynthesis' in window) ? speechSynthesis.getVoices() : []; }
-  speak(text, { voice, rate = 1, lang } = {}) {
+  speak(text, { voice, rate = 1, lang, pitch = 1 } = {}) {
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = Math.max(0.6, Math.min(1.6, rate));
+    u.rate = Math.max(0.6, Math.min(1.6, rate)); u.pitch = Math.max(0.5, Math.min(1.6, pitch));
     const vs = this.voices();
     const v = vs.find(x => x.name === voice) || (lang && vs.find(x => x.lang && x.lang.startsWith(lang)));
     if (v) { u.voice = v; u.lang = v.lang; }

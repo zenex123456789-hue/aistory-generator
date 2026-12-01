@@ -66,8 +66,28 @@
             <button type="button" data-v="long">Long · ~60s</button>
           </div>
           <span class="lbl">Design</span>
+          <div class="seg" id="dimSeg">
+            <button type="button" data-v="3d">3D</button>
+            <button type="button" data-v="2d">2D</button>
+          </div>
+          <span class="lbl">Characters</span>
+          <div class="seg" id="bodySeg">
+            <button type="button" data-v="auto">Auto</button>
+            <button type="button" data-v="normal">Normal</button>
+            <button type="button" data-v="blocky">Blocky</button>
+            <button type="button" data-v="stick">Stickman</button>
+          </div>
+          <p class="hint" id="bodyHint"></p>
+          <span class="lbl">Look</span>
           <div class="styles" id="styleGrid"></div>
           <p class="hint" id="styleHint"></p>
+          <span class="lbl">Lighting</span>
+          <div class="seg" id="lightSeg">
+            <button type="button" data-v="auto">AI picks</button>
+            <button type="button" data-v="day">Day</button>
+            <button type="button" data-v="sunset">Golden</button>
+            <button type="button" data-v="night">Night</button>
+          </div>
         </div>
 
         <div class="card">
@@ -122,7 +142,9 @@
             <input type="file" id="reviseRefInput" accept="image/*,video/*" multiple hidden>
             <div class="refs refs-sm" id="reviseRefTray" hidden></div>
           </div>
+          <div class="card" id="narratorCard"><label class="switch"><span>🎙 Narrator speaks</span><input type="checkbox" id="narratorChk" checked></label><p class="mini" id="narratorHint" style="margin:6px 0 0"></p></div>
           <div class="card"><div class="row between"><h3>Characters</h3><button class="btn small" id="addCastBtn" type="button">＋ Add</button></div><div id="castList" style="margin-top:10px"></div></div>
+          <div class="card" id="movesCard" hidden><h3>Custom moves</h3><p class="mini" style="margin:4px 0 8px">Animations the AI made up for this story. Pick one in a character's Action menu, or remove it.</p><div class="toggle-line" id="movesList"></div></div>
           <div id="sceneList"></div>
           <button class="btn" id="addSceneBtn" type="button" style="width:100%">＋ Add scene</button>
         </div>

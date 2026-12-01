@@ -342,7 +342,118 @@ const R = {
       });
     },
   },
+
+  // A ghost copy of an object standing on a projector base: translucent fill, glowing outline, scanlines that
+  // crawl upwards, a bright sweep, rings under it, and a tag chip.  Everything is a function of time `lt`.
+  hologram: {
+    anchor(p, W, H) { return [p.x * W, p.y * H]; },
+    draw(ctx, o) {
+      const { p, W, U, ax, ay, tin, lt } = o, h = U * 0.5, glitch = p.style === 'glitch', scan = p.style !== 'solid';
+      const a = easeOut(tin / 0.5), col = p.color;
+      // slow flicker (stronger when "glitch"): a few dips in brightness and the odd sideways jump
+      const fl = 0.86 + 0.14 * Math.sin(lt * 23) * Math.sin(lt * 7.3 + 1) + (glitch && Math.sin(lt * 31) * Math.sin(lt * 13) > 0.9 ? -0.35 : 0);
+      const jump = glitch && (lt * 2.3) % 1 < 0.07 ? Math.sin(lt * 90) * h * 0.04 : 0;
+      ctx.translate(ax, ay);
+      const bob = Math.sin(lt * 2.1) * h * 0.012;
+      const gy = h * 0.5 + h * 0.07;                         // y of the base disc (shapes stand on y = h/2)
+
+      // base: two ellipses and a pulsing ring, plus the beam of light going up
+      ctx.save(); ctx.globalAlpha *= a * fl;
+      const beam = ctx.createLinearGradient(0, gy, 0, -h * 0.5);
+      beam.addColorStop(0, rgba(col, 0.32)); beam.addColorStop(1, rgba(col, 0));
+      ctx.beginPath(); ctx.moveTo(-h * 0.33, gy); ctx.lineTo(-h * 0.2, -h * 0.52); ctx.lineTo(h * 0.2, -h * 0.52); ctx.lineTo(h * 0.33, gy); ctx.closePath(); ctx.fillStyle = beam; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, gy, h * 0.4, h * 0.09, 0, 0, TAU); ctx.fillStyle = rgba(col, 0.2); ctx.fill();
+      ctx.lineWidth = Math.max(1.5, h * 0.012); ctx.strokeStyle = rgba(col, 0.95); ctx.stroke();
+      const pr = (lt * 0.8) % 1;
+      ctx.beginPath(); ctx.ellipse(0, gy, h * (0.18 + 0.3 * pr), h * (0.04 + 0.055 * pr), 0, 0, TAU); ctx.strokeStyle = rgba(col, 0.8 * (1 - pr)); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, gy, h * 0.27, h * 0.06, 0, 0, TAU); ctx.strokeStyle = rgba(col, 0.5); ctx.stroke();
+      ctx.restore();
+
+      // the ghost itself
+      ctx.save(); ctx.translate(jump, bob); ctx.globalAlpha *= a * fl;
+      ctx.shadowColor = col; ctx.shadowBlur = h * 0.08;
+      holoPath(ctx, p.shape, h);
+      const body = ctx.createLinearGradient(0, -h * 0.5, 0, h * 0.5);
+      body.addColorStop(0, rgba(col, 0.16)); body.addColorStop(1, rgba(col, 0.4));
+      ctx.fillStyle = 'rgba(4,14,26,0.34)'; ctx.fill();          // a dark under-layer keeps the ghost readable on pale backgrounds
+      ctx.fillStyle = body; ctx.fill();
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, h * 0.016); ctx.strokeStyle = rgba(col, 0.98); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.save(); holoPath(ctx, p.shape, h); ctx.clip();
+      if (scan) {
+        // horizontal scanlines drifting upwards, and one brighter band sweeping up and down
+        const gap = Math.max(3, h * 0.026), off = (lt * h * 0.22) % gap;
+        ctx.fillStyle = rgba(col, 0.26);
+        for (let y = h * 0.5 - off; y > -h * 0.55; y -= gap) ctx.fillRect(-h * 0.6, y, h * 1.2, Math.max(1, gap * 0.34));
+        const sy = -h * 0.5 + ((lt * 0.55) % 1) * h, band = ctx.createLinearGradient(0, sy - h * 0.09, 0, sy + h * 0.09);
+        band.addColorStop(0, rgba(col, 0)); band.addColorStop(0.5, rgba('#ffffff', 0.55)); band.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = band; ctx.fillRect(-h * 0.6, sy - h * 0.09, h * 1.2, h * 0.18);
+      }
+      ctx.restore();
+      // inner wireframe lines
+      ctx.beginPath(); holoInner(ctx, p.shape, h); ctx.lineWidth = Math.max(1.2, h * 0.009); ctx.strokeStyle = rgba(col, 0.7); ctx.stroke();
+      if (glitch && (lt * 1.7) % 1 < 0.1) {        // a stripe of the picture shifted sideways
+        const sy = -h * 0.35 + ((lt * 5.1) % 1) * h * 0.7;
+        ctx.save(); ctx.beginPath(); ctx.rect(-h, sy, h * 2, h * 0.07); ctx.clip(); ctx.translate(h * 0.06, 0);
+        holoPath(ctx, p.shape, h); ctx.fillStyle = rgba(col, 0.45); ctx.fill(); ctx.restore();
+      }
+      ctx.restore();
+
+      // tag chip above the ghost, with a small line down to it
+      if (p.tag) {
+        const k = easeOut((tin - 0.15) / 0.4); if (k <= 0) return;
+        ctx.save(); ctx.globalAlpha *= k;
+        const fs = U * 0.04, ty = -h * 0.5 - U * 0.1 * (0.6 + 0.4 * k);
+        ctx.font = `700 ${fs}px ${MONO}`; const tw = ctx.measureText(p.tag.toUpperCase()).width, w = tw + fs * 2.3, hh = fs * 1.9;
+        ctx.beginPath(); ctx.moveTo(0, ty + hh / 2); ctx.lineTo(0, -h * 0.5 - h * 0.02); ctx.lineWidth = Math.max(1.5, fs * 0.08); ctx.strokeStyle = rgba(col, 0.8); ctx.stroke();
+        shadowed(ctx, W, () => panel(ctx, -w / 2, ty - hh / 2, w, hh, hh * 0.3, 'rgba(8,16,24,0.88)', rgba(col, 0.95)));
+        ctx.beginPath(); ctx.arc(-w / 2 + fs * 0.85, ty, fs * 0.2, 0, TAU); ctx.fillStyle = (lt * 2.5) % 1 < 0.6 ? col : rgba(col, 0.25); ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(p.tag.toUpperCase(), -w / 2 + fs * 1.35, ty + fs * 0.04);
+        ctx.restore();
+      }
+    },
+  },
 };
+
+// Hologram shapes, drawn in units of h (the height; they stand on y = +0.5h and are centred on x = 0).
+function sub(ctx, x, y, w, h, r) { if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function holoPath(ctx, shape, h) {
+  const c = ctx; c.beginPath();
+  const X = (v) => v * h;
+  switch (shape) {
+    case 'ball': c.moveTo(X(0.34), 0.0); c.arc(0, 0.0, X(0.34), 0, TAU); break;
+    case 'cube': { const s = X(0.34); c.moveTo(0, -s * 1.12); c.lineTo(s * 0.97, -s * 0.56); c.lineTo(s * 0.97, s * 0.56); c.lineTo(0, s * 1.12); c.lineTo(-s * 0.97, s * 0.56); c.lineTo(-s * 0.97, -s * 0.56); c.closePath(); break; }
+    case 'house': c.moveTo(X(-0.38), X(-0.04)); c.lineTo(0, X(-0.38)); c.lineTo(X(0.38), X(-0.04)); c.lineTo(X(0.3), X(-0.04)); c.lineTo(X(0.3), X(0.5)); c.lineTo(X(-0.3), X(0.5)); c.lineTo(X(-0.3), X(-0.04)); c.closePath(); break;
+    case 'car':
+      sub(c, X(-0.46), X(0.2), X(0.92), X(0.22), X(0.07));
+      c.moveTo(X(-0.28), X(0.2)); c.lineTo(X(-0.17), X(0.02)); c.lineTo(X(0.17), X(0.02)); c.lineTo(X(0.32), X(0.2)); c.closePath();
+      c.moveTo(X(-0.24) + X(0.09), X(0.42)); c.arc(X(-0.26), X(0.42), X(0.09), 0, TAU);
+      c.moveTo(X(0.26) + X(0.09), X(0.42)); c.arc(X(0.26), X(0.42), X(0.09), 0, TAU); break;
+    case 'rocket':
+      c.moveTo(0, X(-0.5)); c.bezierCurveTo(X(0.22), X(-0.3), X(0.21), X(0.1), X(0.14), X(0.3)); c.lineTo(X(-0.14), X(0.3)); c.bezierCurveTo(X(-0.21), X(0.1), X(-0.22), X(-0.3), 0, X(-0.5)); c.closePath();
+      c.moveTo(X(0.15), X(0.08)); c.lineTo(X(0.32), X(0.4)); c.lineTo(X(0.14), X(0.3)); c.closePath();
+      c.moveTo(X(-0.15), X(0.08)); c.lineTo(X(-0.32), X(0.4)); c.lineTo(X(-0.14), X(0.3)); c.closePath();
+      c.moveTo(X(-0.08), X(0.3)); c.lineTo(0, X(0.5)); c.lineTo(X(0.08), X(0.3)); c.closePath(); break;
+    case 'star': { const R0 = X(0.44), r0 = X(0.18); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? r0 : R0; i ? c.lineTo(Math.cos(a) * r, X(0.04) + Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, X(0.04) + Math.sin(a) * r); } c.closePath(); break; }
+    default: // figure
+      c.moveTo(X(0.11), X(-0.36)); c.arc(0, X(-0.36), X(0.11), 0, TAU);
+      sub(c, X(-0.15), X(-0.22), X(0.3), X(0.3), X(0.06));
+      sub(c, X(-0.23), X(-0.2), X(0.07), X(0.28), X(0.035)); sub(c, X(0.16), X(-0.2), X(0.07), X(0.28), X(0.035));
+      sub(c, X(-0.13), X(0.07), X(0.12), X(0.43), X(0.04)); sub(c, X(0.01), X(0.07), X(0.12), X(0.43), X(0.04));
+  }
+}
+function holoInner(ctx, shape, h) {
+  const c = ctx, X = (v) => v * h;
+  switch (shape) {
+    case 'ball': c.moveTo(X(0.34), 0); c.ellipse(0, 0, X(0.34), X(0.1), 0, 0, TAU); c.moveTo(X(0.12), 0); c.ellipse(0, 0, X(0.12), X(0.34), 0, 0, TAU); c.moveTo(X(0.24), 0); c.ellipse(0, 0, X(0.24), X(0.34), 0, 0, TAU); break;
+    case 'cube': { const s = X(0.34); c.moveTo(0, 0); c.lineTo(s * 0.97, -s * 0.56); c.moveTo(0, 0); c.lineTo(-s * 0.97, -s * 0.56); c.moveTo(0, 0); c.lineTo(0, s * 1.12); break; }
+    case 'house': c.rect(X(-0.07), X(0.24), X(0.14), X(0.26)); c.rect(X(-0.22), X(0.04), X(0.1), X(0.1)); c.rect(X(0.12), X(0.04), X(0.1), X(0.1)); c.moveTo(X(-0.3), X(-0.04)); c.lineTo(X(0.3), X(-0.04)); break;
+    case 'car': c.moveTo(X(-0.02), X(0.03)); c.lineTo(X(-0.02), X(0.2)); c.moveTo(X(-0.23), X(0.2)); c.lineTo(X(0.3), X(0.2)); c.moveTo(X(-0.26) + X(0.04), X(0.42)); c.arc(X(-0.26), X(0.42), X(0.04), 0, TAU); c.moveTo(X(0.26) + X(0.04), X(0.42)); c.arc(X(0.26), X(0.42), X(0.04), 0, TAU); break;
+    case 'rocket': c.moveTo(X(0.08), X(-0.14)); c.arc(0, X(-0.14), X(0.08), 0, TAU); c.moveTo(X(-0.17), X(0.02)); c.lineTo(X(0.17), X(0.02)); break;
+    case 'star': c.moveTo(0, X(0.04)); c.lineTo(0, X(-0.4)); c.moveTo(0, X(0.04)); c.lineTo(X(0.42), X(-0.09)); c.moveTo(0, X(0.04)); c.lineTo(X(-0.42), X(-0.09)); c.moveTo(0, X(0.04)); c.lineTo(X(0.26), X(0.4)); c.moveTo(0, X(0.04)); c.lineTo(X(-0.26), X(0.4)); break;
+    default: c.moveTo(X(-0.15), X(0.08)); c.lineTo(X(0.15), X(0.08)); c.moveTo(0, X(0.08)); c.lineTo(0, X(0.5)); c.moveTo(X(-0.04), X(-0.37)); c.lineTo(X(0.04), X(-0.37));
+  }
+}
 
 // ------------------------------------------------------------------------------------------------ the runner
 export class GfxRunner {

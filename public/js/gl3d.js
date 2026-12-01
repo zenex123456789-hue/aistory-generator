@@ -39,6 +39,7 @@ export function lookAt(e, t, up = [0, 1, 0]) {
 }
 
 /** Transform stack with in-place post-multiplication, used for hierarchical characters. */
+const SOFT_TAPS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 export class Stack {
   constructor() { this.s = [mat4()]; this.i = 0; }
   get m() { return this.s[this.i]; }
@@ -156,40 +157,111 @@ function buildTorus(seg = 18, tube = 6, r = 0.5, t = 0.045) {
   return B.v;
 }
 
+// ---------- smooth geometry (per-vertex normals): rounded people, tubes, tapered cones ----------
+function makeSmooth() {
+  const v = [];
+  return {
+    v,
+    // a, b, c = positions, na, nb, nc = their normals; the winding is fixed so the face points the way its normals do
+    tri(a, na, b, nb, c, nc) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+      const cx = uy * wz - uz * wy, cy = uz * wx - ux * wz, cz = ux * wy - uy * wx;
+      if (!cx && !cy && !cz) return;                                    // a collapsed triangle (the poles of a sphere)
+      if (cx * (na[0] + nb[0] + nc[0]) + cy * (na[1] + nb[1] + nc[1]) + cz * (na[2] + nb[2] + nc[2]) < 0) { [b, c] = [c, b]; [nb, nc] = [nc, nb]; }
+      v.push(...a, ...na, ...b, ...nb, ...c, ...nc);
+    },
+  };
+}
+function buildSSphere(seg = 24, ring = 16) {     // radius 0.5
+  const B = makeSmooth();
+  const P = (i, j) => { const th = (j / ring) * Math.PI, ph = (i / seg) * Math.PI * 2, n = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]; return [n.map((q) => q * 0.5), n]; };
+  for (let i = 0; i < seg; i++) for (let j = 0; j < ring; j++) {
+    const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1);
+    B.tri(a[0], a[1], b[0], b[1], c[0], c[1]); B.tri(a[0], a[1], c[0], c[1], d[0], d[1]);
+  }
+  return B.v;
+}
+/** a tube from y -0.5 to 0.5 whose radius goes from r0 (bottom) to r1 (top); flat caps */
+function buildSTube(n = 22, r0 = 0.5, r1 = 0.5) {
+  const B = makeSmooth(), slope = (r0 - r1);
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const n0 = (() => { const l = Math.hypot(1, slope); return [c0 / l, slope / l, s0 / l]; })(), n1 = (() => { const l = Math.hypot(1, slope); return [c1 / l, slope / l, s1 / l]; })();
+    const b0 = [c0 * r0, -0.5, s0 * r0], b1 = [c1 * r0, -0.5, s1 * r0], t0 = [c0 * r1, 0.5, s0 * r1], t1 = [c1 * r1, 0.5, s1 * r1];
+    B.tri(b0, n0, b1, n1, t1, n1); B.tri(b0, n0, t1, n1, t0, n0);
+    const up = [0, 1, 0], dn = [0, -1, 0];
+    B.tri([0, 0.5, 0], up, t1, up, t0, up); B.tri([0, -0.5, 0], dn, b0, dn, b1, dn);
+  }
+  return B.v;
+}
+function buildSTorus(seg = 30, tube = 10, r = 0.5, t = 0.05) {
+  const B = makeSmooth();
+  const P = (i, j) => { const u = (i / seg) * Math.PI * 2, w = (j / tube) * Math.PI * 2, nx = Math.cos(w) * Math.cos(u), nz = Math.cos(w) * Math.sin(u), ny = Math.sin(w); return [[(r + t * Math.cos(w)) * Math.cos(u), t * ny, (r + t * Math.cos(w)) * Math.sin(u)], [nx, ny, nz]]; };
+  for (let i = 0; i < seg; i++) for (let j = 0; j < tube; j++) {
+    const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1);
+    B.tri(a[0], a[1], b[0], b[1], c[0], c[1]); B.tri(a[0], a[1], c[0], c[1], d[0], d[1]);
+  }
+  return B.v;
+}
+
 // ---------- shaders ----------
 const HP = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
 const LIGHT_FN = `
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb; uniform vec3 uGndAmb;
-uniform vec3 uFogCol; uniform float uFogDen; uniform vec3 uCam;
-vec3 lighten(vec3 albedo, vec3 n, vec3 w, float emis) {
+uniform vec3 uFogCol; uniform float uFogDen; uniform vec3 uCam; uniform float uCel; uniform float uWash; uniform vec3 uWashCol; uniform float uFilm;
+// skin: soft wrap light and a warm glow at the edge of the shadow (light passing through skin); rim: sky light on the edges that face away from the camera
+vec3 lightenX(vec3 albedo, vec3 n, vec3 w, float emis, float skin, float rim) {
   float hemi = n.y * 0.5 + 0.5;
   vec3 amb = mix(uGndAmb, uSkyAmb, hemi);
-  float d = max(dot(n, -uSunDir), 0.0);
+  float nl = dot(n, -uSunDir);
+  float d = max(nl, 0.0);
+  if (skin > 0.5) d = clamp((nl + 0.38) / 1.38, 0.0, 1.0);
+  if (uCel > 0.5) d = d < 0.22 ? 0.22 : d < 0.62 ? 0.62 : 1.0;               // cel shading: three flat bands (the dark one is never black)
   vec3 c = albedo * (amb + uSunCol * d);
+  if (skin > 0.5) c += albedo * vec3(0.2, 0.05, 0.02) * uSunCol * smoothstep(-0.35, 0.05, nl) * (1.0 - smoothstep(0.05, 0.5, nl));
   c *= mix(0.8, 1.0, smoothstep(0.0, 0.8, w.y));
+  if (rim > 0.0) { float rf = pow(1.0 - max(dot(n, normalize(uCam - w)), 0.0), 2.6); c += (amb * 0.9 + uSunCol * 0.25) * rf * rim; }
   c = mix(c, albedo, emis);
+  if (uFilm > 0.0) { vec3 cc = clamp(c, 0.0, 1.0); c = mix(c, cc * cc * (3.0 - 2.0 * cc), uFilm); }   // a filmic curve: deeper shadows, richer highlights
+  if (uWash > 0.0) c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))) * uWashCol, uWash);   // washed-out world (paper / pencil / neon looks)
   float dist = length(w - uCam);
   float f = 1.0 - exp(-pow(dist * uFogDen, 2.0));
   return mix(c, uFogCol, clamp(f, 0.0, 1.0));
-}`;
+}
+vec3 lighten(vec3 albedo, vec3 n, vec3 w, float emis) { return lightenX(albedo, n, w, emis, 0.0, 0.0); }`;
 const VS_LIT = `
 attribute vec3 aPos; attribute vec3 aNorm;
-uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uShadow; uniform vec3 uSize; uniform float uUseShadow;
-varying vec3 vN; varying vec3 vW;
+uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uShadow; uniform vec3 uSize; uniform float uUseShadow; uniform float uInflate;
+varying vec3 vN; varying vec3 vW; varying vec3 vO;
 void main(){
+  vO = aPos * uSize;
   vec4 w = uModel * vec4(aPos * uSize, 1.0);
-  vN = mat3(uModel) * aNorm;
+  vec3 nw = normalize(mat3(uModel) * (aNorm / max(uSize, vec3(0.0001))));   // normals stay right on stretched shapes
+  vN = nw;
+  if (uInflate > 0.0) w.xyz += nw * uInflate;                                 // outline pass: the shape grown a little
   if (uUseShadow > 0.5) w = uShadow * w;
   vW = w.xyz;
   gl_Position = uVP * w;
 }`;
 const FS_LIT = HP + `
-varying vec3 vN; varying vec3 vW;
-uniform vec3 uColor; uniform float uAlpha; uniform float uEmis; uniform float uUseShadow;
+varying vec3 vN; varying vec3 vW; varying vec3 vO;
+uniform vec3 uColor; uniform float uAlpha; uniform float uEmis; uniform float uUseShadow; uniform float uGloss; uniform float uVox; uniform float uSkin; uniform float uRim;
 ${LIGHT_FN}
 void main(){
   if (uUseShadow > 0.5) { gl_FragColor = vec4(uColor, uAlpha); return; }
-  gl_FragColor = vec4(lighten(uColor, normalize(vN), vW, uEmis), uAlpha);
+  vec3 n = normalize(vN);
+  vec3 alb = uColor;
+  if (uVox > 0.0) {                                     // pixel-art texture: every little square of a block gets its own shade
+    vec3 cc = floor(vO / uVox);
+    alb *= 1.0 + (fract(sin(dot(cc, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 0.5) * 0.34;
+  }
+  vec3 col = lightenX(alb, n, vW, uEmis, uSkin, uRim);
+  if (uGloss > 0.0) {                                   // a soft sheen for glossy toy plastic / vinyl
+    vec3 V = normalize(uCam - vW), H = normalize(-uSunDir + V);
+    float sp = pow(max(dot(n, H), 0.0), 40.0) * uGloss, rim = pow(1.0 - max(dot(n, V), 0.0), 3.0) * uGloss * 0.16;
+    col += uSunCol * sp * 1.3 + vec3(sp * 0.25 + rim);
+  }
+  gl_FragColor = vec4(col, uAlpha);
 }`;
 const VS_TEX = `
 attribute vec2 aPos; attribute vec2 aUV;
@@ -236,7 +308,7 @@ export class GL3D {
       sky: this._prog(VS_SKY, FS_SKY),
     };
     this.meshes = {};
-    for (const [name, data] of Object.entries({ box: buildBox(), cyl: buildCyl(8), cyl12: buildCyl(14), cone: buildCone(8), sph: buildSphere(), prism: buildPrism(), torus: buildTorus() })) {
+    for (const [name, data] of Object.entries({ box: buildBox(), cyl: buildCyl(8), cyl12: buildCyl(14), cone: buildCone(8), sph: buildSphere(), prism: buildPrism(), torus: buildTorus(), ssph: buildSSphere(), scyl: buildSTube(22), scone: buildSTube(22, 0.5, 0.3), staper: buildSTube(22, 0.34, 0.5), storus: buildSTorus() })) {
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
@@ -288,6 +360,7 @@ export class GL3D {
     this.VP = mul(perspective(cam.fov, w / h, cam.near || 0.1, cam.far || 400), lookAt(cam.eye, cam.target));
     this.casters.main.length = 0; this.casters.twin.length = 0; this.poolN = 0;
     this.mode = { shadow: false, visible: true, list: 'main' };
+    this.wash = look.wash || 0;
     gl.disable(gl.BLEND); gl.depthMask(true);
     gl.clearColor(...hex(look.skyBot), 1); gl.clearStencil(0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
@@ -322,7 +395,8 @@ export class GL3D {
     gl.uniform3fv(P.u.uSunDir, L.sunDir); gl.uniform3fv(P.u.uSunCol, hex(L.sunCol));
     gl.uniform3fv(P.u.uSkyAmb, hex(L.skyAmb)); gl.uniform3fv(P.u.uGndAmb, hex(L.gndAmb));
     gl.uniform3fv(P.u.uFogCol, hex(L.fogCol)); gl.uniform1f(P.u.uFogDen, L.fogDen);
-    gl.uniform3fv(P.u.uCam, this.cam.eye);
+    gl.uniform3fv(P.u.uCam, this.cam.eye); gl.uniform1f(P.u.uCel, L.cel ? 1 : 0); gl.uniform1f(P.u.uFilm, L.film || 0);
+    gl.uniform3fv(P.u.uWashCol, L.washCol || [1, 1, 1]);
   }
 
   _resetAttribs() { const gl = this.gl; for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); }
@@ -349,10 +423,19 @@ export class GL3D {
     if (this._cur !== 'lit') { gl.useProgram(P.p); this._cur = 'lit'; }
     gl.uniformMatrix4fv(P.u.uModel, false, m);
     gl.uniform3f(P.u.uSize, sx, sy, sz);
+    gl.uniform1f(P.u.uUseShadow, 0);
+    if (o && o.outline && !(o.alpha !== undefined && o.alpha < 1)) {     // ink outline: the shape again, grown a little, back faces only, one flat colour
+      gl.uniform3fv(P.u.uColor, hex(o.outline.c)); gl.uniform1f(P.u.uAlpha, 1); gl.uniform1f(P.u.uEmis, 1); gl.uniform1f(P.u.uGloss, 0); gl.uniform1f(P.u.uVox, 0); gl.uniform1f(P.u.uWash, this.wash || 0); gl.uniform1f(P.u.uSkin, 0); gl.uniform1f(P.u.uRim, 0);
+      gl.uniform1f(P.u.uInflate, o.outline.w); gl.cullFace(gl.FRONT);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+      gl.cullFace(gl.BACK); gl.uniform1f(P.u.uInflate, 0);
+    }
     gl.uniform3fv(P.u.uColor, hex(color));
     gl.uniform1f(P.u.uAlpha, (o && o.alpha) ?? 1);
     gl.uniform1f(P.u.uEmis, (o && o.em) || 0);
-    gl.uniform1f(P.u.uUseShadow, 0);
+    gl.uniform1f(P.u.uGloss, (o && o.gloss) || 0);
+    gl.uniform1f(P.u.uVox, (o && o.vox) || 0); gl.uniform1f(P.u.uWash, this.wash || 0);
+    gl.uniform1f(P.u.uSkin, (o && o.skin) || 0); gl.uniform1f(P.u.uRim, (o && o.rim) || 0);
     if (o && o.alpha !== undefined && o.alpha < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
     gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
     if (o && o.alpha !== undefined && o.alpha < 1) gl.disable(gl.BLEND);
@@ -397,7 +480,7 @@ export class GL3D {
     gl.uniform2f(P.u.uUVScale, o.u ?? 1, o.v ?? 1);
     gl.uniform3fv(P.u.uTint, hex(o.tint || '#ffffff'));
     gl.uniform1f(P.u.uAlpha, o.alpha ?? 1);
-    gl.uniform1f(P.u.uEmis, o.em || 0);
+    gl.uniform1f(P.u.uEmis, o.em || 0); gl.uniform1f(P.u.uWash, this.wash || 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1);
     gl.disable(gl.CULL_FACE);
@@ -445,15 +528,24 @@ export class GL3D {
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2);
     gl.disable(gl.CULL_FACE);
     gl.uniform3fv(P.u.uColor, hex(L.shadowCol));
-    gl.uniform1f(P.u.uUseShadow, 1);
-    for (const plane of planes) {
-      gl.uniform1f(P.u.uAlpha, plane.type === 'wallZ' || plane.type === 'wallX' ? Math.min(0.62, L.shadowAlpha + 0.2) : L.shadowAlpha);
-      gl.uniformMatrix4fv(P.u.uShadow, false, this._shadowMatrix(L.sunDir, plane));
-      for (const c of this.casters[plane.list || list]) {
-        const mesh = this._bindMesh(c.kind);
-        gl.uniformMatrix4fv(P.u.uModel, false, c.m);
-        gl.uniform3f(P.u.uSize, c.s[0], c.s[1], c.s[2]);
-        gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+    gl.uniform1f(P.u.uUseShadow, 1); gl.uniform1f(P.u.uInflate, 0);
+    // Soft edges: draw the shadow nine times with the sun nudged a little in each direction (like a sun that is a disc,
+    // not a point), each at a ninth of the darkness, so the middle stays as dark as before and the rim fades out.
+    // The stencil is cleared between passes; inside one pass it stops overlapping body parts from double-darkening.
+    const SOFT = L.shadowSoft === undefined ? 0.05 : L.shadowSoft, JIT = SOFT > 0 ? SOFT_TAPS : [[0, 0]];
+    for (const [jx, jz] of JIT) {
+      gl.clear(gl.STENCIL_BUFFER_BIT);
+      let d = [L.sunDir[0] + jx * SOFT, L.sunDir[1], L.sunDir[2] + jz * SOFT]; const dl = Math.hypot(d[0], d[1], d[2]); d = d.map((v) => v / dl);
+      for (const plane of planes) {
+        const a = plane.type === 'wallZ' || plane.type === 'wallX' ? Math.min(0.62, L.shadowAlpha + 0.2) : L.shadowAlpha;
+        gl.uniform1f(P.u.uAlpha, JIT.length > 1 ? 1 - Math.pow(1 - a, 1 / JIT.length) : a);
+        gl.uniformMatrix4fv(P.u.uShadow, false, this._shadowMatrix(d, plane));
+        for (const c of this.casters[plane.list || list]) {
+          const mesh = this._bindMesh(c.kind);
+          gl.uniformMatrix4fv(P.u.uModel, false, c.m);
+          gl.uniform3f(P.u.uSize, c.s[0], c.s[1], c.s[2]);
+          gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+        }
       }
     }
     gl.uniform1f(P.u.uUseShadow, 0);

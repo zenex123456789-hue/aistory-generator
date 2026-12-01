@@ -1,11 +1,11 @@
 // Service worker: makes the app installable, and lets it reopen (and keep working
 // for anything that doesn't need the AI) without a network connection.
 // /api/* is never cached. See networkFirst / staleWhileRevalidate below.
-const CACHE = 'ass-static-v10';
+const CACHE = 'ass-static-v16';
 const CORE = [
   '/', '/index.html', '/css/app.css', '/manifest.webmanifest',
-  '/js/theme-init.js', '/js/app.js', '/js/ai.js', '/js/anim.js', '/js/audio.js', '/js/chars3d.js',
-  '/js/cosmic.js', '/js/design.js', '/js/fx.js', '/js/fx-more.js', '/js/fx-schema.js', '/js/gfx.js', '/js/gfx-schema.js', '/js/refs.js', '/js/gl3d.js', '/js/install.js', '/js/overlay.js', '/js/render2d.js', '/js/render3d.js',
+  '/js/theme-init.js', '/js/app.js', '/js/ai.js', '/js/anim.js', '/js/audio.js', '/js/bodies2d.js', '/js/bodies3d.js', '/js/body.js', '/js/cartoon2d.js', '/js/chars3d.js',
+  '/js/cosmic.js', '/js/design.js', '/js/fx.js', '/js/fx-more.js', '/js/fx-schema.js', '/js/gfx.js', '/js/gfx-schema.js', '/js/refs.js', '/js/gl3d.js', '/js/impact.js', '/js/install.js', '/js/motion.js', '/js/moves.js', '/js/speech.js', '/js/sizes.js', '/js/overlay.js', '/js/render2d.js', '/js/render3d.js',
   '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/js/life.js', '/js/props.js', '/js/floors.js', '/js/crowd.js', '/js/places.js', '/js/placekit.js',
   '/js/powers.js', '/js/packkit.js', '/js/packs.js', '/js/packs-anime.js', '/js/packs-anime2.js', '/js/packs-hero.js',
   '/js/sample.js', '/js/scenery2d.js', '/js/scenery3d.js', '/js/sets3d.js', '/js/studio.js',

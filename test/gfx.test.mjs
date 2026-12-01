@@ -100,4 +100,13 @@ ok(emphasisIndex('Danger!', ['danger', 'time']) === 0 && emphasisIndex('TIME,', 
   ok(!('banner' in plain), 'script: no banner unless asked for');
 }
 
+// hologram: ghost copy of an object
+{
+  const hg = cleanGraphic({ type: 'ghost', shape: 'rocket', tag: 'LAUNCH PLAN IN THE FUTURE OK', style: 'glitch', color: '#FF00AA', x: 3, evil: 1 }, schema);
+  ok(hg && hg.type === 'hologram' && hg.shape === 'rocket' && hg.style === 'glitch' && hg.color === '#ff00aa' && hg.tag.length === 24 && hg.x === 1 && !('evil' in hg), 'hologram: alias "ghost" works, settings kept and clamped');
+  const bad = resolveGraphic(cleanGraphic({ type: 'hologram', shape: 'dragon', style: 'rainbow' }, schema), schema);
+  ok(bad.p.shape === 'figure' && bad.p.style === 'scan' && bad.p.color === '#5ee7ff' && bad.p.tag === '', 'hologram: unknown shape / style fall back to defaults');
+  ok(typeName('Blueprint', schema) === 'hologram' && typeName('projection', schema) === 'hologram', 'hologram: alternative names are understood');
+}
+
 console.log(`gfx.test: ${n} checks passed`);

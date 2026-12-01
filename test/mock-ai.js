@@ -33,6 +33,7 @@ const STORY = {
 const elevenStats = { calls: 0, chars: 0, last: null, fail: 0 };
 let rejectParams = [], lastBodyKeys = [], rejectedCount = 0;
 let slowMs = 0;   // /__slow?ms=N makes story answers take N ms (to test leaving the app while a video is being made)
+const ttsLog = [];   // every Gemini voice request: { voice, text }
 let lastRevise = '', lastPrompt = '', lastUser = '', lastImages = [], failCode = 0, ttsRate = { n: 0, delay: 1 }, ttsCalls = 0;
 
 function reply(body) {
@@ -109,6 +110,68 @@ const CREATIVE = (() => {
   return s;
 })();
 
+// "Superhero showdown": ONE long action scene where the characters run, trade blows, fly and get knocked down on screen (acts + hold),
+// with a few junk beats the sanitizer has to drop
+const SHOWDOWN = (() => {
+  const s = JSON.parse(JSON.stringify(STORY)), tpl = JSON.parse(JSON.stringify(STORY.scenes[0]));
+  s.title = 'Superhero Showdown'; s.format = 'story'; s.note = 'A fight that actually plays out on screen. Want a bigger finish?';
+  s.cast = [s.cast[0], s.cast[2]];
+  // the AI's own keyframe animations (one good, one with a built-in name, one junk)
+  s.moves = {
+    Backflip: { len: 0.9, pivot: 0.5, keys: [{ t: 0, y: -0.3, lean: 0.3, lL: [0.9, 0], lR: [0.8, 0] }, { t: 0.3, y: 0.8, pitch: -1.9, aL: [1.8, 0.4, 1.4], aR: [1.8, 0.4, 1.4] }, { t: 0.65, y: 0.9, pitch: -4.7 }, { t: 1, y: 0, pitch: -6.28, lean: 0, lL: [0, 0], lR: [0, 0], aL: [0, 0.08, 0], aR: [0, 0.08, 0] }] },
+    'spin kick': { len: 0.7, hitAt: 0.45, keys: [{ t: 0, lean: -0.1 }, { t: 0.45, yaw: -6.28, lR: [1.5, 0.1] }, { t: 1, yaw: -6.28, lR: [0, 0] }] },
+    walk: { len: 1, keys: [{ t: 0 }, { t: 1, y: 1 }] }, junk: 'nope',
+  };
+  const mk = (text, chars, extra) => Object.assign(JSON.parse(JSON.stringify(tpl)), { text, chars, hud: null, sfx: 'none', props: [], graphics: [] }, extra);
+  s.scenes = [
+    mk('Two rivals meet on a quiet street.', [{ id: 'a', emote: 'idle', face: 'determined', pos: 'left', move: 'none' }, { id: 'c', emote: 'idle', face: 'smirk', pos: 'right', move: 'none' }], { setting: 'street', shot: 'medium', camera: 'static' }),
+    mk('The hero charges and the street erupts into a flying fight.', [
+      { id: 'a', emote: 'run', face: 'determined', pos: 'far-left', move: 'none', acts: [
+        { at: 0, do: 'run', toward: 'c' }, { at: 0.3, do: 'strike', hit: 'c' }, { at: 0.42, do: 'kick', hit: 'c' }, { at: 0.55, do: 'fly', to: [2, -1], alt: 4 },
+        { at: 0.7, do: 'strike', hit: 'c', force: 'heavy' }, { at: 0.9, do: 'idle' }, { at: 0.5, do: 'moonwalk-to-mars' }, { at: 'soon', do: 'idle' }, { do: 'fly' } ] },
+      { id: 'c', emote: 'charge', face: 'angry', pos: 'far-right', move: 'none', acts: [
+        { at: 0, do: 'charge', toward: 'a' }, { at: 0.3, do: 'block' }, { at: 0.55, do: 'fly', to: [3, -2], alt: 3.5 }, { at: 0.9, do: 'getup' }, { at: 0.95, do: 'backflip' } ] } ], { setting: 'street', shot: 'wide', camera: 'pan', hold: 10 }),
+    mk('And when the dust settled, only one of them was standing.', [{ id: 'a', emote: 'happy', face: 'laugh', pos: 'center', move: 'none' }], { setting: 'street', shot: 'low', camera: 'push' }),
+  ];
+  return s;
+})();
+
+// "Two friends argue": characters speak their own lines, with a few junk lines the sanitizer has to clean up
+const DIALOGUE = (() => {
+  const s = JSON.parse(JSON.stringify(STORY)), tpl = JSON.parse(JSON.stringify(STORY.scenes[0]));
+  s.title = 'The Last Slice'; s.format = 'comedy'; s.note = 'Two friends, one slice. Want a third voice to join in?';
+  s.cast = [s.cast[0], s.cast[1], s.cast[2]];
+  s.cast[0].voice = 'deep-man'; s.cast[2].voice = 'robot-voice';
+  const mk = (text, chars, extra) => Object.assign(JSON.parse(JSON.stringify(tpl)), { text, chars, hud: null, sfx: 'none', props: [], graphics: [] }, extra);
+  s.scenes = [
+    mk('Two friends argue about who gets the last slice of pizza.', [{ id: 'a', emote: 'talk', face: 'angry', pos: 'left', move: 'none' }, { id: 'b', emote: 'talk', face: 'smirk', pos: 'right', move: 'none' }], { setting: 'cafe', shot: 'medium', camera: 'static',
+      lines: [{ who: 'a', text: 'Huss: "That slice is mine!"' }, { who: 'Mia', text: 'No way, I called it first.' }, { who: 'zz', text: 'A ghost line nobody owns.' }, { who: 'a', text: '   ' }, { who: 'b', text: 'Fine. Rock, paper, scissors?' }] }),
+    mk('They count to three.', [{ id: 'a', emote: 'talk', face: 'determined', pos: 'left', move: 'none' }, { id: 'b', emote: 'talk', face: 'determined', pos: 'right', move: 'none' }], { setting: 'cafe', shot: 'closeup', camera: 'push', lines: [{ who: 'a', text: 'One, two, three!' }, { who: 'c', text: 'Do not forget me, I am the coach.' }] }),
+    mk('And the pizza was gone anyway.', [{ id: 'a', emote: 'shock', face: 'shock', pos: 'center', move: 'none' }], { setting: 'cafe', shot: 'wide', camera: 'pull' }),
+  ];
+  return s;
+})();
+
+// "A kid meets a monster": sizes and creature features, with a junk size, a junk feature and a number that overrides its size
+const SIZES = (() => {
+  const s = JSON.parse(JSON.stringify(STORY)), tpl = JSON.parse(JSON.stringify(STORY.scenes[0]));
+  s.title = 'Kid Versus Monster'; s.format = 'comedy'; s.note = '';
+  const mkc = (id, name, extra) => Object.assign({ id, name, skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#3d5bd9', pants: '#2a3a9c', accessory: 'none', shirtText: '' }, extra);
+  s.cast = [
+    mkc('a', 'Pip', { size: 'kid' }),
+    mkc('b', 'Grom', { size: 'monster', skin: '#8e5bd0', hairStyle: 'bald', design: { features: ['wings', 'bogus-feature'], outfit: 'tee', bottoms: 'pants', accent: '#ffd23f', parts: [] } }),
+    mkc('c', 'Tall Tom', { size: 'giant', design: { height: 3.1, outfit: 'tee', bottoms: 'pants', accent: '#ffd23f', parts: [] } }),
+    mkc('d', 'Odd', { size: 'gigantic' }),
+  ];
+  const mk = (text, chars, extra) => Object.assign(JSON.parse(JSON.stringify(tpl)), { text, chars, hud: null, sfx: 'none', props: [], graphics: [], crowd: false }, extra);
+  s.scenes = [
+    mk('A small kid stood in front of a huge monster.', [{ id: 'a', emote: 'idle', face: 'shock', pos: 'left', move: 'none' }, { id: 'b', emote: 'idle', face: 'angry', pos: 'right', move: 'none' }], { setting: 'park', shot: 'wide', camera: 'static' }),
+    mk('The monster leaned down for a close look.', [{ id: 'b', emote: 'talk', face: 'smirk', pos: 'center', move: 'none' }], { setting: 'park', shot: 'closeup', camera: 'push' }),
+    mk('Then a giant walked in.', [{ id: 'c', emote: 'wave', face: 'laugh', pos: 'center', move: 'none' }, { id: 'a', emote: 'idle', face: 'wow', pos: 'left', move: 'none' }], { setting: 'park', shot: 'wide', camera: 'pull' }),
+  ];
+  return s;
+})();
+
 const server = http.createServer((req, res) => {
   let data = '';
   req.on('data', c => (data += c));
@@ -137,7 +200,8 @@ const server = http.createServer((req, res) => {
         if (pics.length) s.note = `I looked at ${pics.length} reference picture${pics.length > 1 ? 's' : ''}.`;
         return json(200, reply(s));
       }
-      const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /choose your power/i.test(usr) ? CREATIVE : /bend(s|ing)? reality/i.test(usr) ? REALITY : /explain/i.test(usr) ? EXPLAINER : STORY));
+      const s = JSON.parse(JSON.stringify(/fell into a black hole/i.test(usr) ? COSMIC : /choose your power/i.test(usr) ? CREATIVE : /superhero showdown/i.test(usr) ? SHOWDOWN : /argue about/i.test(usr) ? DIALOGUE : /kid versus a monster/i.test(usr) ? SIZES : /bend(s|ing)? reality/i.test(usr) ? REALITY : /explain/i.test(usr) ? EXPLAINER : STORY));
+      if (/no narrator/i.test(usr)) s.narrator = false;
       if (/2D stick-figure/.test(usr)) s.title += ' (2D)';
       if (pics.length) s.note = `I looked at ${pics.length} reference picture${pics.length > 1 ? 's' : ''}.`;
       return json(200, reply(s));
@@ -148,6 +212,8 @@ const server = http.createServer((req, res) => {
     { const fm2 = /^\/__fail\?code=(\d+)$/.exec(req.url); if (fm2) { failCode = Number(fm2[1]); return json(200, { failCode }); } }
     { const tr = /^\/__tts_rate\?n=(\d+)&delay=(\d+)$/.exec(req.url); if (tr) { ttsRate = { n: Number(tr[1]), delay: Number(tr[2]) }; ttsCalls = 0; return json(200, ttsRate); } }
     if (req.url === '/__tts_calls') return json(200, { calls: ttsCalls });
+    if (req.url === '/__tts_log') return json(200, { log: ttsLog.slice() });
+    if (req.url === '/__tts_log_reset') { ttsLog.length = 0; return json(200, {}); }
     { const rp = /^\/__reject_params\?list=([\w,]*)$/.exec(req.url); if (rp) { rejectParams = rp[1].split(',').filter(Boolean); rejectedCount = 0; return json(200, { rejectParams }); } }
     if (req.url === '/__last_body') return json(200, { keys: lastBodyKeys, rejected: rejectedCount });
     if (req.url === '/__last_prompt') return json(200, { prompt: lastPrompt, revise: lastRevise, user: lastUser, images: lastImages });
@@ -164,6 +230,7 @@ const server = http.createServer((req, res) => {
     }
     if (/:generateContent$/.test(req.url)) {
       ttsCalls++;
+      try { const tb = JSON.parse(data); ttsLog.push({ voice: tb.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, text: tb.contents[0].parts[0].text }); } catch { /* not a voice request */ }
       if (ttsRate.n > 0) { ttsRate.n--; return json(429, { error: { code: 429, message: 'Quota exceeded', status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: ttsRate.delay + 's' }] } }); }
       if (failCode) return json(failCode, { error: { message: 'mock failure' } });
       if (req.headers['x-goog-api-key'] !== (process.env.MOCK_KEY || 'test-key')) return json(401, { error: 'bad key' });

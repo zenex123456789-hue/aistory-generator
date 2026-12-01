@@ -20,10 +20,10 @@ export function timeWords(text, total, lead = 0.08, tail = 0.3) {
 }
 
 /** Seconds a narration line needs at normal speaking speed. */
-export function estimateDuration(text, rate = 1) {
+export function estimateDuration(text, rate = 1, min = 2.2, pad = 0.55) {
   const n = String(text || '').trim().split(/\s+/).filter(Boolean).length;
   const punct = (String(text).match(/[,;:.!?…]/g) || []).length;
-  return Math.max(2.2, (n / 2.7 + punct * 0.12) / Math.max(0.5, rate) + 0.55);
+  return Math.max(min, (n / 2.7 + punct * 0.12) / Math.max(0.5, rate) + pad);
 }
 
 function groupPhrases(words) {
@@ -47,11 +47,24 @@ function strokeText(ctx, text, x, y, size, fill, strokeW) {
   ctx.fillStyle = fill; ctx.fillText(text, x, y);
 }
 
-export function drawCaptions(ctx, W, H, words, t, opts) {
+/** A small name tag over the captions while a character (not the narrator) speaks. */
+function drawSpeaker(ctx, W, sp, cx, y) {
+  const size = W * 0.034;
+  ctx.save(); ctx.font = `${size}px ${CAPTION_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const name = String(sp.name || '').toUpperCase(), w = ctx.measureText(name).width + size * 1.1, h = size * 1.55;
+  ctx.fillStyle = sp.color || '#ffd23f'; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = size * 0.16; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - w / 2, y - h / 2, w, h, h * 0.5) : ctx.rect(cx - w / 2, y - h / 2, w, h); ctx.stroke(); ctx.fill();
+  ctx.fillStyle = sp.ink || '#000'; ctx.fillText(name, cx, y + size * 0.04);
+  ctx.restore();
+}
+
+export function drawCaptions(ctx, W, H, allWords, t, opts) {
   const mode = opts.captionStyle || 'word';
-  if (mode === 'off' || !words.length) return;
-  let idx = words.findIndex(w => t >= w.start && t < w.end);
-  if (idx < 0) idx = t < words[0].start ? 0 : words.length - 1;
+  if (mode === 'off' || !allWords.length) return;
+  let at = allWords.findIndex(w => t >= w.start && t < w.end);
+  if (at < 0) { at = t < allWords[0].start ? 0 : allWords.reduce((k, w, i) => (w.start <= t ? i : k), 0); }   // between two spoken lines: the last word stays a moment
+  // a scene with several spoken lines (narration, then each character): show only the line being said
+  const seg = allWords[at].seg, words = seg === undefined ? allWords : allWords.filter((w) => w.seg === seg), idx = words.indexOf(allWords[at]), sp = allWords[at].sp || null;
   const accent = opts.accent || '#ffd23f';
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (mode === 'cinema') {
@@ -64,6 +77,7 @@ export function drawCaptions(ctx, W, H, words, t, opts) {
     const a = clamp((t - words[0].start) / 0.45, 0, 1), lh = size * 1.32, y0 = H * 0.665 - ((rows.length - 1) * lh) / 2;
     ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = size * 0.35;
     rows.forEach((r, i) => ctx.fillText(r, W / 2, y0 + i * lh));
+    if (sp) { ctx.shadowBlur = 0; drawSpeaker(ctx, W, sp, W / 2, y0 - lh * 1.15); }
   } else if (mode === 'word') {
     const w = words[idx];
     const age = clamp((t - w.start) / 0.12, 0, 1);
@@ -72,6 +86,7 @@ export function drawCaptions(ctx, W, H, words, t, opts) {
     const maxW = W * 0.9; const mw = ctx.measureText(w.w).width;
     if (mw > maxW) { size *= maxW / mw; ctx.font = `${size}px ${CAPTION_FONT}`; }
     const pop = 1 + 0.16 * (1 - age) * (1 - age);
+    if (sp) drawSpeaker(ctx, W, sp, W / 2, H * 0.64 - Math.min(size, W * 0.135) * 0.92);
     ctx.translate(W / 2, H * 0.64); ctx.scale(pop, pop);
     strokeText(ctx, w.w, 0, 0, size, w.em !== undefined ? EM_COLORS[w.em] : isAccent(w.w, idx) ? accent : '#fff', size * 0.2);
   } else {
@@ -84,6 +99,7 @@ export function drawCaptions(ctx, W, H, words, t, opts) {
     let lines = [g];
     if (measure(g) > W * 0.9) { const h = Math.ceil(g.length / 2); lines = [g.slice(0, h), g.slice(h)]; }
     const lh = size * 1.25, y0 = H * (opts.bannerOn ? BANNER_BOTTOM + 0.1 : 0.13);
+    if (sp) drawSpeaker(ctx, W, sp, W / 2, y0 + lines.length * lh - lh * 0.1);
     lines.forEach((ids, li) => {
       let x = W / 2 - measure(ids) / 2; const y = y0 + li * lh;
       ctx.textAlign = 'left';

@@ -1,6 +1,7 @@
 // Low-poly 3D environments. Camera looks down -Z; characters stand near the origin.
 import { Stack } from './gl3d.js';
 import { drawExtra } from './chars3d.js';
+import { punch, INK } from './bodies3d.js';
 import { drawCosmicTexture } from './cosmic.js';
 import { paintFloorTexture } from './floors.js';
 
@@ -340,7 +341,36 @@ function drawItem(g, it, t) {
   const drift = it.drift ? (((t * it.drift + 200) % 400) - 200) * 0.2 : 0;
   S.translate(it.x + drift, it.y, it.z); S.rotY(it.ry || 0); S.rotX(it.rx || 0); S.rotZ(it.rz || 0);
   g.mode.shadow = !!it.shadow;
+  if (it.pk && g.body && g.body.kind !== 'blocky') {            // a background person: made of round parts when the cast is round / sticks
+    const r = npcPart(g.body, it);
+    if (!r) return;
+    if (r.dy) S.translate(0, r.dy, 0);
+    g.prim(r.k, S.m, r.sx, r.sy, r.sz, r.c || it.c, { em: it.em, alpha: it.alpha, ...r.o });
+    return;
+  }
   g.prim(it.k, S.m, it.sx, it.sy, it.sz, it.c, { em: it.em, alpha: it.alpha });
+}
+
+/** one part (it.pk: leg arm torso head hair blob) of a background person drawn for the round or the stick body */
+function npcPart(body, it) {
+  const sk = body.skin | 0;
+  if (body.kind === 'smooth') {
+    const o = { gloss: sk === 0 ? 0.3 : 0, outline: sk === 2 ? { c: INK, w: 0.012 } : undefined };
+    switch (it.pk) {
+      case 'leg': case 'arm': return { k: 'scyl', sx: it.sx, sy: it.sy, sz: it.sz, o };
+      case 'torso': return { k: 'ssph', sx: it.sx * 1.05, sy: it.sy * 1.08, sz: it.sz * 1.1, o };
+      case 'head': return { k: 'ssph', sx: it.sx * 1.15, sy: it.sy * 1.1, sz: it.sz * 1.12, o };
+      case 'hair': return { k: 'ssph', sx: it.sx * 1.04, sy: it.sy * 2.6, sz: it.sz * 1.04, dy: -0.07, o };
+      default: return { k: 'ssph', sx: it.sx, sy: it.sy, sz: it.sz, o };
+    }
+  }
+  const col = sk === 0 ? INK : sk === 1 ? punch(it.c, 1.5, 70) : punch(it.c, 1.15, 0), T = [0.05, 0.04, 0.07][sk], em = sk === 1 ? 1 : 0;
+  switch (it.pk) {
+    case 'leg': case 'arm': case 'torso': return { k: 'scyl', sx: T, sy: it.sy, sz: T, c: col, o: { em } };
+    case 'head': return { k: 'ssph', sx: it.sx * 1.05, sy: it.sy * 1.05, sz: it.sz * 1.05, c: sk === 0 ? '#fbfaf4' : sk === 1 ? '#0b0b1c' : col, o: { outline: sk === 0 ? { c: INK, w: 0.02 } : sk === 1 ? { c: col, w: 0.018 } : undefined } };
+    case 'hair': return null;
+    default: return { k: 'ssph', sx: it.sx > 0.4 ? it.sx : T * 1.3, sy: it.sy > 0.4 ? it.sy : T * 1.3, sz: it.sz > 0.4 ? it.sz : T * 1.3, c: col, o: { em } };
+  }
 }
 
 export function drawSet(g, set, t) {

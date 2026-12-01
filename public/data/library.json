@@ -108,7 +108,31 @@
     "point",
     "dribble",
     "think",
-    "fall"
+    "fall",
+    "flinch",
+    "cover",
+    "shrug",
+    "facepalm",
+    "panic",
+    "clap",
+    "cower",
+    "brace",
+    "punch",
+    "jump",
+    "lookup",
+    "fly",
+    "hover",
+    "strike",
+    "kick",
+    "slam",
+    "block",
+    "dodge",
+    "hit",
+    "lie",
+    "getup",
+    "leap",
+    "crouch",
+    "charge"
   ],
   "faces": [
     "smile",
@@ -116,7 +140,22 @@
     "shock",
     "sad",
     "angry",
-    "laugh"
+    "laugh",
+    "worried",
+    "smirk",
+    "sleepy",
+    "strained",
+    "scared",
+    "determined",
+    "wow",
+    "cry"
+  ],
+  "insides": [
+    "lungs",
+    "heart",
+    "brain",
+    "skeleton",
+    "stomach"
   ],
   "shots": [
     "wide",
@@ -138,6 +177,12 @@
     "center",
     "left",
     "right",
+    "far-left",
+    "far-right",
+    "front",
+    "back",
+    "front-left",
+    "front-right",
     "back-left",
     "back-right"
   ],
@@ -1447,6 +1492,165 @@
       "name": "Magnetism",
       "note": "a red and a blue pole in the hands, metal scraps and field lines swirling between them",
       "fx": "magnetic-field"
+    }
+  ],
+  "castVoices": [
+    {
+      "id": "deep-man",
+      "label": "Deep man",
+      "ai": "Charon",
+      "eleven": "nPczCjzI2devNBz1zQrb",
+      "pitch": 0.72
+    },
+    {
+      "id": "bright-woman",
+      "label": "Bright woman",
+      "ai": "Zephyr",
+      "eleven": "cgSgspJ2msm6clMCkdW9",
+      "pitch": 1.2
+    },
+    {
+      "id": "firm-man",
+      "label": "Firm man",
+      "ai": "Orus",
+      "eleven": "pNInz6obpgDQGcFmaJgB",
+      "pitch": 0.88
+    },
+    {
+      "id": "breezy-woman",
+      "label": "Breezy woman",
+      "ai": "Aoede",
+      "eleven": "FGY2WhTYpPnrIDTdsKH5",
+      "pitch": 1.1
+    },
+    {
+      "id": "fierce-man",
+      "label": "Fierce man",
+      "ai": "Fenrir",
+      "eleven": "SOYHLrjzK2X1ezoPC6cr",
+      "pitch": 0.95
+    },
+    {
+      "id": "young-girl",
+      "label": "Young girl",
+      "ai": "Leda",
+      "eleven": "cgSgspJ2msm6clMCkdW9",
+      "pitch": 1.45
+    },
+    {
+      "id": "calm-woman",
+      "label": "Calm woman",
+      "ai": "Kore",
+      "eleven": "FGY2WhTYpPnrIDTdsKH5",
+      "pitch": 1
+    },
+    {
+      "id": "upbeat-guy",
+      "label": "Upbeat guy",
+      "ai": "Puck",
+      "eleven": "TX3LPaxmHKxFdv7VOQHJ",
+      "pitch": 1.05
+    }
+  ],
+  "sizes": [
+    {
+      "id": "baby",
+      "label": "Baby",
+      "hint": "knee-high with a huge head and tiny limbs"
+    },
+    {
+      "id": "toddler",
+      "label": "Toddler",
+      "hint": "about waist-high, round and chubby"
+    },
+    {
+      "id": "kid",
+      "label": "Kid",
+      "hint": "a child of 6-10: big head and eyes, short legs"
+    },
+    {
+      "id": "teen",
+      "label": "Teen",
+      "hint": "a bit shorter than an adult, slim, slightly big head"
+    },
+    {
+      "id": "adult",
+      "label": "Adult",
+      "hint": "the normal size"
+    },
+    {
+      "id": "tall",
+      "label": "Tall adult",
+      "hint": "tall and lean with long legs"
+    },
+    {
+      "id": "brute",
+      "label": "Brute",
+      "hint": "a huge strong person: very wide, long arms, small head"
+    },
+    {
+      "id": "giant",
+      "label": "Giant",
+      "hint": "two and a half times a person"
+    },
+    {
+      "id": "titan",
+      "label": "Titan",
+      "hint": "building-sized, four times a person"
+    },
+    {
+      "id": "tiny",
+      "label": "Tiny",
+      "hint": "a fairy or bug: a third of a person"
+    },
+    {
+      "id": "goblin",
+      "label": "Goblin",
+      "hint": "small, big-headed and long-armed, with pointy ears"
+    },
+    {
+      "id": "troll",
+      "label": "Troll",
+      "hint": "a big, wide, long-armed brute with tusks"
+    },
+    {
+      "id": "monster",
+      "label": "Monster",
+      "hint": "a big beast with horns and fangs"
+    }
+  ],
+  "features": [
+    {
+      "id": "horns",
+      "label": "Horns"
+    },
+    {
+      "id": "fangs",
+      "label": "Fangs"
+    },
+    {
+      "id": "tusks",
+      "label": "Tusks"
+    },
+    {
+      "id": "pointy-ears",
+      "label": "Pointy ears"
+    },
+    {
+      "id": "tail",
+      "label": "Tail"
+    },
+    {
+      "id": "wings",
+      "label": "Wings"
+    },
+    {
+      "id": "spikes",
+      "label": "Back spikes"
+    },
+    {
+      "id": "antenna",
+      "label": "Antenna"
     }
   ]
 }

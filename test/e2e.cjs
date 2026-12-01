@@ -28,7 +28,8 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
 
   // thumbnails
   const thumbs = await pg.$$eval('#styleGrid canvas', (cs) => cs.map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 40) s += d[i] + d[i + 1] + d[i + 2]; return s > 0; }));
-  note(thumbs.length === 8 && thumbs.every(Boolean), `8 style thumbnails drawn (${thumbs.filter(Boolean).length}/8)`);
+  note(thumbs.length === 3 && thumbs.every(Boolean), `3 look thumbnails drawn (${thumbs.filter(Boolean).length}/3)`);
+  note((await pg.$eval('#dimSeg [aria-pressed="true"]', (b) => b.dataset.v)) === '3d' && (await pg.$eval('#bodySeg [aria-pressed="true"]', (b) => b.dataset.v)) === 'auto' && (await pg.$eval('#lightSeg [aria-pressed="true"]', (b) => b.dataset.v)) === 'auto', 'the picker starts on 3D · Auto characters · AI lighting');
 
   // theme
   const t0 = await pg.getAttribute('html', 'data-theme');
@@ -112,19 +113,33 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
   // styles: every one must render a non-blank frame
   await pg.click('#nav button[data-view="preview"]');
   await pg.click('#nav button[data-view="create"]');
-  for (const id of ['3d-day', '3d-sunset', '3d-night', '3d-auto', '2d-day', '2d-sunset', '2d-night', '2d-auto']) {
-    await pg.click(`#styleGrid [data-id="${id}"]`);
-    await pg.waitForTimeout(250);
-    const ok = await pg.evaluate(() => { const c = document.getElementById('screen'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const seen = new Set(); for (let i = 0; i < d.length; i += 4000) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); return seen.size; });
-    note(ok > 6, `style ${id} renders (${ok} colour buckets)`);
+  const frameColours = () => pg.evaluate(() => { const c = document.getElementById('screen'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const seen = new Set(); for (let i = 0; i < d.length; i += 4000) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); return seen.size; });
+  for (const dim of ['3d', '2d']) {
+    await pg.click(`#dimSeg [data-v="${dim}"]`);
+    for (const body of ['normal', 'blocky', 'stick']) {
+      await pg.click(`#bodySeg [data-v="${body}"]`);
+      note((await pg.$$eval('#styleGrid .style-card', (c) => c.length)) === 3, `${dim} ${body}: three looks to pick from`);
+      for (const skin of [0, 1, 2]) {
+        await pg.click(`#styleGrid [data-i="${skin}"]`);
+        await pg.waitForTimeout(200);
+        const ok = await frameColours();
+        note(ok > 6, `${dim} ${body} look ${skin} renders (${ok} colour buckets)`);
+      }
+    }
   }
-  await pg.click('#styleGrid [data-id="3d-sunset"]');
+  for (const light of ['day', 'sunset', 'night', 'auto']) {
+    await pg.click(`#lightSeg [data-v="${light}"]`);
+    await pg.waitForTimeout(200);
+    const ok = await frameColours();
+    note(ok > 6, `lighting ${light} renders (${ok} colour buckets)`);
+  }
+  await pg.click('#bodySeg [data-v="auto"]'); await pg.click('#dimSeg [data-v="3d"]'); await pg.click('#styleGrid [data-i="0"]'); await pg.click('#lightSeg [data-v="sunset"]');
   await pg.click('#nav button[data-view="preview"]');
   await pg.evaluate(() => document.getElementById('scrub').scrollIntoView());
   await pg.waitForTimeout(300);
   await pg.screenshot({ path: path.join(out, '05-3d-sunset.png') });
   await pg.click('#nav button[data-view="create"]');
-  await pg.click('#styleGrid [data-id="2d-day"]');
+  await pg.click('#dimSeg [data-v="2d"]'); await pg.click('#lightSeg [data-v="day"]');
   await pg.click('#nav button[data-view="preview"]');
   await pg.waitForTimeout(300);
   await pg.screenshot({ path: path.join(out, '06-2d.png') });
@@ -302,6 +317,56 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     note(await pg.evaluate(() => document.getElementById('idea').maxLength >= 4000 && document.getElementById('chatInput').maxLength >= 1500), 'the idea box and the change box accept long messages');
   }
 
+  // Character types: the prompt decides (roblox / blocky / minecraft -> blocky, stickman -> stick, nothing -> normal); the picker can force one
+  {
+    const MOCKC = 'http://localhost:4010';
+    const projBody = async () => { await pg.waitForTimeout(500); return pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1') || 'null')?.body); };
+    const make = async (idea) => {
+      await pg.click('#nav button[data-view="create"]');
+      await pg.fill('#idea', idea);
+      await pg.click('#generateBtn');
+      await pg.waitForFunction((t) => document.getElementById('layout').dataset.view === 'preview', null, { timeout: 30000 }).catch(() => {});
+      return (await (await fetch(MOCKC + '/__last_prompt')).json()).user;
+    };
+    await pg.click('#nav button[data-view="create"]'); await pg.click('#bodySeg [data-v="auto"]'); await pg.click('#dimSeg [data-v="3d"]'); await pg.click('#lightSeg [data-v="auto"]'); await pg.click('#styleGrid [data-i="0"]');
+    for (const [idea, want, re] of [
+      ['A roblox obby race between two friends', 'blocky', /ROBLOX \/ MINECRAFT-STYLE/],
+      ['Two friends in a minecrafty cave with a creeper', 'blocky', /ROBLOX \/ MINECRAFT-STYLE/],
+      ['A stickman fights a giant spider', 'stick', /STICKMAN animation/],
+      ['A baker who finds a map inside a loaf of bread', 'normal', /3D animation with smooth, rounded/],
+      ['A story that is not blocky at all, just normal people', 'normal', /3D animation with smooth, rounded/],
+    ]) {
+      await pg.click('#nav button[data-view="create"]'); await pg.fill('#idea', idea); await pg.waitForTimeout(450);
+      const hint = await pg.$eval('#bodyHint', (e) => e.textContent);
+      note(new RegExp('Right now: ' + { blocky: 'Blocky', stick: 'Stickman', normal: 'Normal' }[want]).test(hint), `typing "${idea.slice(0, 28)}…" makes the picker show ${want} people`);
+      const user = await make(idea);
+      note(re.test(user) && (await projBody()) === want, `3D "${idea.slice(0, 28)}…" is a ${want} video and the AI is told so`);
+    }
+    // a chat request changes the type and the picker follows it; Undo brings the old one back
+    await pg.click('#nav button[data-view="create"]'); await pg.click('#bodySeg [data-v="blocky"]');
+    await pg.click('#nav button[data-view="preview"]'); await pg.fill('#chatInput', 'make it a stickman animation'); await pg.click('#chatSend');
+    await pg.waitForFunction(() => !document.getElementById('chatSend').disabled && /stickman/.test(document.getElementById('chatLog').textContent), null, { timeout: 30000 }).catch(() => {});
+    const rv = await (await fetch(MOCKC + '/__last_prompt')).json();
+    note(/STICKMAN animation/.test(rv.prompt) && (await projBody()) === 'stick', 'chat "make it a stickman": the AI is told, the video becomes a stickman video');
+    await pg.click('#nav button[data-view="create"]');
+    note((await pg.$eval('#bodySeg [aria-pressed="true"]', (b) => b.dataset.v)) === 'auto', 'a chat request for a body type puts Characters back on Auto so it applies');
+    await pg.click('#nav button[data-view="preview"]'); await pg.click('#chatUndo'); await pg.waitForTimeout(400);
+    note((await projBody()) === 'normal', 'Undo brings the earlier character type back');
+    // forced pick wins over the prompt; 2D + normal + Cartoon look tells the AI "cartoon"
+    await pg.click('#nav button[data-view="create"]'); await pg.click('#bodySeg [data-v="blocky"]');
+    note(/ROBLOX \/ MINECRAFT-STYLE/.test(await make('A baker who finds a map inside a loaf of bread')) && (await projBody()) === 'blocky', 'Characters set to Blocky: a plain idea still gets blocky people');
+    await pg.click('#nav button[data-view="create"]'); await pg.click('#bodySeg [data-v="auto"]'); await pg.click('#dimSeg [data-v="2d"]'); await pg.click('#styleGrid [data-i="1"]');
+    note(/CARTOON animation/.test(await make('A baker who finds a map inside a loaf of bread')), '2D · Cartoon look tells the AI to write for a cartoon');
+    await pg.click('#nav button[data-view="create"]'); await pg.click('#styleGrid [data-i="0"]');
+    note(/flat 2D animation/.test(await make('A baker who finds a map inside a loaf of bread')), '2D · Classic look tells the AI to write for flat 2D');
+    // old saved settings (one "design" id) still open on the matching choices
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('ass.settings.v1')); for (const k of ['dim', 'body', 'skin', 'light']) delete s[k]; s.styleId = 'toon-night'; localStorage.setItem('ass.settings.v1', JSON.stringify(s)); });
+    await pg.reload({ waitUntil: 'load' }); await pg.waitForSelector('html[data-ready="1"]', { timeout: 15000 });
+    const picked = await pg.evaluate(() => ['dimSeg', 'bodySeg', 'lightSeg'].map((id) => document.querySelector(`#${id} [aria-pressed="true"]`).dataset.v).concat(document.querySelector('#styleGrid [aria-pressed="true"]').dataset.i).join(','));
+    note(picked === '2d,auto,night,1', `an old "Cartoon Night" setting becomes 2D · Auto · Night · look 2 (${picked})`);
+    await pg.click('#dimSeg [data-v="3d"]'); await pg.click('#styleGrid [data-i="0"]'); await pg.click('#lightSeg [data-v="auto"]');
+  }
+
   // Space & cosmic effects: black hole, planet, nebula, open space, vortex/fade fx, readout HUD, cinematic subtitles
   {
     await pg.click('#nav button[data-view="create"]');
@@ -327,7 +392,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     }, v);
     for (const mode of ['3d', '2d']) {
       await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(150);
-      await pg.evaluate((mode) => { const bs = [...document.querySelectorAll('#styleGrid button')]; const b = bs.find((x) => (mode === '3d' ? /3D/i.test(x.textContent) : !/3D/i.test(x.textContent))); b && b.click(); }, mode);
+      await pg.click(`#dimSeg [data-v="${mode}"]`);
       await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(400);
       const a = await px(30), v = await px(690), f = await px(990);
       note(a.hot > 150, `${mode}: the black hole's glowing ring is drawn (${a.hot} hot pixels)`);
@@ -408,7 +473,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     const F1 = [0.03, 0.07, 0.11, 0.15, 0.19], F3 = [0.52, 0.57, 0.62, 0.67, 0.72];   // somewhere inside scene 1 / scene 3 (the scenes are about a quarter each)
     for (const mode of ['3d', '2d']) {
       await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(150);
-      await pg.evaluate((mode) => { const bs = [...document.querySelectorAll('#styleGrid button')]; const b = bs.find((x) => (mode === '3d' ? /3D/i.test(x.textContent) : !/3D/i.test(x.textContent))); b && b.click(); }, mode);
+      await pg.click(`#dimSeg [data-v="${mode}"]`);
       await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(400);
       const withFx = await sweep(F1);
       await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(150);
@@ -484,7 +549,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     const sweep = async (fracs) => { const o = []; for (const f of fracs) o.push(await sig(f)); return o; };
     const maxDist = (A, B) => Math.max(...A.map((a, i) => dist(a, B[i])));
     const FS1 = [0.1, 0.14, 0.18, 0.22], FS2 = [0.38, 0.44, 0.5, 0.56], FS3 = [0.68, 0.72, 0.76, 0.8];
-    const toMode = async (mode) => { await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(150); await pg.evaluate((mode) => { const bs = [...document.querySelectorAll('#styleGrid button')]; const b = bs.find((x) => (mode === '3d' ? /3D/i.test(x.textContent) : !/3D/i.test(x.textContent))); b && b.click(); }, mode); await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(400); };
+    const toMode = async (mode) => { await pg.click('#nav button[data-view="create"]'); await pg.waitForTimeout(150); await pg.click(`#dimSeg [data-v="${mode}"]`); await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(400); };
 
     await toMode('3d');
     // banner: draws on every scene, the field shows it, clearing the field removes it
@@ -696,12 +761,12 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     note(scenesN === 4, `explainer has 4 scenes (${scenesN})`);
     // the scene with no characters and a STEP counter renders in 3D and in 2D without errors
     for (const style of ['3d-auto', '2d-auto']) {
-      await pg.evaluate((id) => document.querySelector(`#styleGrid [data-id="${id}"]`).click(), style);
+      await pg.evaluate((d) => document.querySelector(`#dimSeg [data-v="${d}"]`).click(), style.slice(0, 2));
       await pg.waitForTimeout(500);
       const buckets = await pg.evaluate(() => { const c = document.getElementById('screen'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const set = new Set(); for (let i = 0; i < d.length; i += 4 * 97) set.add((d[i] >> 5) + ',' + (d[i + 1] >> 5) + ',' + (d[i + 2] >> 5)); return set.size; });
       note(buckets > 12, `a scene with no characters renders in ${style} (${buckets} colour buckets)`);
     }
-    await pg.evaluate(() => document.querySelector('#styleGrid [data-id="3d-auto"]').click());
+    await pg.evaluate(() => document.querySelector('#dimSeg [data-v="3d"]').click());
     note(await pg.evaluate(() => document.querySelectorAll('#chatChips .chip').length >= 4 && document.getElementById('chatUndo').disabled), 'quick-change chips are offered and Undo starts disabled');
     // ask for a change in the chat
     await pg.fill('#chatInput', 'make the robot angrier');
@@ -741,6 +806,211 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
     finally { try { fs.unlinkSync(f); } catch { /* already gone */ } }
   }
 
+  // Moving action: a fight written as ONE scene with beats (acts + hold) plays out on screen, is taught to the AI and is editable
+  {
+    await pg.click('#nav button[data-view="create"]');
+    await pg.fill('#idea', 'Superhero showdown: a hero fights a rival in the street');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => document.querySelector('#layout').dataset.view === 'preview' && /Superhero Showdown/i.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a fight video generates'), () => note(false, 'fight video did not generate'));
+    await pg.waitForTimeout(500);
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/MOVING ACTION/.test(pr.prompt) && /"acts" is a timeline of up to 14 beats/.test(pr.prompt) && /"hold" = the minimum length/.test(pr.prompt) && /strike \(a punch\), kick, slam/.test(pr.prompt) && /The engine does the physics/.test(pr.prompt), 'the AI is taught to choreograph fights, flights and chases as one scene');
+    note(/emote: [^\n]*\bfly\b[^\n]*\bstrike\b/.test(pr.prompt) && /pos: [^\n]*far-left/.test(pr.prompt), 'the new poses and places are in the allowed lists');
+    const proj = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    const fight = proj.scenes[1], A = fight.chars[0], B = fight.chars[1];
+    note(fight.hold === 10 && Array.isArray(A.acts) && Array.isArray(B.acts), 'the fight scene keeps its hold and both characters\' beats');
+    note(A.acts.length === 6 && A.acts.every((x) => typeof x.at === 'number' && x.at >= 0 && x.at <= 1), `junk beats were dropped (${A.acts.length} kept of 9), the good ones stay in time order`);
+    note(A.acts.some((x) => x.do === 'strike' && x.hit === 'c' && x.force === 'heavy') && A.acts.some((x) => x.do === 'fly' && x.alt === 4 && x.to[0] === 2), 'hit, force, flight height and target are kept');
+    note(!proj.scenes[0].hold && !proj.scenes[2].hold && !proj.scenes[0].chars[0].acts, 'scenes without action stay plain');
+    note(Object.keys(proj.moves || {}).join() === 'backflip,spin-kick' && proj.moves.backflip.keys.length === 4 && proj.moves.backflip.pivot === 0.5 && !proj.moves.walk, `the AI's own moves are kept and cleaned (${Object.keys(proj.moves || {})}); a built-in name and junk are dropped`);
+    note(B.acts[B.acts.length - 1].do === 'backflip', 'a beat can use the AI\'s own move');
+    note(/YOUR OWN MOVES/.test(pr.prompt) && /"pitch" flip: -6\.28 = a full backflip/.test(pr.prompt) && /"pivot": 0 turns the body about the feet/.test(pr.prompt) && /"moves": \{\}/.test(pr.prompt), 'the AI is taught how to write its own moves');
+    // it lasts as long as the hold says and the picture moves through it
+    await pg.evaluate(() => { document.getElementById('scrub').scrollIntoView(); });
+    const info = await pg.evaluate(() => { const sc = document.getElementById('scrub'); return { max: Number(sc.max) }; });
+    const sig = (frac) => pg.evaluate(async (frac) => {
+      const sc = document.getElementById('scrub'); sc.value = Math.round(frac * Number(sc.max)); sc.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 450));
+      const cv = document.getElementById('screen'), c = cv.getContext('2d'), W = cv.width, H = cv.height, d = c.getImageData(0, 0, W, H).data, out = [];
+      for (let y = 8; y < H; y += 16) for (let x = 8; x < W; x += 16) { const i = (y * W + x) * 4; out.push(d[i], d[i + 1], d[i + 2]); }
+      return out;
+    }, frac);
+    const dist = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(250);
+    const durs = await pg.evaluate(() => [...document.querySelectorAll('.scene [data-dur]')].map((e) => parseFloat(e.textContent.replace(/[^0-9.]/g, ''))));
+    note(durs.length === 3 && Math.abs(durs[1] - 10) < 0.06 && durs[0] < 6, `the fight scene lasts its 10 s hold while the plain scenes stay short (${durs.join(' / ')} s)`);
+    await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(250);
+    const sceneFrac = (k) => { const start = durs[0], total = durs.reduce((a, b) => a + b, 0); return (start + durs[1] * k) / total; };
+    const fr = []; for (const k of [0.1, 0.3, 0.45, 0.65, 0.8]) fr.push(await sig(sceneFrac(k)));
+    let moved = 0; for (let i = 1; i < fr.length; i++) if (dist(fr[i - 1], fr[i]) > 1.5) moved++;
+    note(info.max > 0 && moved >= 3, `the picture keeps changing through the fight scene (${moved}/4 steps changed)`);
+    await pg.evaluate(() => { const sc = document.getElementById('scrub'); sc.value = 0; sc.dispatchEvent(new Event('input', { bubbles: true })); });
+    // the scene editor shows it and can clear it
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(250);
+    const ed = await pg.evaluate(() => ({ chips: document.querySelectorAll('[data-act="clearacts"]').length, hold: !!document.querySelector('select[data-f="hold"]'), text: (document.querySelector('[data-act="clearacts"]') || {}).title || '' }));
+    note(ed.chips === 2 && ed.hold, 'the scene editor shows the moves and the action length for the fight scene');
+    const mc = await pg.evaluate(() => ({ shown: !document.getElementById('movesCard').hidden, chips: document.querySelectorAll('[data-movedel]').length, opt: [...document.querySelectorAll('select[data-cf="emote"]')].every((x) => [...x.options].some((o) => o.value === 'backflip')) }));
+    note(mc.shown && mc.chips === 2 && mc.opt, 'the editor lists the AI\'s custom moves and offers them in every Action menu');
+    await pg.evaluate(() => document.querySelector('[data-movedel="spin-kick"]').click()); await pg.waitForTimeout(250);
+    const pm = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    note(Object.keys(pm.moves || {}).join() === 'backflip' && pm.scenes[1].chars[1].acts.some((x) => x.do === 'backflip'), 'removing a custom move forgets only that one');
+    await pg.evaluate(() => document.querySelector('[data-movedel="backflip"]').click()); await pg.waitForTimeout(250);
+    const pm2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1'))), cardHidden = await pg.evaluate(() => document.getElementById('movesCard').hidden);
+    note(!pm2.moves && cardHidden && !pm2.scenes[1].chars[1].acts.some((x) => x.do === 'backflip') && pm2.scenes[1].hold === 10, 'removing the last one hides the card and takes it out of every beat (the scene keeps its other moves)');
+    await pg.evaluate(() => { const sel = document.querySelector('select[data-f="hold"]'); sel.value = '6'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    await pg.waitForTimeout(200);
+    const p2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    note(p2.scenes[1].hold === 6, 'changing the action length stores a number');
+    for (let k = 0; k < 2; k++) { await pg.evaluate(() => { const b = document.querySelector('[data-act="clearacts"]'); if (b) b.click(); }); await pg.waitForTimeout(200); }   // each click redraws the list, so one at a time
+    const p3 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    note(p3.scenes[1].chars.every((c) => !c.acts) && !p3.scenes[1].hold, 'clearing the moves goes back to simple actions and drops the hold');
+    await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(200);
+  }
+
+  // Dialogue: characters speak their own lines (own voices, name tags, talking mouths), and the narrator can be switched off
+  {
+    const proj0 = async () => pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    await pg.click('#nav button[data-view="create"]');
+    await pg.fill('#idea', 'Two friends argue about the last slice of pizza');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => document.querySelector('#layout').dataset.view === 'preview' && /The Last Slice/i.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a dialogue video generates'), () => note(false, 'dialogue video did not generate'));
+    await pg.waitForTimeout(500);
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/CHARACTER DIALOGUE/.test(pr.prompt) && /"lines": \[ \{ "who"/.test(pr.prompt) && /"narrator": true/.test(pr.prompt) && /use "narrator": false/.test(pr.prompt), 'the AI is taught about dialogue lines and switching the narrator off');
+    note(/voice \(on a cast member\): deep-man \| bright-woman \| firm-man/.test(pr.prompt) && /Match it to who they are/.test(pr.prompt), 'the AI is given the voice types to choose from');
+    note(!/write the words themselves as the scene text/.test(pr.prompt), 'the old "speech goes in the scene text" instruction is gone');
+    const p = await proj0(), voices = p.cast.map((c) => c.voice);
+    note(p.scenes[0].lines.map((l) => l.who + ':' + l.text).join('|') === 'a:That slice is mine!|b:No way, I called it first.|b:Fine. Rock, paper, scissors?', 'junk lines were dropped and the rest cleaned (Name: label, quotes, a name instead of an id): ' + p.scenes[0].lines.length + ' kept of 5');
+    note(p.scenes[1].lines.length === 2 && p.scenes[1].lines[1].who === 'c' && !p.scenes[2].lines && p.narrator === undefined, 'a character who is not in the scene can still speak; a scene without dialogue has no lines; the narrator is on');
+    note(voices[0] === 'deep-man' && new Set(voices).size === 3 && !voices.includes('robot-voice') && voices.every(Boolean), 'the AI\'s voice choice is kept, a made-up one is replaced, and nobody shares a voice (' + voices.join(', ') + ')');
+    // the editor
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(250);
+    const ed = await pg.evaluate(() => ({
+      rows: [...document.querySelectorAll('#sceneList .scene')].map((c) => c.querySelectorAll('.lrow').length).join(),
+      who: [...document.querySelectorAll('#sceneList .scene')[0].querySelectorAll('.lrow select')].map((x) => x.value).join(),
+      castVoice: [...document.querySelectorAll('#castList select[data-cf2="voice"]')].map((x) => x.value).join(),
+      chk: document.getElementById('narratorChk').checked, hint: document.getElementById('narratorHint').textContent,
+      label: document.querySelector('#sceneList .scene label.mini').textContent,
+    }));
+    note(ed.rows === '3,2,0' && ed.who === 'a,b,b', 'each scene shows its dialogue lines with who says them (' + ed.rows + ')');
+    note(ed.castVoice === voices.join() && /2 of 3 scenes have dialogue/.test(ed.hint) && ed.chk && /Narrator says/.test(ed.label), 'every character has a voice picker; the narrator switch is on and says how many scenes have dialogue');
+    // edit a line, add one, remove one
+    await pg.locator('#sceneList .scene').first().locator('.lrow input').first().fill('That slice is MINE, Mia!'); await pg.waitForTimeout(1800);
+    let q = await proj0(); note(q.scenes[0].lines[0].text === 'That slice is MINE, Mia!', 'editing a line changes the script');
+    await pg.evaluate(() => { const sel = document.querySelectorAll('#sceneList .scene')[0].querySelectorAll('.lrow select')[2]; sel.value = 'a'; sel.dispatchEvent(new Event('change', { bubbles: true })); }); await pg.waitForTimeout(300);
+    q = await proj0(); note(q.scenes[0].lines[2].who === 'a', 'changing who says a line is kept');
+    await pg.evaluate(() => document.querySelectorAll('#sceneList .scene')[2].querySelector('[data-act="addline"]').click()); await pg.waitForTimeout(300);
+    await pg.locator('#sceneList .scene').nth(2).locator('.lrow input').first().fill('Well, that was fun.'); await pg.waitForTimeout(1000);
+    q = await proj0(); note(q.scenes[2].lines && q.scenes[2].lines.length === 1 && q.scenes[2].lines[0].text === 'Well, that was fun.' && q.scenes[2].lines[0].who === 'a', 'a line can be added to a scene (said by the scene\'s first character)');
+    await pg.evaluate(() => document.querySelectorAll('#sceneList .scene')[2].querySelector('[data-act="addline"]').click()); await pg.waitForTimeout(300);
+    q = await proj0(); note(q.scenes[2].lines.length === 2 && q.scenes[2].lines[1].who !== q.scenes[2].lines[0].who, 'the next line goes to someone else (a conversation goes back and forth)');
+    await pg.evaluate(() => document.querySelectorAll('#sceneList .scene')[2].querySelector('[data-act="delline"]').click()); await pg.waitForTimeout(300);
+    await pg.evaluate(() => document.querySelectorAll('#sceneList .scene')[2].querySelector('[data-act="delline"]').click()); await pg.waitForTimeout(300);
+    q = await proj0(); note(!q.scenes[2].lines, 'removing every line leaves a plain scene');
+    // a character's voice
+    await pg.evaluate(() => { const sel = document.querySelectorAll('#castList select[data-cf2="voice"]')[1]; sel.value = 'fierce-man'; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }); await pg.waitForTimeout(300);
+    q = await proj0(); note(q.cast[1].voice === 'fierce-man', 'a character\'s voice can be changed');
+    // the narrator switch
+    const durs = () => pg.evaluate(() => [...document.querySelectorAll('.scene [data-dur]')].map((e) => parseFloat(e.textContent.replace(/[^0-9.]/g, ''))));
+    const d1 = await durs();
+    await pg.evaluate(() => { const c = document.getElementById('narratorChk'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); }); await pg.waitForTimeout(400);
+    const d2 = await durs(); q = await proj0();
+    const off = await pg.evaluate(() => ({ hint: document.getElementById('narratorHint').textContent, label: document.querySelector('#sceneList .scene label.mini').textContent, dim: document.querySelector('#sceneList .scene textarea').classList.contains('muted-text') }));
+    note(q.narrator === false && d2[0] < d1[0] && d2[1] < d1[1] && d2[2] === 2.5, `narrator off: scenes shorten and a scene with nobody speaking is a 2.5 s silent beat (${d1.map((x) => x.toFixed(1))} -> ${d2.map((x) => x.toFixed(1))})`);
+    note(/Only the characters speak/.test(off.hint) && /Scene note/.test(off.label) && off.dim, 'the editor says the narration is not spoken while the narrator is off');
+    // the switch is remembered, goes to the AI with the script, and survives its answer
+    await pg.reload({ waitUntil: 'load' }); await pg.waitForSelector('html[data-ready="1"]', { timeout: 20000 });
+    q = await proj0(); note(q.narrator === false && q.scenes[0].lines.length === 3, 'narrator off is remembered after a reload');
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(250); await pg.fill('#reviseInput', 'make it funnier'); await pg.click('#reviseBtn'); await pg.waitForTimeout(1800);
+    const rv = await (await fetch(MOCK + '/__last_prompt')).json(); q = await proj0();
+    note(/"narrator":false/.test(rv.user) && /"lines":\[\{"who":"a"/.test(rv.user) && /"voice":"deep-man"/.test(rv.user), 'a revision sends the dialogue, the voices and the narrator switch to the AI');
+    note(q.narrator === false && q.scenes[0].lines.length === 3 && q.cast[0].voice === 'deep-man' && /revised/.test(q.title), 'and a revised script keeps them');
+    // voices: one request per spoken line, each with that character's voice
+    await fetch(MOCK + '/__tts_rate?n=0&delay=1'); await fetch(MOCK + '/__tts_log_reset');
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(250);
+    await pg.evaluate(() => { const c = document.getElementById('narratorChk'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }); await pg.waitForTimeout(300);
+    await pg.click('#nav button[data-view="create"]');
+    await pg.selectOption('#voiceMode', 'ai'); await pg.evaluate(() => { const sel = document.getElementById('voiceId'); sel.value = 'Kore'; sel.dispatchEvent(new Event('change')); });
+    await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(200);
+    await pg.click('#playBtn');
+    await pg.waitForFunction(() => /Preparing the voices/.test(document.getElementById('stageMsg').textContent) || document.getElementById('playBtn').textContent.trim() === '⏸', null, { timeout: 15000 }).then(() => note(true, 'with dialogue the app says it is preparing "the voices"'), () => note(false, 'no "preparing the voices" message'));
+    await pg.waitForFunction(() => document.getElementById('playBtn').textContent.trim() === '⏸', null, { timeout: 60000 });
+    const log = (await (await fetch(MOCK + '/__tts_log')).json()).log; q = await proj0();
+    const lib2 = await pg.evaluate(async () => (await (await fetch('/data/library.json')).json()).castVoices), aiOf = (id) => (lib2.find((v) => v.id === id) || {}).ai;
+    const voiceFor = (text) => (log.find((l) => l.text === text) || {}).voice;
+    note(voiceFor(q.scenes[0].text) === 'Kore' && voiceFor('That slice is MINE, Mia!') === aiOf(q.cast[0].voice) && voiceFor('No way, I called it first.') === aiOf(q.cast[1].voice) && aiOf(q.cast[1].voice) !== aiOf(q.cast[0].voice), 'the narrator and each character are voiced by their own Gemini voice (Kore / ' + aiOf(q.cast[0].voice) + ' / ' + voiceFor('No way, I called it first.') + ')');
+    note(log.length === 8 && new Set(log.map((l) => l.text)).size === 8, 'one voice request for each spoken line, and no duplicates (' + log.length + ' requests)');
+    await pg.click('#playBtn'); await pg.waitForTimeout(300);
+    // back to a plain state for the tests that follow
+    await pg.click('#nav button[data-view="create"]'); await pg.selectOption('#voiceMode', 'none').catch(() => {});
+    await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(200);
+  }
+
+  // Sizes: kids, giants and monsters (body proportions and creature features), chosen by the AI or in the editor
+  {
+    const proj0 = async () => pg.evaluate(() => JSON.parse(localStorage.getItem('ass.project.v1')));
+    await pg.click('#nav button[data-view="create"]');
+    await pg.fill('#idea', 'A kid versus a monster in the park');
+    await pg.click('#generateBtn');
+    await pg.waitForFunction(() => document.querySelector('#layout').dataset.view === 'preview' && /Kid Versus Monster/i.test(document.getElementById('titleInput').value), null, { timeout: 30000 }).then(() => note(true, 'a sizes story generates'), () => note(false, 'the sizes story did not generate'));
+    await pg.waitForTimeout(500);
+    const pr = await (await fetch(MOCK + '/__last_prompt')).json();
+    note(/SIZE: give every character a "size"/.test(pr.prompt) && /baby \(/.test(pr.prompt) && /monster \(/.test(pr.prompt) && /titan \(/.test(pr.prompt), 'the AI is taught the sizes (baby ... titan, goblin, troll, monster)');
+    note(/"features" \(optional, on the design\)/.test(pr.prompt) && /horns \| fangs \| tusks \| pointy-ears \| tail \| wings \| spikes \| antenna/.test(pr.prompt), 'the AI is taught the creature features');
+    let p = await proj0();
+    note(p.cast.map((c) => c.size || '-').join() === 'kid,monster,giant,-', 'the AI sizes are kept; a made-up size ("gigantic") is dropped (' + p.cast.map((c) => c.size || '-').join() + ')');
+    note(p.cast[0].design.height === 0.68 && p.cast[0].design.headSize === 1.28 && p.cast[0].design.legs === 0.82, 'a kid has the kid proportions without the AI writing any numbers');
+    note(p.cast[1].design.height > 2 && JSON.stringify(p.cast[1].design.features) === '["wings"]' && p.cast[1].design.parts.some((x) => x.gen === 'wings') && !p.cast[1].design.parts.some((x) => x.gen === 'horns'), 'the monster has the features the AI listed (wings), a made-up one is dropped');
+    note(p.cast[2].design.height === 3.1 && p.cast[2].design.build === 1.4, 'a number the AI wrote beats the size, the rest comes from the size');
+    // the editor: size pickers, feature chips
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(700);
+    const ed = await pg.evaluate(() => ({
+      sel: [...document.querySelectorAll('#castList select[data-sizesel]')].map((x) => x.value).join(), opts: document.querySelector('#castList select[data-sizesel]').options.length,
+      chips: [...document.querySelectorAll('#castList .cast-item')[1].querySelectorAll('[data-feat]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.feat).join(),
+      sl: [...document.querySelectorAll('#castList .cast-item')[0].querySelectorAll('[data-df]')].filter((i) => i.type === 'range').map((i) => i.dataset.df + ':' + i.min + '-' + i.max).join(),
+    }));
+    note(ed.sel === 'kid,monster,giant,adult' && ed.opts === 13, 'every character has a size picker with 13 sizes (' + ed.sel + ')');
+    note(ed.chips === 'wings', 'the creature-feature chips show what the monster has');
+    note(ed.sl === 'height:30-400,build:50-220,headSize:60-200,legs:60-150,arms:60-160,eyes:60-180', 'the sliders reach from a tiny fairy to a titan (' + ed.sl + ')');
+    // pick a size: Pip becomes a troll
+    await pg.selectOption('#castList .cast-item:nth-child(1) select[data-sizesel]', 'troll'); await pg.waitForTimeout(700);
+    p = await proj0();
+    note(p.cast[0].size === 'troll' && p.cast[0].design.height === 1.9 && p.cast[0].design.build === 1.95 && JSON.stringify(p.cast[0].design.features) === '["tusks"]' && p.cast[0].design.parts.some((x) => x.gen === 'tusks'), 'choosing "Troll" sets the proportions and gives tusks');
+    note(await pg.evaluate(() => { const c = document.querySelectorAll('#castList .cast-item')[0]; return c.querySelector('[data-feat="tusks"]').getAttribute('aria-pressed') === 'true' && /190%/.test(c.querySelector('input[data-df="height"]').previousElementSibling.textContent); }), 'the editor follows: the Tusks chip is on and Height reads 190%');
+    // chips toggle; a new skin colour recolours the pieces
+    await pg.click('#castList .cast-item:nth-child(1) [data-feat="horns"]'); await pg.waitForTimeout(700);
+    p = await proj0(); note(JSON.stringify(p.cast[0].design.features) === '["tusks","horns"]' && p.cast[0].design.parts.some((x) => x.gen === 'horns'), 'the Horns chip adds horns');
+    await pg.click('#castList .cast-item:nth-child(1) [data-feat="tail"]'); await pg.waitForTimeout(700);
+    p = await proj0(); const tail0 = JSON.stringify(p.cast[0].design.parts.filter((x) => x.gen === 'tail'));
+    await pg.evaluate(() => { const el = document.querySelector('#castList .cast-item:nth-child(1) input[data-cf2="skin"]'); el.value = '#33aa55'; el.dispatchEvent(new Event('input', { bubbles: true })); }); await pg.waitForTimeout(700);
+    p = await proj0(); note(p.cast[0].skin === '#33aa55' && tail0.length > 4 && JSON.stringify(p.cast[0].design.parts.filter((x) => x.gen === 'tail')) !== tail0, 'changing the skin colour recolours the tail');
+    for (const f of ['horns', 'tail']) { await pg.click(`#castList .cast-item:nth-child(1) [data-feat="${f}"]`); await pg.waitForTimeout(700); }
+    p = await proj0(); note(JSON.stringify(p.cast[0].design.features) === '["tusks"]' && !p.cast[0].design.parts.some((x) => x.gen === 'horns' || x.gen === 'tail'), 'clicking a chip again takes that feature off');
+    // a slider beats the size; the extremes work
+    await pg.evaluate(() => { const el = document.querySelector('#castList .cast-item:nth-child(1) input[data-df="height"]'); el.value = 400; el.dispatchEvent(new Event('input', { bubbles: true })); }); await pg.waitForTimeout(700);
+    p = await proj0(); note(p.cast[0].design.height === 4 && p.cast[0].size === 'troll', 'the Height slider reaches 400% (a titan) and the size name stays');
+    // back to adult: no size, ordinary numbers, no creature pieces
+    await pg.selectOption('#castList .cast-item:nth-child(1) select[data-sizesel]', 'adult'); await pg.waitForTimeout(700);
+    p = await proj0(); note(p.cast[0].size === undefined && p.cast[0].design.height === 1 && JSON.stringify(p.cast[0].design.features) === '[]' && !p.cast[0].design.parts.some((x) => x.gen), 'choosing "Adult" clears the size, the numbers and the creature pieces');
+    // taking every feature off a monster must stick (it must not grow its horns back after the AI answers a change)
+    await pg.selectOption('#castList .cast-item:nth-child(2) select[data-sizesel]', 'monster'); await pg.waitForTimeout(700);
+    for (const f of ['horns', 'fangs', 'wings']) { const on = await pg.evaluate((f) => document.querySelectorAll('#castList .cast-item')[1].querySelector(`[data-feat="${f}"]`).getAttribute('aria-pressed') === 'true', f); if (on) { await pg.click(`#castList .cast-item:nth-child(2) [data-feat="${f}"]`); await pg.waitForTimeout(700); } }
+    p = await proj0(); note(JSON.stringify(p.cast[1].design.features) === '[]' && !p.cast[1].design.parts.some((x) => x.gen), 'a monster with every feature switched off has none');
+    await pg.fill('#reviseInput', 'make it funnier'); await pg.click('#reviseBtn'); await pg.waitForTimeout(1800);
+    const rv = await (await fetch(MOCK + '/__last_prompt')).json(); p = await proj0();
+    note(/"size":"giant"/.test(rv.user) && /"size":"monster"/.test(rv.user) && !/"gen":/.test(rv.user), 'a revision sends the sizes to the AI, never the generated creature pieces');
+    // the picture: a size change changes what is drawn, in 3D normal and in 2D
+    const shot = async () => pg.evaluate(() => { const cv = document.querySelector('#stage canvas') || document.querySelector('canvas'); try { const t = document.createElement('canvas'); t.width = 90; t.height = 160; const x = t.getContext('2d'); x.drawImage(cv, 0, 0, 90, 160); return [...x.getImageData(0, 0, 90, 160).data].reduce((a, v, i) => (a * 31 + v + i) >>> 0, 7); } catch (e) { return -1; } });
+    await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(500);
+    const h0 = await shot();
+    await pg.click('#nav button[data-view="scenes"]'); await pg.waitForTimeout(700);
+    await pg.evaluate(() => { document.querySelector('#castList .cast-item:nth-child(1) details.design').open = true; });      // an ordinary adult has no design yet, so the panel starts closed
+    await pg.selectOption('#castList .cast-item:nth-child(1) select[data-sizesel]', 'baby'); await pg.waitForTimeout(700);
+    await pg.click('#nav button[data-view="preview"]'); await pg.waitForTimeout(500);
+    const h1 = await shot();
+    note(h0 !== h1 && h0 !== -1 && h1 !== -1, 'making a character a baby changes the picture');
+  }
+
   // Install / download experience
   {
     const man2 = await pg.evaluate(async () => {
@@ -750,7 +1020,7 @@ const note = (ok, msg) => { (ok ? log : bad).push(msg); console.log(ok ? 'PASS' 
       return { shots: (j.screenshots || []).length, shortcut: (j.shortcuts || [])[0] && j.shortcuts[0].url, standalone: j.display, ok: ok.every(Boolean), n: urls.length };
     });
     note(man2.shots >= 3 && man2.ok && man2.shortcut === '/?source=shortcut', `manifest has ${man2.shots} screenshots + a shortcut and every URL loads`);
-    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v10'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/refs.js', '/js/fx.js', '/js/fx-more.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/js/life.js', '/js/props.js', '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/js/floors.js', '/js/crowd.js', '/js/places.js', '/js/placekit.js', '/js/powers.js', '/js/packkit.js', '/js/packs.js', '/js/packs-anime.js', '/js/packs-anime2.js', '/js/packs-hero.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
+    const cached = await pg.evaluate(async () => { const c = await caches.open('ass-static-v16'); const keys = (await c.keys()).map((r) => new URL(r.url).pathname); return ['/js/body.js', '/js/motion.js', '/js/moves.js', '/js/speech.js', '/js/sizes.js', '/js/impact.js', '/js/bodies2d.js', '/js/bodies3d.js', '/js/cartoon2d.js', '/js/refs.js', '/js/fx.js', '/js/fx-more.js', '/js/gfx.js', '/js/gfx-schema.js', '/data/effects.json', '/data/graphics.json', '/js/design.js', '/js/install.js', '/js/scenery3d.js', '/js/scenery2d.js', '/js/life.js', '/js/props.js', '/js/ambient.js', '/js/assets2d.js', '/js/assets3d.js', '/js/floors.js', '/js/crowd.js', '/js/places.js', '/js/placekit.js', '/js/powers.js', '/js/packkit.js', '/js/packs.js', '/js/packs-anime.js', '/js/packs-anime2.js', '/js/packs-hero.js', '/data/library.json', '/fonts/Poppins-Bold.ttf'].every((k) => keys.includes(k)); });
     note(cached, 'service worker precached every app module (works offline)');
   }
   {

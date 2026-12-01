@@ -1,11 +1,12 @@
 // Blocky (Roblox-like) 3D characters built from boxes, drawn with the GL3D engine.
 import { Stack, hex } from './gl3d.js';
-import { pose } from './anim.js';
+import { pose, poseOf } from './anim.js';
 import { propParts } from './props.js';
 import { powerState, recoloured } from './powers.js';
+import { drawSmooth, drawStick, drawExtraSmooth, drawExtraStick } from './bodies3d.js';
 
 const S = new Stack();
-const EYE = '#17171c', MOUTH = '#3b1f24';
+const EYE = '#17171c', MOUTH = '#3b1f24', BROW = '#17171d';      // BROW is a separate colour so the normal 3D people can give their eyebrows the hair colour
 
 export function luminance(c) { const [r, g, b] = hex(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
 export function shade(c, k) { const [r, g, b] = hex(c); const f = v => Math.max(0, Math.min(1, v * k)); return [f(r), f(g), f(b)]; }
@@ -28,16 +29,98 @@ function limb(g, w, h, d, topColor, botColor, split) {
   S.push(); S.translate(0, -th - bh / 2, 0); g.box(S.m, w * 0.98, bh, d * 0.98, botColor); S.pop();
 }
 
-function face(g, face, t, blinkPhase) {
+/**
+ * The face on a head. fc = null: flat features on the front of a box head (the blocky body).
+ * fc = {k, R, sclera, eye, mouth, em}: features laid on a round head of radius R, as round lozenges (k = size of the head compared with the box one).
+ */
+function face(g, face, t, blinkPhase, talk, fc) {
   const z = 0.322, o = { noShadow: true };
   const blink = ((t + blinkPhase) % 3.6) < 0.12;
-  const eye = (x, y, w, h, rot = 0, col = EYE) => { S.push(); S.translate(x, y, z); S.rotZ(rot); g.box(S.m, w, h, 0.02, col, o); S.pop(); };
-  const brow = (x, y, rot) => eye(x, y, 0.13, 0.032, rot);
+  const flat = (x, y, w, h, rot, col, dz) => { S.push(); S.translate(x, y, z + dz); S.rotZ(rot); g.box(S.m, w, h, 0.02, col, o); S.pop(); };
+  const round = (x, y, w, h, rot, col, dz) => {
+    const k = fc.k, R = fc.R, X = x * k, Y = y * k, es = fc.es || 1;
+    const a = Math.asin(Math.max(-0.92, Math.min(0.92, X / R))), b = Math.asin(Math.max(-0.92, Math.min(0.92, Y / R)));
+    const c2 = col === EYE && fc.eye ? fc.eye : col === MOUTH && fc.mouth ? fc.mouth : col === BROW ? (fc.brow || fc.eye || EYE) : col;
+    const oo = fc.em ? { noShadow: true, em: fc.em } : o;
+    const big = (col === EYE && h >= 0.06) || (col === '#ffffff' && h >= 0.14);        // an open eye (and the white of a wide one) follows the character's eye size
+    if (big) { w *= es; h *= es; }
+    S.push(); S.rotY(a); S.rotX(-b); S.translate(0, 0, R + 0.006 + dz); S.rotZ(rot);
+    if (fc.sclera && col === EYE && h >= 0.06) {
+      g.prim('ssph', S.m, w * k * 1.9, h * k * 1.3, 0.03, '#ffffff', o); S.translate(0, 0, 0.004);
+      if (fc.iris) {                                                   // a coloured iris, a smaller pupil and a glint of light: a real-looking eye
+        g.prim('ssph', S.m, w * k * 1.3, h * k * 1.12, 0.03, fc.iris, o); S.translate(0, 0, 0.004);
+        g.prim('ssph', S.m, w * k * 0.62, h * k * 0.62, 0.03, c2, oo); S.translate(w * k * 0.2, h * k * 0.22, 0.004);
+        g.prim('ssph', S.m, w * k * 0.34, w * k * 0.34, 0.03, '#ffffff', { noShadow: true, em: 0.9 });
+        S.pop(); return;
+      }
+      S.translate(0, 0, 0.003);
+    }
+    g.prim('ssph', S.m, w * k, h * k, 0.03, c2, oo);
+    S.pop();
+  };
+  const eye = (x, y, w, h, rot = 0, col = EYE, dz = 0) => (fc ? round(x, y, w, h, rot, col, dz) : flat(x, y, w, h, rot, col, dz));
+  const brow = (x, y, rot) => eye(x, y, 0.13, 0.032 * (fc && fc.browK || 1), rot, BROW);
   const ey = 0.06;
+  // while a character talks the mouth opens and closes (a few syllables per second)
+  const open = talk ? 0.2 + 0.8 * Math.abs(Math.sin(t * 9.1) * Math.sin(t * 3.7 + 1)) : 0;
+  const talking = (x = 0, w = 0.15) => { eye(x, -0.145 + 0.01 * (1 - open), w + 0.05 * open, 0.03 + 0.11 * open, 0, MOUTH); if (open > 0.55) eye(x, -0.1, w * 0.8, 0.03, 0, '#ffffff', 0.002); };
+  const wide = (dx = 0.14, h = 0.16, pup = 0.045) => { for (const sx of [-1, 1]) { eye(sx * dx, ey, 0.11, h, 0, '#ffffff'); eye(sx * dx, ey, pup, pup * 1.2, 0, EYE, 0.004); } };
   if (face === 'laugh') {
     eye(-0.14, ey, 0.12, 0.035, 0.5); eye(0.14, ey, 0.12, 0.035, -0.5);
     eye(-0.2, ey - 0.02, 0.07, 0.03, -0.5); eye(0.2, ey - 0.02, 0.07, 0.03, 0.5);
     eye(0, -0.13, 0.24, 0.15, 0, MOUTH); eye(0, -0.075, 0.2, 0.04, 0, '#ffffff');
+    return;
+  }
+  if (face === 'worried') {
+    const eh = blink ? 0.02 : 0.1; eye(-0.14, ey, 0.075, eh); eye(0.14, ey, 0.075, eh);
+    brow(-0.14, 0.19, -0.3); brow(0.14, 0.19, 0.3);
+    if (talk) talking(0, 0.12); else { eye(-0.045, -0.15, 0.08, 0.03, 0.35, MOUTH); eye(0.045, -0.15, 0.08, 0.03, -0.35, MOUTH); }
+    return;
+  }
+  if (face === 'smirk') {
+    const eh = blink ? 0.02 : 0.09; eye(-0.14, ey, 0.075, eh); eye(0.14, ey, 0.075, eh);
+    brow(-0.14, 0.2, 0.12); brow(0.14, 0.165, -0.12);
+    if (talk) talking(0.03, 0.13); else { eye(0.03, -0.135, 0.14, 0.03, 0.18, MOUTH); eye(0.115, -0.112, 0.05, 0.03, 0.9, MOUTH); }
+    return;
+  }
+  if (face === 'sleepy') {
+    eye(-0.14, ey - 0.025, 0.09, 0.03); eye(0.14, ey - 0.025, 0.09, 0.03);
+    brow(-0.14, 0.12, -0.12); brow(0.14, 0.12, 0.12);
+    if (talk) talking(0, 0.1); else eye(0, -0.15, 0.07, 0.055 + 0.02 * Math.sin(t * 1.6), 0, MOUTH);
+    return;
+  }
+  if (face === 'strained') {   // eyes squeezed shut, teeth gritted
+    for (const sx of [-1, 1]) { eye(sx * 0.15, ey + 0.022, 0.1, 0.03, sx * 0.5); eye(sx * 0.15, ey - 0.022, 0.1, 0.03, -sx * 0.5); }
+    brow(-0.14, 0.17, 0.4); brow(0.14, 0.17, -0.4);
+    eye(0, -0.14, 0.25, 0.11, 0, '#ffffff'); eye(0, -0.085, 0.25, 0.022, 0, MOUTH); eye(0, -0.195, 0.25, 0.022, 0, MOUTH); eye(0, -0.14, 0.25, 0.018, 0, MOUTH);
+    for (const x of [-0.11, 0, 0.11]) eye(x, -0.14, 0.014, 0.11, 0, MOUTH);
+    return;
+  }
+  if (face === 'scared') {
+    wide(0.14, 0.17, 0.04);
+    brow(-0.14, 0.23, -0.22); brow(0.14, 0.23, 0.22);
+    const sh = Math.sin(t * 34) * 0.004;
+    eye(sh, -0.15, 0.14, 0.1, 0, MOUTH); eye(sh, -0.112, 0.1, 0.025, 0, '#ffffff', 0.002);
+    return;
+  }
+  if (face === 'determined') {
+    const eh = blink ? 0.02 : 0.07; eye(-0.14, ey, 0.085, eh); eye(0.14, ey, 0.085, eh);
+    brow(-0.14, 0.15, 0.3); brow(0.14, 0.15, -0.3);
+    if (talk) talking(0, 0.14); else { eye(0, -0.14, 0.15, 0.035, 0, MOUTH); eye(0.085, -0.125, 0.04, 0.03, 0.5, MOUTH); }
+    return;
+  }
+  if (face === 'wow') {
+    wide(0.14, 0.15, 0.06);
+    brow(-0.14, 0.235, 0.05); brow(0.14, 0.235, -0.05);
+    eye(0, -0.15, 0.09, 0.11, 0, MOUTH);
+    return;
+  }
+  if (face === 'cry') {
+    eye(-0.14, ey, 0.11, 0.03); eye(0.14, ey, 0.11, 0.03);
+    brow(-0.14, 0.17, -0.38); brow(0.14, 0.17, 0.38);
+    const k = (t * 0.9) % 1;
+    for (const sx of [-1, 1]) eye(sx * 0.17, ey - 0.07 - 0.1 * k, 0.034, 0.1, 0, '#6fc3ff', 0.003);
+    eye(0, -0.15, 0.2, 0.1, 0, MOUTH);
     return;
   }
   const eh = blink ? 0.02 : (face === 'shock' ? 0.15 : 0.1), ew = face === 'shock' ? 0.1 : 0.075;
@@ -45,8 +128,18 @@ function face(g, face, t, blinkPhase) {
   if (face === 'shock') { brow(-0.14, 0.2, 0.15); brow(0.14, 0.2, -0.15); eye(0, -0.14, 0.13, 0.17, 0, MOUTH); }
   else if (face === 'sad') { brow(-0.14, 0.17, -0.38); brow(0.14, 0.17, 0.38); eye(0, -0.15, 0.14, 0.03, 0, MOUTH); eye(-0.085, -0.175, 0.06, 0.03, -0.5, MOUTH); eye(0.085, -0.175, 0.06, 0.03, 0.5, MOUTH); }
   else if (face === 'angry') { brow(-0.14, 0.17, 0.42); brow(0.14, 0.17, -0.42); eye(0, -0.14, 0.17, 0.035, 0, MOUTH); }
+  else if (talk) talking(0, face === 'smile' ? 0.17 : 0.15);
   else if (face === 'smile') { eye(0, -0.135, 0.15, 0.032, 0, MOUTH); eye(-0.095, -0.11, 0.06, 0.032, -0.55, MOUTH); eye(0.095, -0.11, 0.06, 0.032, 0.55, MOUTH); }
   else { eye(0, -0.135, 0.17, 0.03, 0, MOUTH); }
+}
+
+/**
+ * The face of a blocky character for flat (2D) bodies: calls put(x, y, rot, w, h, color) once per feature, in head units
+ * (the head is 0.64 wide, y points up). This way the 2D blocky and stickman faces are the same 14 faces as the 3D ones.
+ */
+export function faceTo(put, name, t, phase, talk) {
+  S.reset();
+  face({ box: (m, w, h, d, col) => put(m[12], m[13], Math.atan2(m[1], m[0]), w, h, col) }, name, t, phase, talk, null);
 }
 
 function hairAndHat(g, ch) {
@@ -184,6 +277,16 @@ function heldProp(g, kind) {
 // ---- superpowers (see powers.js) -------------------------------------------------------------------------------------
 const PKIND = { flat: 'cyl', fring: 'torus', ring: 'torus', box: 'box', sph: 'sph', cyl: 'cyl', cone: 'cone', prism: 'prism' };
 /** a view of the renderer that draws everything see-through and flat (no face, no shadow): used for afterimages, clones and ghosts */
+/** blocky looks: 1 Voxel = every block is made of little pixel squares   2 Brick = glossy plastic with a stud on the head */
+function skinView(g) {
+  const sk = g.body ? g.body.skin | 0 : 0;
+  if (!sk) return g;
+  const v = Object.create(g), add = sk === 1 ? { vox: 0.065 } : { gloss: 0.5 };
+  v.prim = (kind, m, sx, sy, sz, color, o) => g.prim(kind, m, sx, sy, sz, color, o && o.noShadow ? o : { ...add, ...(o || {}) });
+  v.box = (m, sx, sy, sz, color, o) => v.prim('box', m, sx, sy, sz, color, o);
+  v.quad = (...a) => g.quad(...a);       // the renderer tracks its current shader on itself, so it must be called as itself
+  return v;
+}
 function ghostView(g, a) {
   const v = Object.create(g);
   v.prim = (kind, m, sx, sy, sz, color, o) => g.prim(kind, m, sx, sy, sz, color, { ...(o || {}), alpha: a, noShadow: true });
@@ -211,6 +314,9 @@ function flushPower(g, late) {
   if (gl) gl.depthMask(true);
 }
 
+// what the other bodies (bodies3d.js) borrow from here
+const HELP = { S, pose, poseOf, face, shade, luminance, drawParts, propParts, queuePower, heldProp, decal };
+
 /**
  * Draw one character.
  *  ch: cast entry   st: {emote, face}   at: {x,y,z,yaw}   t: seconds   prop: held prop name or null
@@ -231,13 +337,18 @@ export function drawCharacter(g, ch0, st, at, t, prop, pw) {
     S.reset(); S.translate(at.x, at.y, at.z); S.rotY(at.yaw || 0);
     queuePower(late, PW.parts, 'root');
   }
-  if (!(M && M.hide)) drawBody(M && M.alpha < 0.995 ? ghostView(g, Math.max(0.04, M.alpha)) : g, ch, st, at, t, prop, PW, late);
+  if (!(M && M.hide)) {
+    const gg = M && M.alpha < 0.995 ? ghostView(g, Math.max(0.04, M.alpha)) : g, kind = g.body ? g.body.kind : 'blocky';
+    if (kind === 'smooth') drawSmooth(gg, HELP, ch, st, at, t, prop, PW, late);
+    else if (kind === 'stick') drawStick(gg, HELP, ch, st, at, t, prop, PW, late);
+    else drawBody(skinView(gg), ch, st, at, t, prop, PW, late);
+  }
   if (PW) flushPower(g, late);
 }
 
 function drawBody(g, ch, st, at, t, prop, PW, late) {
   const emote = st.emote || 'idle';
-  const P = pose(emote, t), M = PW ? PW.mod : null;
+  const P = poseOf(st, t), M = PW ? PW.mod : null;
   if (M && M.pose) M.pose(P, PW.t, emote);
   const D = ch.design || null;
   const skin = ch.skin, shirt = ch.shirt, pants = ch.pants;
@@ -245,7 +356,7 @@ function drawBody(g, ch, st, at, t, prop, PW, late) {
   const covered = D && (D.outfit === 'dress' || D.outfit === 'robe');
   const legSegs = D && D.bottoms === 'shorts' && !covered ? [[0.34, pants], [0.5, skin], [0.16, shoe]] : (covered ? [[0.84, skin], [0.16, shoe]] : [[0.84, pants], [0.16, shoe]]);
   const pp = (anchor) => { if (late) queuePower(late, PW.parts, anchor); };
-  S.reset(); S.translate(at.x + (M ? M.dx : 0), at.y + P.y + (M ? M.lift : 0), at.z); S.rotY((at.yaw || 0) + P.yaw); S.rotX(P.pitch); S.rotZ(P.roll + (M ? M.roll : 0));
+  S.reset(); S.translate(at.x + (M ? M.dx : 0), at.y + P.y + (M ? M.lift : 0), at.z); S.rotY((at.yaw || 0) + P.yaw); if (P.fz) S.translate(0, 0, P.fz); S.rotX(P.pitch); S.rotZ(P.roll + (M ? M.roll : 0));
   if (M && (M.sx !== 1 || M.sy !== 1 || M.sz !== 1)) S.scale(M.sx, M.sy, M.sz);
   if (D) { const bw = D.build; S.scale(D.height * bw, D.height, D.height * (0.55 + 0.45 * bw)); }
 
@@ -274,20 +385,28 @@ function drawBody(g, ch, st, at, t, prop, PW, late) {
   for (const sx of [-1, 1]) {
     const A = sx < 0 ? P.aL : P.aR;
     S.push(); S.translate(sx * 0.545, 0.8, 0); S.rotZ(sx * A.sp); S.rotX(-A.sw);
-    limb(g, 0.3, 0.8, 0.32, shirt, skin, 0.78);
-    S.push(); S.translate(0, -0.8, 0);
+    S.push(); S.translate(0, -0.155, 0); g.box(S.m, 0.3, 0.31, 0.32, shirt); S.pop();               // upper arm
+    S.push(); S.translate(0, -0.31, 0); S.rotX(-(A.el || 0));                                          // elbow
+    S.push(); S.translate(0, -0.157, 0); g.box(S.m, 0.297, 0.314, 0.317, shirt); S.pop();               // forearm
+    S.translate(0, -0.49, 0);                                                                           // now at the hand
+    S.push(); S.translate(0, 0.088, 0); g.box(S.m, 0.294, 0.176, 0.314, skin); S.pop();
+    S.push();
     if (D && D.parts.length) drawParts(g, D.parts, sx > 0 ? 'handR' : 'handL');
     if (sx > 0 && prop) { const pp2 = propParts(prop); if (pp2) drawParts(g, pp2, 'handR'); else if (typeof prop === 'string' && !(emote === 'dribble' && prop === 'ball')) heldProp(g, prop); }
     pp(sx > 0 ? 'handR' : 'handL');
-    S.pop();
-    S.pop();
+    S.pop();   // hand attachments
+    S.pop();   // elbow
+    S.pop();   // shoulder
   }
   // head
   S.push(); S.translate(0, 0.8, 0); S.rotX(P.hx); S.rotY(P.hy); S.translate(0, 0.33 + (D ? 0.32 * (D.headSize - 1) : 0), 0);
   if (D && D.headSize !== 1) S.scale(D.headSize, D.headSize, D.headSize);
   g.box(S.m, 0.64, 0.64, 0.64, skin);
-  face(g, st.face || 'neutral', t, (ch.id || 'a').charCodeAt(0) * 0.37);
+  face(g, st.face || 'neutral', t, (ch.id || 'a').charCodeAt(0) * 0.37, emote === 'talk');
   hairAndHat(g, ch);
+  if (g.body && g.body.skin === 2 && (!ch.accessory || ch.accessory === 'none' || ch.accessory === 'glasses' || ch.accessory === 'headphones') && ch.hairStyle !== 'spiky') {
+    S.push(); S.translate(0, 0.44, 0); g.prim('cyl12', S.m, 0.3, 0.14, 0.3, ch.hairStyle === 'bald' ? skin : ch.hair, { gloss: 0.7 }); S.pop();   // the stud on top of a brick figure's head
+  }
   if (D && D.parts.length) drawParts(g, D.parts, 'head');
   pp('head');
   S.pop();
@@ -304,6 +423,9 @@ function drawBody(g, ch, st, at, t, prop, PW, late) {
 
 /** A small, cheap crowd member (for stands and street scenes). */
 export function drawExtra(g, x, y, z, yaw, c, t, cheer) {
+  const kind = g.body ? g.body.kind : 'blocky';
+  if (kind === 'smooth') return drawExtraSmooth(g, HELP, x, y, z, yaw, c, t, cheer);
+  if (kind === 'stick') return drawExtraStick(g, HELP, x, y, z, yaw, c, t, cheer);
   S.reset(); S.translate(x, y + (cheer ? Math.abs(Math.sin(t * 6 + c.ph)) * 0.18 : Math.sin(t * 2 + c.ph) * 0.01), z); S.rotY(yaw);
   S.push(); S.translate(0, 0.35, 0); g.box(S.m, 0.34, 0.7, 0.26, c.pants); S.pop();
   S.push(); S.translate(0, 0.98, 0); g.box(S.m, 0.46, 0.55, 0.28, c.shirt); S.pop();

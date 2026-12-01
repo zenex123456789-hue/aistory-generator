@@ -48,6 +48,8 @@ let fail = 0; const note = (ok, msg) => { if (!ok) fail++; console.log(ok ? 'PAS
       chart_line: { type: 'chart', style: 'line', title: 'GROWTH', values: [1, 2, 2, 5, 9], labels: ['1', '2', '3', '4', '5'] },
       clock: { type: 'clock', label: 'TIME STOPS', from: 9, to: 12 },
       sticker: { type: 'sticker', icon: '💀', spin: 1 },
+      hologram: { type: 'hologram', shape: 'rocket', tag: 'LAUNCH PLAN', style: 'glitch', x: 0.5, y: 0.5 },
+      hologramHouse: { type: 'hologram', shape: 'house', tag: 'FUTURE VERSION', style: 'scan', x: 0.5, y: 0.5 },
       list: { type: 'list', title: 'RULES', items: ['Never look back', 'Trust nobody', 'Run'], style: 'check' },
     };
     const times = Array.from({ length: 12 }, (_, i) => dur * (0.06 + i * 0.08));

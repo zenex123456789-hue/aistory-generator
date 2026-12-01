@@ -11,6 +11,9 @@ import { initInstall } from './install.js';
 import { propName } from './props.js';
 import { PACKS, TEMPLATES } from './packs.js';
 import { POWER_INFO } from './powers.js';
+import { SIZE_INFO, SIZE_LIMITS, sizeNumbers, sizeFeatures, FEATURE_INFO, applyFeatures } from './sizes.js';
+import { assignVoices, hasDialogue, MAX_LINES } from './speech.js';
+import { BODIES, BODY_LABEL, SKINS, detectBody, bodyAsked, choiceFromSettings, resolveStyle } from './body.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,33 +22,31 @@ const fmt = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // ---------- constants ----------
-const STYLES = [
-  { id: '3d-day', mode: '3d', look: 'day', label: '3D Sunny', hint: '3D low-poly, bright daytime. If the AI designed backgrounds, they keep their own colours but get daytime lighting.' },
-  { id: '3d-sunset', mode: '3d', look: 'sunset', label: '3D Golden hour', hint: '3D low-poly with warm light and long shadows. Turn on “Dancing shadow” on a café or room scene for the wall-shadow effect.' },
-  { id: '3d-night', mode: '3d', look: 'night', label: '3D Night', hint: '3D low-poly at night with glowing windows and street lamps.' },
-  { id: '3d-auto', mode: '3d', look: 'auto', label: '3D · AI designs', hint: '3D low-poly where the AI designs the characters, backgrounds and lighting for your story. Best for new ideas.' },
-  { id: '2d-day', mode: '2d', look: 'day', label: '2D Stick', hint: 'Flat 2D stick-figure animation with layered scenery and a glowing rim light.' },
-  { id: '2d-sunset', mode: '2d', look: 'sunset', label: '2D Warm', hint: '2D stick figures in a warm sunset palette.' },
-  { id: '2d-night', mode: '2d', look: 'night', label: '2D Night', hint: '2D stick figures at night.' },
-  { id: '2d-auto', mode: '2d', look: 'auto', label: '2D · AI designs', hint: '2D stick figures where the AI designs the characters, backgrounds and time of day for your story.' },
-];
-const STYLE_BY_ID = Object.fromEntries(STYLES.map((s) => [s.id, s]));
+const LIGHT_LABEL = { auto: 'AI picks', day: 'Day', sunset: 'Golden hour', night: 'Night' };
 const ACCENTS = ['#ffd23f', '#ffffff', '#7be7ff', '#ff7ab8', '#9dff7a', '#ff9a3d'];
-const DEFAULTS = { theme: 'system', length: 'medium', styleId: '3d-auto', captionStyle: 'word', accent: '#ffd23f', voiceMode: 'ai', voiceId: 'Kore', elevenVoice: 'TX3LPaxmHKxFdv7VOQHJ', voiceChosen: false, deviceVoice: '', rate: 1, music: true, sfx: true, quality: '720' };
+const DEFAULTS = { theme: 'system', length: 'medium', dim: '3d', body: 'auto', skin: 0, light: 'auto', captionStyle: 'word', accent: '#ffd23f', voiceMode: 'ai', voiceId: 'Kore', elevenVoice: 'TX3LPaxmHKxFdv7VOQHJ', voiceChosen: false, deviceVoice: '', rate: 1, music: true, sfx: true, quality: '720' };
 const KEY_S = 'ass.settings.v1', KEY_P = 'ass.project.v1';
 
 // ---------- state ----------
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
 let settings = { ...DEFAULTS, ...(load(KEY_S) || {}) };
-if (!STYLE_BY_ID[settings.styleId]) settings.styleId = DEFAULTS.styleId;
+{   // the old single "design" id (3d-night, toon-auto...) became four separate choices
+  const c = choiceFromSettings(load(KEY_S));
+  settings.dim = c.mode; settings.body = c.body; settings.skin = c.skin; settings.light = c.light; delete settings.styleId;
+}
 let project = null, lib = null, info = { ok: false, ai: false, tts: false };
 let activeScene = 0;
 const saveSettings = () => store(KEY_S, settings);
 let saveTimer = null;
 const saveProject = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store(KEY_P, project), 250); };
 // The studio only needs one voiceId: the one that belongs to the active voice mode.
-const S = () => ({ ...settings, voiceId: settings.voiceMode === 'eleven' ? settings.elevenVoice : settings.voiceId, style: STYLE_BY_ID[settings.styleId] });
+const S = () => ({ ...settings, voiceId: settings.voiceMode === 'eleven' ? settings.elevenVoice : settings.voiceId, style: resolveStyle({ mode: settings.dim, body: settings.body, skin: settings.skin, light: settings.light }, project && project.body) });
+
+// What kind of people the video is about: the Characters pick, or (on Auto) whatever the idea asks for.
+const figureFor = (text) => (settings.body === 'auto' ? detectBody(text) : settings.body);
+// How the video will be drawn, said to the AI so the script suits it.
+const howFor = (figure) => ({ mode: settings.dim === '2d' ? (figure === 'normal' && settings.skin >= 1 ? 'cartoon' : '2d') : '3d', figure });
 
 // ---------- toast ----------
 let toastTimer = null;
@@ -73,7 +74,9 @@ function sizeFor(q) { return q === '1080' ? [1080, 1920] : q === '540' ? [540, 9
 
 function refresh() {
   if (!project) return;
+  assignVoices(project.cast, lib.castVoices);      // every character has a voice, whatever way the story came in
   studio.load(project, S());
+  document.querySelectorAll('#sceneList .scene').forEach((card) => { const d = card.querySelector('[data-dur]'), i = sceneIndex(card.dataset.sid); if (d && studio.scenes[i]) d.textContent = `· ${studio.scenes[i].dur.toFixed(1)}s`; });   // the length shown on each scene card follows the script, voice and "hold"
   updateTimeUI(studio.time, studio.total);
   studio.renderAt(studio.time);
   saveProject();
@@ -173,8 +176,9 @@ async function generate() {
   try {
     studio.pause(); audio.ensure();
     toast('Making your video. You can switch to another app: it keeps going and will be here when you come back.');
-    const meta = { idea, typed: typed.slice(0, 400), nRefs: refs.images.length };
-    const script = await writeScript(typed.length >= 3 ? typed : '', settings.length, STYLE_BY_ID[settings.styleId].mode, refs, meta, genTick);
+    const figure = figureFor(typed);
+    const meta = { idea, typed: typed.slice(0, 400), nRefs: refs.images.length, body: figure };
+    const script = await writeScript(typed.length >= 3 ? typed : '', settings.length, howFor(figure), refs, meta, genTick);
     if (createRefs) createRefs.clear();
     showGenerated(script, meta);
   } catch (e) { genFailed(e, idea); }
@@ -188,7 +192,7 @@ function genTick(sec) { const b = $('generateBtn'); if (b && b.disabled) b.inner
 function showGenerated(script, meta) {
   const { idea, typed, nRefs } = meta;
   undoStack = [];
-  project = { ...script, idea, chat: [{ role: 'user', text: (typed || '(from the attached references)').slice(0, 400) + refLabel(nRefs) }, { role: 'ai', text: script.note || `Here is your ${script.format || 'video'}: “${script.title}”. Press play, or tell me what to change.` }] };
+  project = { ...script, idea, body: BODIES.includes(meta.body) ? meta.body : figureFor(typed), chat: [{ role: 'user', text: (typed || '(from the attached references)').slice(0, 400) + refLabel(nRefs) }, { role: 'ai', text: script.note || `Here is your ${script.format || 'video'}: “${script.title}”. Press play, or tell me what to change.` }] };
   activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
   clearDraft();
   renderAll(); refresh();
@@ -200,7 +204,7 @@ function genFailed(e, idea) {
   err.hidden = false;
   err.innerHTML = `<b>Couldn’t make the video.</b> ${esc(e.message)}<div class="row"><button class="btn small" id="retryGen" type="button">Try again</button><button class="btn small" id="offlineGen" type="button">Make a basic draft offline</button></div>`;
   $('retryGen').onclick = generate;
-  $('offlineGen').onclick = () => { undoStack = []; project = { ...localScript(idea, lib), idea, chat: [{ role: 'user', text: idea.slice(0, 400) }, { role: 'ai', text: 'The AI could not be reached, so this is a basic draft built from your words. Edit the scenes, or ask me for changes once the AI is back.' }] }; activeScene = 0; studio.time = 0; err.hidden = true; renderAll(); refresh(); toast('Basic draft created. Edit the scenes to improve it.'); setView('scenes'); };
+  $('offlineGen').onclick = () => { undoStack = []; project = { ...localScript(idea, lib), idea, body: figureFor(idea), chat: [{ role: 'user', text: idea.slice(0, 400) }, { role: 'ai', text: 'The AI could not be reached, so this is a basic draft built from your words. Edit the scenes, or ask me for changes once the AI is back.' }] }; activeScene = 0; studio.time = 0; err.hidden = true; renderAll(); refresh(); toast('Basic draft created. Edit the scenes to improve it.'); setView('scenes'); };
 }
 
 // What was typed but not yet sent is kept, so leaving the app (or the phone closing the page) never loses it.
@@ -215,39 +219,56 @@ async function resumeJobs() {
   if (job.kind === 'script') {
     const btn = $('generateBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Finishing your video…';
     toast('Welcome back! Your video was still being made, picking it up now.');
-    try { const script = await finishJob(job.id, job.startedAt, genTick); showGenerated(script, { idea: job.idea || 'My video', typed: job.typed || '', nRefs: job.nRefs || 0 }); }
+    try { const script = await finishJob(job.id, job.startedAt, genTick); showGenerated(script, { idea: job.idea || 'My video', typed: job.typed || '', nRefs: job.nRefs || 0, body: job.body }); }
     catch (e) { genFailed(e, job.idea || $('idea').value.trim() || 'My video'); }
     finally { btn.disabled = false; btn.textContent = '✨ Make my video'; }
   } else if (job.kind === 'revise' && project && !project.sample) {
     chatBusy = true; renderChat('Updating your video…');
     const before = clone(project);
-    try { applyRevision(await finishJob(job.id, job.startedAt), before); addChat('ai', 'Done. I updated the video.'); }
+    try { applyRevision(await finishJob(job.id, job.startedAt), before, BODIES.includes(job.asked) ? job.asked : null); addChat('ai', 'Done. I updated the video.'); }
     catch (e) { addChat('ai', `I could not apply that: ${e.message} Try again, or word it differently.`); }
     chatBusy = false; renderChat();
   } else clearJob();
 }
 
-// ---------- style cards ----------
-const thumbCanvases = {};
-function renderStyleGrid() {
-  $('styleGrid').innerHTML = STYLES.map((s) => `<button type="button" class="style-card" data-id="${s.id}" aria-pressed="${settings.styleId === s.id}" ${s.mode === '3d' && !studio.has3d ? 'disabled title="3D is not supported on this device"' : ''}><canvas width="216" height="384"></canvas><span class="cap">${esc(s.label)}</span></button>`).join('');
-  STYLES.forEach((s) => { thumbCanvases[s.id] = $('styleGrid').querySelector(`[data-id="${s.id}"] canvas`); });
-  $('styleHint').textContent = STYLE_BY_ID[settings.styleId].hint;
+// ---------- style picker: Design (3D/2D) · Characters · three Looks · Lighting ----------
+const thumbCanvases = [];
+// The people the picker shows: the pick, or on Auto whatever the idea says, so typing "roblox" changes the previews.
+const pickerBody = () => (settings.body === 'auto' ? detectBody($('idea') ? $('idea').value : '') : settings.body);
+let shownBody = '';
+function renderStyleGrid(draw = true) {
+  const body = pickerBody(), skins = SKINS[body][settings.dim];
+  shownBody = body;
+  segSync('dimSeg', settings.dim); segSync('bodySeg', settings.body); segSync('lightSeg', settings.light);
+  const d3 = $('dimSeg').querySelector('[data-v="3d"]'); d3.disabled = !studio.has3d; d3.title = studio.has3d ? '' : '3D is not supported on this device';
+  $('bodyHint').textContent = settings.body === 'auto'
+    ? `Auto follows your idea: say “Roblox”, “Minecraft” or “blocky” for blocky people, “stickman” for stick figures, or nothing for normal people. Right now: ${BODY_LABEL[body]}.`
+    : `${BODY_LABEL[body]} people are used for every new video, whatever the idea says.`;
+  $('styleGrid').innerHTML = skins.map((k, i) => `<button type="button" class="style-card" data-i="${i}" aria-pressed="${settings.skin === i}"><canvas width="216" height="384"></canvas><span class="cap">${esc(k.name)}</span></button>`).join('');
+  skins.forEach((_, i) => { thumbCanvases[i] = $('styleGrid').querySelector(`[data-i="${i}"] canvas`); });
+  $('styleHint').textContent = skins[settings.skin].hint;
+  if (draw) drawThumbs();
 }
-async function drawThumbs() {
+function drawThumbs() {
+  const body = pickerBody();
   const cast = new Map([['t', { id: 't', skin: '#f2c9a0', hair: '#4a2f1b', hairStyle: 'short', shirt: '#3d5bd9', pants: '#2a3a9c', accessory: 'beanie', shirtText: 'AI' }]]);
   const chars = [{ id: 't', emote: 'wave', face: 'smile', pos: 'center', move: 'none' }];
-  for (const s of STYLES) {
-    const cv = thumbCanvases[s.id]; if (!cv) continue;
-    const ctx = cv.getContext('2d'); const time = s.look === 'auto' ? 'day' : s.look;
-    const demo = { setting: s.mode === '3d' ? (time === 'sunset' ? 'cafe' : 'street') : (time === 'sunset' ? 'desert' : 'street'), time, shot: 'medium', camera: 'static', chars, props: [], crowd: false };
+  const time = settings.light === 'auto' ? 'day' : settings.light;
+  SKINS[body][settings.dim].forEach((_, i) => {
+    const cv = thumbCanvases[i]; if (!cv) return;
+    const style = resolveStyle({ mode: settings.dim, body, skin: i, light: settings.light }, body);
+    const demo = { setting: settings.dim === '3d' ? (time === 'sunset' ? 'cafe' : 'street') : (time === 'sunset' ? 'desert' : 'street'), time, shot: 'medium', camera: 'static', chars, props: [], crowd: false };
     try {
-      if (s.mode === '3d') { if (!studio.has3d) continue; studio.r3d.resize(216, 384); studio.r3d.render(demo, cast, 0.8, 4, { look: s.look }); ctx.drawImage(studio.glCanvas, 0, 0, 216, 384); }
-      else { new Renderer2D(cv).render(demo, cast, 0.8, 4, { look: s.look }); }
+      if (settings.dim === '3d') { if (!studio.has3d) return; studio.r3d.resize(216, 384); studio.r3d.render(demo, cast, 0.8, 4, style); cv.getContext('2d').drawImage(studio.glCanvas, 0, 0, 216, 384); }
+      else new Renderer2D(cv).render(demo, cast, 0.8, 4, style);
     } catch { /* thumbnail is cosmetic */ }
-    await new Promise((r) => setTimeout(r, 0));
-  }
+  });
   studio.renderAt(studio.time);
+}
+/** One of the four design choices changed. */
+function pickStyle(key, value) {
+  settings[key] = key === 'skin' ? Number(value) : value; saveSettings();
+  renderStyleGrid(); refresh();
 }
 
 // ---------- Scenes tab ----------
@@ -258,17 +279,24 @@ const castName = (id) => (project.cast.find((c) => c.id === id) || {}).name || i
 /** the Superpower picker: none, the character's own signature power (if it has one) and every power */
 const powerOpts = (val, cm) => `<option value="none"${val === 'none' ? ' selected' : ''}>None</option>${cm && cm.power ? `<option value="signature"${val === 'signature' ? ' selected' : ''}>★ Signature (${esc((POWER_INFO.find((p) => p.id === cm.power) || {}).name || cm.power)})</option>` : ''}${POWER_INFO.map((p) => `<option value="${p.id}"${p.id === val ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}`;
 
+/** every pose a character can be given: the built-in ones plus the moves the AI made up for this story */
+const emoteChoices = () => [...lib.emotes, ...Object.keys((project && project.moves) || {})];
+
 function sceneHtml(s, i) {
   const castOpts = (sel) => project.cast.map((c) => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
   const chars = s.chars.map((c, ci) => `<div class="charrow" data-ci="${ci}">
       <div><label class="mini">Who</label><select data-cf="id">${castOpts(c.id)}</select></div>
-      <div><label class="mini">Action</label><select data-cf="emote">${opt(lib.emotes, c.emote)}</select></div>
+      <div><label class="mini">Action</label><select data-cf="emote">${opt(emoteChoices(), c.emote)}</select></div>
       <div><label class="mini">Face</label><select data-cf="face">${opt(lib.faces, c.face)}</select></div>
       <div><label class="mini">Position</label><select data-cf="pos">${opt(lib.positions, c.pos)}</select></div>
       <div><label class="mini">Moves</label><select data-cf="move">${opt(lib.moves, c.move)}</select></div>
       <div><label class="mini">Superpower</label><select data-cf="power">${powerOpts(c.power || 'none', project.cast.find((x) => x.id === c.id))}</select></div>
+      ${Array.isArray(c.acts) && c.acts.length ? `<div class="toggle-line" style="grid-column:1/-1;margin:0"><span class="mini" style="display:inline-flex;align-items:center;gap:6px;margin:0" title="${esc(c.acts.map((b) => Math.round(b.at * 100) + '% ' + pretty(b.do)).join(' → '))}">🎬 <b>${c.acts.length} moves</b> played out across the scene</span><button type="button" class="tgl" data-act="clearacts" data-ci="${ci}" title="Go back to one simple action for this character">Clear moves</button></div>` : ''}
       ${s.chars.length > 1 ? `<button class="btn small danger" data-act="delchar" data-ci="${ci}" type="button" style="grid-column:1/-1">Remove ${esc(castName(c.id))} from this scene</button>` : ''}
     </div>`).join('');
+  const acting = s.chars.some((c) => Array.isArray(c.acts) && c.acts.length);
+  const holdOpts = [...new Set([4, 6, 8, 10, 12, 15, 20, 25, 30, Math.round(Number(s.hold) || 0)])].filter((v) => v > 0).sort((a, b) => a - b);
+  const holdRow = acting ? `<div class="toggle-line" style="margin:2px 0 8px"><label class="mini" style="margin:0;display:flex;align-items:center;gap:6px">🎬 Action scene, at least <select data-f="hold" style="width:auto;padding:6px 8px">${holdOpts.map((v) => `<option value="${v}"${v === Math.round(Number(s.hold) || 0) ? ' selected' : ''}>${v}s</option>`).join('')}</select> long</label></div>` : '';
   const propChips = s.props.map((p, k) => `<button type="button" class="tgl" data-act="propdel" data-k="${k}" aria-pressed="true" title="Take this prop away">🎒 ${esc(pretty(propName(p)))} ✕</button>`).join('');
   const propAdd = s.props.length >= 3 ? '' : `<select data-propadd aria-label="Give a character a prop" style="width:auto;padding:6px 8px"><option value="">＋ Add prop…</option>${lib.props.map((p) => `<option value="${esc(p)}">${esc(pretty(p))}</option>`).join('')}</select>`;
   const props = propChips + propAdd;
@@ -277,10 +305,12 @@ function sceneHtml(s, i) {
   return `<div class="scene${i === activeScene ? ' active' : ''}" data-sid="${s.id}">
     <div class="scene-head"><b>Scene ${i + 1} <span class="mini" style="display:inline" data-dur>· ${dur.toFixed(1)}s</span></b>
       <div class="tools"><button class="btn small" data-act="play" type="button" aria-label="Preview scene">▶</button><button class="btn small" data-act="up" type="button" aria-label="Move up">↑</button><button class="btn small" data-act="down" type="button" aria-label="Move down">↓</button><button class="btn small" data-act="dup" type="button" aria-label="Duplicate">⧉</button><button class="btn small danger" data-act="del" type="button" aria-label="Delete scene">🗑</button></div></div>
-    <textarea data-f="text" rows="2" maxlength="400" aria-label="Narration for scene ${i + 1}">${esc(s.text)}</textarea>
+    <label class="mini" style="margin:0 0 3px">${project.narrator === false ? 'Scene note <small>(not spoken: the narrator is off)</small>' : '🎙 Narrator says'}</label>
+    <textarea data-f="text" rows="2" maxlength="400" aria-label="Narration for scene ${i + 1}"${project.narrator === false ? ' class="muted-text"' : ''}>${esc(s.text)}</textarea>
+    ${linesHtml(s)}
     ${s.scenery ? `<div class="toggle-line" style="margin:2px 0 8px"><span class="mini" style="display:inline-flex;align-items:center;gap:6px;margin:0">🎨 AI background: <b>${esc(s.scenery.name || 'custom')}</b></span><button type="button" class="tgl" data-act="clearscenery" title="Go back to the built-in place chosen below">Use preset place</button></div>` : ''}
     <div class="fields">${field('Place', 'setting', lib.settings, s.setting)}${field('Time', 'time', lib.times, s.scenery ? s.scenery.light : s.time)}${field('Shot', 'shot', lib.shots, s.shot)}${field('Camera', 'camera', lib.cameras, s.camera)}</div>
-    ${chars}
+    ${holdRow}${chars}
     <div class="toggle-line">${s.chars.length < 3 ? '<button type="button" class="tgl" data-act="addchar">＋ Character</button>' : ''}${props}</div>
     <div class="toggle-line">
       <button type="button" class="tgl" data-act="crowd" aria-pressed="${s.crowd}">👥 Crowd</button>
@@ -289,6 +319,14 @@ function sceneHtml(s, i) {
       <label class="mini" style="margin:0 0 0 6px;display:flex;align-items:center;gap:6px">Sound <select data-f="sfx" style="width:auto;padding:6px 8px">${opt(lib.sfx, s.sfx)}</select></label>
     </div>${fxRow(s)}${gfxRow(s)}${hud}
   </div>`;
+}
+
+// Dialogue: what each character says in this scene, in order. (Spoken after the narration, if the narrator is on.)
+function linesHtml(s) {
+  const lines = Array.isArray(s.lines) ? s.lines : [];
+  const who = (sel) => project.cast.map((c) => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+  const rows = lines.map((l, k) => `<div class="lrow" data-li="${k}"><select data-lf="who" aria-label="Who says line ${k + 1}">${who(l.who)}</select><input type="text" data-lf="text" maxlength="240" value="${esc(l.text)}" placeholder="What they say…" aria-label="Line ${k + 1}"><button type="button" class="btn small danger" data-act="delline" data-li="${k}" aria-label="Remove this line">✕</button></div>`).join('');
+  return `<div class="lines"><label class="mini" style="margin:0 0 3px">💬 Dialogue <small>${lines.length ? 'characters speak these in order' : 'let characters speak their own lines'}</small></label>${rows}${lines.length >= MAX_LINES ? '' : '<button type="button" class="tgl" data-act="addline">＋ Line</button>'}</div>`;
 }
 
 // Visual effects on a scene: removable chips + a menu to add any ready-made effect (or one the AI invented for this video).
@@ -302,7 +340,7 @@ function fxRow(s) {
 }
 
 // On-screen graphics on a scene (countdowns, charts, headlines...): one row per element with its main text editable, plus a menu of starters.
-const GFX_ICON = { title: '🔤', label: '🏷', counter: '⏱', meter: '📶', gauge: '🎛', choices: '🔀', arrow: '➡', frame: '🎞', chart: '📊', clock: '🕘', sticker: '⭐', list: '📋' };
+const GFX_ICON = { title: '🔤', label: '🏷', counter: '⏱', meter: '📶', gauge: '🎛', choices: '🔀', arrow: '➡', frame: '🎞', chart: '📊', clock: '🕘', sticker: '⭐', list: '📋', hologram: '🔮' };
 const GFX_STARTERS = {
   'Headline bar': { type: 'title', style: 'pill', text: 'WHAT IF…?', end: 0.7 },
   'Big title': { type: 'title', style: 'card', text: 'TITLE', sub: '', end: 0.7 },
@@ -321,6 +359,7 @@ const GFX_STARTERS = {
   'Emoji sticker': { type: 'sticker', icon: '❗', start: 0.1, end: 0.6 },
   'Viewfinder': { type: 'frame', text: 'LIVE', style: 'rec', end: 1 },
   'Arrow': { type: 'arrow', x: 0.2, y: 0.7, tx: 0.7, ty: 0.45, style: 'curve', start: 0.1, end: 0.8 },
+  'Hologram': { type: 'hologram', shape: 'house', tag: 'FUTURE VERSION', style: 'scan', x: 0.5, y: 0.42, start: 0.1, end: 1 },
 };
 function gfxRow(s) {
   const schema = lib.graphics; if (!schema) return '';
@@ -340,6 +379,7 @@ function castHtml(c) {
   return `<div class="cast-item" data-cid="${esc(c.id)}">
     <div class="row" style="flex-wrap:nowrap"><input type="text" data-cf2="name" maxlength="24" value="${esc(c.name)}" aria-label="Character name"><button class="btn small danger" data-act="delcast" type="button" aria-label="Delete character">🗑</button></div>
     ${PACK_SELECT}
+    <div style="margin-top:6px"><label class="mini">Voice (when this character speaks)</label><select data-cf2="voice">${(lib.castVoices || []).map((v) => `<option value="${esc(v.id)}"${v.id === c.voice ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
     <div style="margin-top:6px"><label class="mini">Signature superpower (pick "★ Signature" in a scene to use it)</label><select data-cf2="power"><option value="none"${c.power ? '' : ' selected'}>None</option>${POWER_INFO.map((p) => `<option value="${p.id}"${p.id === c.power ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
     <div class="grid2"><div><label class="mini">Hair style</label><select data-cf2="hairStyle">${opt(lib.hairStyles, c.hairStyle)}</select></div><div><label class="mini">Accessory</label><select data-cf2="accessory">${opt(lib.accessories, c.accessory)}</select></div></div>
     <div class="colors"><label>Shirt <input type="color" data-cf2="shirt" value="${esc(c.shirt)}"></label><label>Pants <input type="color" data-cf2="pants" value="${esc(c.pants)}"></label><label>Hair <input type="color" data-cf2="hair" value="${esc(c.hair)}"></label><label>Skin <input type="color" data-cf2="skin" value="${esc(c.skin)}"></label></div>
@@ -348,16 +388,30 @@ function castHtml(c) {
   </div>`;
 }
 
+const blankDesign = () => ({ height: 1, build: 1, headSize: 1, legs: 1, arms: 1, eyes: 1, outfit: 'tee', bottoms: 'pants', accent: '#ffd23f', shoes: null, parts: [], features: [] });
+const SLIDER_LABEL = { height: 'Height', build: 'Build', headSize: 'Head size', legs: 'Legs', arms: 'Arms', eyes: 'Eyes' };
 function designHtml(c) {
-  const D = c.design || {}, pct = (v) => Math.round((v || 1) * 100), n = D.parts ? D.parts.length : 0, L = lib.design || { outfits: ['tee'], bottoms: ['pants'] };
-  const slider = (label, k, min, max) => `<div><label class="mini">${label} ${pct(D[k])}%</label><input type="range" min="${min}" max="${max}" data-df="${k}" value="${pct(D[k])}"></div>`;
-  return `<details class="design"${c.design ? ' open' : ''}><summary>Body &amp; outfit${c.design ? ' · AI designed' : ''}</summary>
-    <div class="grid2">${slider('Height', 'height', 55, 160)}${slider('Build', 'build', 65, 170)}${slider('Head size', 'headSize', 70, 180)}
+  const D = c.design || {}, pct = (v) => Math.round((v || 1) * 100), n = D.parts ? D.parts.filter((p) => !(p && p.gen)).length : 0, L = lib.design || { outfits: ['tee'], bottoms: ['pants'] };
+  const slider = (k) => `<div><label class="mini">${SLIDER_LABEL[k]} ${pct(D[k])}%</label><input type="range" min="${Math.round(SIZE_LIMITS[k][0] * 100)}" max="${Math.round(SIZE_LIMITS[k][1] * 100)}" data-df="${k}" value="${pct(D[k])}"></div>`;
+  const feats = Array.isArray(D.features) ? D.features : [], size = c.size || 'adult';
+  return `<details class="design"${c.design || c.size ? ' open' : ''}><summary>Size, body &amp; outfit${c.design ? ' · AI designed' : ''}</summary>
+    <div style="margin-top:4px"><label class="mini">Size (baby, kid, giant, troll, monster…)</label><select data-sizesel aria-label="Character size">${SIZE_INFO.map((z) => `<option value="${z.id}"${z.id === size ? ' selected' : ''}>${esc(z.label)} · ${esc(z.hint)}</option>`).join('')}</select></div>
+    <div class="grid2" style="margin-top:6px">${slider('height')}${slider('build')}${slider('headSize')}${slider('legs')}${slider('arms')}${slider('eyes')}
       <div><label class="mini">Trim colour</label><input type="color" data-df="accent" value="${esc(D.accent || '#ffd23f')}"></div>
       <div><label class="mini">Outfit</label><select data-df="outfit">${opt(L.outfits, D.outfit || 'tee')}</select></div>
       <div><label class="mini">Bottoms</label><select data-df="bottoms">${opt(L.bottoms, D.bottoms || 'pants')}</select></div></div>
-    ${n ? `<div class="toggle-line"><span class="mini" style="margin:0;display:inline-flex;align-items:center">✨ AI extras: ${n} part${n > 1 ? 's' : ''} (horns, wings, tails…)</span><button type="button" class="tgl" data-act="clearparts">Remove extras</button></div>` : ''}
+    <div style="margin-top:8px"><label class="mini">Creature features</label><div class="toggle-line" style="margin-top:4px">${FEATURE_INFO.map((f) => `<button type="button" class="tgl" data-feat="${f.id}" aria-pressed="${feats.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
+    ${n ? `<div class="toggle-line"><span class="mini" style="margin:0;display:inline-flex;align-items:center">✨ AI extras: ${n} part${n > 1 ? 's' : ''} (capes, armour, glowing bits…)</span><button type="button" class="tgl" data-act="clearparts">Remove extras</button></div>` : ''}
   </details>`;
+}
+
+function syncNarrator() {
+  if (!project) return;
+  const on = project.narrator !== false, n = project.scenes.filter((s) => Array.isArray(s.lines) && s.lines.length).length;
+  $('narratorChk').checked = on;
+  $('narratorHint').textContent = on
+    ? (n ? `The narrator reads each scene, then the characters speak their lines (${n} of ${project.scenes.length} scenes have dialogue).` : 'The narrator reads each scene. Add dialogue lines to a scene to let characters speak too.')
+    : (n ? `Only the characters speak (${n} of ${project.scenes.length} scenes have dialogue). Scenes with no lines stay silent.` : 'Nobody speaks yet: add dialogue lines to the scenes, or switch the narrator back on.');
 }
 
 function renderScenes() {
@@ -366,7 +420,12 @@ function renderScenes() {
   if (!project) return;
   $('titleInput').value = project.title;
   $('bannerInput').value = (project.banner && project.banner.text) || '';
+  assignVoices(project.cast, lib.castVoices);
   $('castList').innerHTML = project.cast.map(castHtml).join('');
+  syncNarrator();
+  const mv = Object.keys(project.moves || {});
+  $('movesCard').hidden = !mv.length;
+  $('movesList').innerHTML = mv.map((n) => `<button type="button" class="tgl" data-movedel="${esc(n)}" aria-pressed="true" title="Remove this move: characters using it go back to a simple action">✨ ${esc(pretty(n))} · ${Number(project.moves[n].len).toFixed(1)}s ✕</button>`).join('');
   $('sceneList').innerHTML = project.scenes.map(sceneHtml).join('');
 }
 function renderAll() { renderScenes(); renderChat(); }
@@ -383,9 +442,18 @@ function seekScene(i, off = 0.6) {
 let textTimer = null;
 function wireScenes() {
   const list = $('sceneList');
+  $('narratorChk').addEventListener('change', (e) => {      // the narrator on or off: only the characters' own lines are spoken when it is off
+    if (!project) return;
+    if (e.target.checked) delete project.narrator; else project.narrator = false;
+    renderScenes(); refresh(); seekScene(Math.min(activeScene, project.scenes.length - 1));
+  });
   list.addEventListener('input', (e) => {
     const card = e.target.closest('.scene'); if (!card) return; const s = sceneById(card.dataset.sid); if (!s) return;
-    if (e.target.dataset.f === 'text') {
+    if (e.target.dataset.lf === 'text') {
+      const row = e.target.closest('.lrow'), l = (s.lines || [])[Number(row.dataset.li)]; if (!l) return;
+      l.text = e.target.value;
+      clearTimeout(textTimer); textTimer = setTimeout(() => { refresh(); syncNarrator(); const i = sceneIndex(s.id); seekScene(i, 0.5); }, 350);
+    } else if (e.target.dataset.f === 'text') {
       s.text = e.target.value;
       clearTimeout(textTimer); textTimer = setTimeout(() => { refresh(); const i = sceneIndex(s.id); const d = card.querySelector('[data-dur]'); if (d && studio.scenes[i]) d.textContent = `· ${studio.scenes[i].dur.toFixed(1)}s`; seekScene(i, 0.5); }, 350);
     } else if (e.target.dataset.gk !== undefined) {
@@ -401,6 +469,10 @@ function wireScenes() {
   list.addEventListener('change', (e) => {
     const card = e.target.closest('.scene'); if (!card) return; const s = sceneById(card.dataset.sid); if (!s) return;
     const i = sceneIndex(s.id);
+    if (e.target.dataset.lf === 'who') {
+      const row = e.target.closest('.lrow'), l = (s.lines || [])[Number(row.dataset.li)]; if (l) l.who = e.target.value;
+      refresh(); seekScene(i, 0.5); return;
+    }
     if (e.target.dataset.fxadd !== undefined) {
       const v = e.target.value;
       if (v) { s.fx = [...(Array.isArray(s.fx) ? s.fx : []), v].slice(0, 5); if (s.sfx === 'none') { const sg = suggestedSfx([v], lib.effects); if (lib.sfx.includes(sg)) s.sfx = sg; } }
@@ -418,8 +490,9 @@ function wireScenes() {
     }
     if (e.target.dataset.f === 'time' && s.scenery) { s.scenery.light = e.target.value; s.time = e.target.value; }
     else if (e.target.dataset.f === 'setting' && s.scenery) { delete s.scenery; s.setting = e.target.value; toast('Switched to the built-in place.'); renderScenes(); }
+    else if (e.target.dataset.f === 'hold') s.hold = Math.max(1, Math.min(30, Number(e.target.value) || 1));
     else if (e.target.dataset.f && e.target.dataset.f !== 'text') s[e.target.dataset.f] = e.target.value;
-    else if (e.target.dataset.cf) { const row = e.target.closest('.charrow'), ch = s.chars[Number(row.dataset.ci)]; if (e.target.dataset.cf === 'power' && e.target.value === 'none') delete ch.power; else ch[e.target.dataset.cf] = e.target.value; if (e.target.dataset.cf === 'id') renderScenes(); }
+    else if (e.target.dataset.cf) { const row = e.target.closest('.charrow'), ch = s.chars[Number(row.dataset.ci)]; if (e.target.dataset.cf === 'power' && e.target.value === 'none') delete ch.power; else ch[e.target.dataset.cf] = e.target.value; if (ch.acts && ['emote', 'pos', 'move', 'id'].includes(e.target.dataset.cf)) { delete ch.acts; toast('Went back to one simple action for ' + castName(ch.id) + '.'); renderScenes(); } if (e.target.dataset.cf === 'id') renderScenes(); }
     refresh(); seekScene(i);
   });
   list.addEventListener('focusin', (e) => { const card = e.target.closest('.scene'); if (card && !e.target.matches('button')) { const i = sceneIndex(card.dataset.sid); if (i !== activeScene) seekScene(i); } });
@@ -434,10 +507,20 @@ function wireScenes() {
     else if (act === 'del') { if (project.scenes.length <= 1) return toast('A story needs at least one scene.', 'err'); project.scenes.splice(i, 1); activeScene = Math.max(0, i - 1); }
     else if (act === 'addchar') { const used = new Set(s.chars.map((c) => c.id)); const next = project.cast.find((c) => !used.has(c.id)) || project.cast[0]; s.chars.push({ id: next.id, emote: 'talk', face: 'smile', pos: s.chars.length ? 'right' : 'center', move: 'none' }); }
     else if (act === 'delchar') s.chars.splice(Number(b.dataset.ci), 1);
+    else if (act === 'addline') {      // the next line is said by someone other than the last speaker (a conversation goes back and forth)
+      s.lines = Array.isArray(s.lines) ? s.lines : [];
+      const last = s.lines.length ? s.lines[s.lines.length - 1].who : null, pool = [...s.chars.map((c) => c.id), ...project.cast.map((c) => c.id)];
+      s.lines.push({ who: pool.find((id) => id !== last) || pool[0], text: '' });
+      renderScenes(); refresh(); seekScene(Math.min(activeScene, project.scenes.length - 1));
+      const rows = document.querySelectorAll(`#sceneList .scene[data-sid="${s.id}"] .lrow input`); if (rows.length) rows[rows.length - 1].focus();
+      return;
+    }
+    else if (act === 'delline') { s.lines = (s.lines || []).filter((_, k) => k !== Number(b.dataset.li)); if (!s.lines.length) delete s.lines; }
+    else if (act === 'clearacts') { const ch = s.chars[Number(b.dataset.ci)]; if (ch) delete ch.acts; if (!s.chars.some((c) => c.acts && c.acts.length)) delete s.hold; }
     else if (act === 'propdel') s.props = s.props.filter((_, k) => k !== Number(b.dataset.k));
     else if (act === 'crowd') s.crowd = !s.crowd;
     else if (act === 'clearscenery') { delete s.scenery; toast('Using the built-in place “' + pretty(s.setting) + '”.'); }
-    else if (act === 'twin') { s.shadowTwin = !s.shadowTwin; if (s.shadowTwin && !['cafe', 'room'].includes(s.setting)) { s.setting = 'cafe'; toast('Dancing shadows need a wall, so the place was set to Café.'); } if (s.shadowTwin && settings.styleId.startsWith('2d')) toast('Dancing shadows only show in the 3D designs.'); }
+    else if (act === 'twin') { s.shadowTwin = !s.shadowTwin; if (s.shadowTwin && !['cafe', 'room'].includes(s.setting)) { s.setting = 'cafe'; toast('Dancing shadows need a wall, so the place was set to Café.'); } if (s.shadowTwin && settings.dim === '2d') toast('Dancing shadows only show in the 3D designs.'); }
     else if (act === 'hud') s.hud = s.hud ? null : { label: 'DAY 1', value: '10 km/h', progress: 0.1 };
     else if (act === 'gfxdel') { s.graphics = (s.graphics || []).filter((_, k) => k !== Number(b.dataset.k)); if (!s.graphics.length) delete s.graphics; }
     else if (act === 'fxdel') { s.fx = (s.fx || []).filter((_, k) => k !== Number(b.dataset.k)); if (!s.fx.length) delete s.fx; }
@@ -447,39 +530,69 @@ function wireScenes() {
     const el0 = e.target.closest('[data-cid]');
     if (el0 && e.target.dataset.df) {
       const c = project.cast.find((x) => x.id === el0.dataset.cid); if (!c) return;
-      c.design = c.design || { height: 1, build: 1, headSize: 1, outfit: 'tee', bottoms: 'pants', accent: '#ffd23f', shoes: null, parts: [] };
+      c.design = c.design || blankDesign();
       const k = e.target.dataset.df, v = e.target.value;
       c.design[k] = e.target.type === 'range' ? Number(v) / 100 : v;
-      if (e.target.type === 'range') e.target.previousElementSibling.textContent = `${{ height: 'Height', build: 'Build', headSize: 'Head size' }[k]} ${v}%`;
+      if (e.target.type === 'range') e.target.previousElementSibling.textContent = `${SLIDER_LABEL[k]} ${v}%`;
+      if (k === 'accent') applyFeatures(c);
       refresh(); return;
     }
     const el = e.target.closest('[data-cid]'); if (!el || !e.target.dataset.cf2) return;
     const c = project.cast.find((x) => x.id === el.dataset.cid); if (!c) return;
     if (e.target.dataset.cf2 === 'power') { if (e.target.value === 'none') delete c.power; else c.power = e.target.value; renderScenes(); refresh(); return; }
-    c[e.target.dataset.cf2] = e.target.value; refresh();
+    c[e.target.dataset.cf2] = e.target.value; if (e.target.dataset.cf2 === 'skin') applyFeatures(c); refresh();
     if (e.target.dataset.cf2 === 'name') { /* names appear in scene pickers; refreshed on next full render */ }
+  });
+  $('castList').addEventListener('change', (e) => {      // a size preset: all the body numbers and the creature features that go with it
+    if (e.target.dataset.sizesel === undefined) return;
+    const c = project.cast.find((x) => x.id === e.target.closest('[data-cid]').dataset.cid); if (!c) return;
+    const id = e.target.value; if (id === 'adult') delete c.size; else c.size = id;
+    c.design = c.design || blankDesign();
+    Object.assign(c.design, sizeNumbers(id)); c.design.features = sizeFeatures(id); applyFeatures(c);
+    renderScenes(); refresh();
   });
   $('castList').addEventListener('change', (e) => {
     if (e.target.dataset.cfpack === undefined || !e.target.value) return;
     const c = project.cast.find((x) => x.id === e.target.closest('[data-cid]').dataset.cid), t = TEMPLATES[e.target.value]; if (!c || !t) return;
     for (const k of ['skin', 'hair', 'hairStyle', 'shirt', 'pants', 'accessory', 'shirtText']) c[k] = t[k];
-    c.design = JSON.parse(JSON.stringify(t.design));
+    c.design = JSON.parse(JSON.stringify(t.design)); delete c.size; applyFeatures(c);
     if (t.power) c.power = t.power; else delete c.power;
     if (/^Character \d+$/.test(c.name)) c.name = t.name;
     renderScenes(); refresh();
   });
   $('castList').addEventListener('change', (e) => { if (e.target.dataset.cf2 === 'name') { const sc = $('sceneList').scrollTop; renderScenes(); } });
+  $('movesList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-movedel]'); if (!b || !project || !project.moves) return;
+    const name = b.dataset.movedel; delete project.moves[name]; if (!Object.keys(project.moves).length) delete project.moves;
+    for (const s of project.scenes) {      // whoever used it goes back to something simple
+      let had = false;
+      for (const c of s.chars) {
+        if (c.emote === name) c.emote = 'idle';
+        if (c.acts) { const n0 = c.acts.length; c.acts = c.acts.filter((x) => x.do !== name); had = had || c.acts.length !== n0; if (!c.acts.length) delete c.acts; }
+      }
+      if (had && !s.chars.some((c) => c.acts && c.acts.length)) delete s.hold;      // an action scene that lost all its moves is just a scene again
+    }
+    toast('Removed the “' + pretty(name) + '” move.'); renderScenes(); refresh();
+  });
   $('castList').addEventListener('click', (e) => {
+    const ft = e.target.closest('[data-feat]');
+    if (ft) {
+      const c = project.cast.find((x) => x.id === ft.closest('[data-cid]').dataset.cid); if (!c) return;
+      c.design = c.design || blankDesign();
+      const cur = Array.isArray(c.design.features) ? c.design.features : [], id = ft.dataset.feat;
+      c.design.features = cur.includes(id) ? cur.filter((f) => f !== id) : [...cur, id].slice(0, 8);
+      applyFeatures(c); renderScenes(); refresh(); return;
+    }
     const cp = e.target.closest('[data-act="clearparts"]');
-    if (cp) { const c = project.cast.find((x) => x.id === cp.closest('[data-cid]').dataset.cid); if (c && c.design) { c.design.parts = []; renderScenes(); refresh(); } return; }
+    if (cp) { const c = project.cast.find((x) => x.id === cp.closest('[data-cid]').dataset.cid); if (c && c.design) { c.design.parts = c.design.parts.filter((p) => p && p.gen); renderScenes(); refresh(); } return; }
     const b = e.target.closest('[data-act="delcast"]'); if (!b) return;
     if (project.cast.length <= 1) return toast('Keep at least one character.', 'err');
     const id = b.closest('[data-cid]').dataset.cid;
     project.cast = project.cast.filter((c) => c.id !== id);
-    project.scenes.forEach((s) => { s.chars = s.chars.filter((c) => c.id !== id); if (!s.chars.length) s.chars = [{ id: project.cast[0].id, emote: 'talk', face: 'smile', pos: 'center', move: 'none' }]; });
+    project.scenes.forEach((s) => { if (s.lines) { s.lines = s.lines.filter((l) => l.who !== id); if (!s.lines.length) delete s.lines; } s.chars = s.chars.filter((c) => c.id !== id); if (!s.chars.length) s.chars = [{ id: project.cast[0].id, emote: 'talk', face: 'smile', pos: 'center', move: 'none' }]; });
     renderScenes(); refresh();
   });
-  $('addCastBtn').onclick = () => { if (project.cast.length >= 6) return toast('Up to 6 characters.', 'err'); project.cast.push(newCastMember(lib, project.cast.length, 'Character ' + (project.cast.length + 1))); renderScenes(); refresh(); };
+  $('addCastBtn').onclick = () => { if (project.cast.length >= 6) return toast('Up to 6 characters.', 'err'); project.cast.push(newCastMember(lib, project.cast.length, 'Character ' + (project.cast.length + 1))); assignVoices(project.cast, lib.castVoices); renderScenes(); refresh(); };
   $('addSceneBtn').onclick = () => { project.scenes.push(newScene(lib, project.cast[0].id, 'New scene. Type what the narrator says.')); activeScene = project.scenes.length - 1; renderScenes(); refresh(); seekScene(activeScene); document.querySelector('#sceneList .scene:last-child textarea').focus(); };
   $('titleInput').addEventListener('input', (e) => { project.title = e.target.value; saveProject(); });
   $('bannerInput').addEventListener('input', (e) => { const t = e.target.value.trim(); if (t) project.banner = { ...(project.banner || {}), text: t.slice(0, 70) }; else delete project.banner; refresh(); });
@@ -527,9 +640,10 @@ async function applyChange(text, tray) {
   let ok = false;
   try {
     studio.pause();
-    const next = await reviseScript(project, ins, refs, { instruction: ins.slice(0, 300) });
+    const asked = bodyAsked(ins);          // "make it a stickman": the request wins over the Characters pick
+    const next = await reviseScript(project, ins, refs, { instruction: ins.slice(0, 300), asked }, undefined, howFor(asked || project.body || 'normal'));
     if (tray) tray.clear();
-    applyRevision(next, before);
+    applyRevision(next, before, asked);
     chatBusy = false;
     addChat('ai', next.note || 'Done. I updated the video.');
     ok = true;
@@ -542,9 +656,10 @@ async function applyChange(text, tray) {
 }
 
 // Swaps in the AI's updated video (keeping the chat and the idea) and remembers the old one for Undo.
-function applyRevision(next, before) {
+function applyRevision(next, before, asked) {
   undoStack.push(before); if (undoStack.length > 5) undoStack.shift();
-  project = { ...next, idea: project.idea, format: next.format || project.format, chat: project.chat };
+  project = { ...next, idea: project.idea, format: next.format || project.format, body: asked || project.body, chat: project.chat };
+  if (asked && settings.body !== 'auto') { settings.body = 'auto'; saveSettings(); renderStyleGrid(); }
   activeScene = 0; studio.time = 0; studio.voiceBuffers.clear();
   renderScenes(); refresh();
 }
@@ -586,7 +701,7 @@ async function ensureVoices() {
   try { return await ensureVoicesNow(); } finally { voicesBusy = false; }
 }
 async function ensureVoicesNow() {
-  const missing = () => project.scenes.some((s) => !studio.voiceBuffers.has(studio.voiceKey(s.text)));
+  const missing = () => studio.voiceJobs().length > 0;
   let rounds = 0;
   while (cloudVoice(settings.voiceMode)) {
     const mode = settings.voiceMode;
@@ -594,7 +709,7 @@ async function ensureVoicesNow() {
     if (voiceAvailable(mode)) {
       if (!missing()) return true;
       try {
-        const msg = (d, t, note) => showStageMsg(`<div><span class="spin"></span><div>Preparing the narration…${t ? ` ${d}/${t}` : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</div></div>`);
+        const msg = (d, t, note) => showStageMsg(`<div><span class="spin"></span><div>Preparing the ${hasDialogue(project) ? 'voices' : 'narration'}…${t ? ` ${d}/${t}` : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</div></div>`);
         msg(0, 0);
         await studio.prepareVoices(msg);
         hideStageMsg(); updateTimeUI(studio.time, studio.total);
@@ -675,7 +790,7 @@ async function init() {
     onFrame: (time, total, i) => { updateTimeUI(time, total); if (studio.playing && i !== activeScene) { activeScene = i; document.querySelectorAll('#sceneList .scene').forEach((el, k) => el.classList.toggle('active', k === i)); } },
     onEnd: () => syncPlay(),
   } });
-  studio.fxSchema = lib.effects; studio.gfxSchema = lib.graphics;
+  studio.fxSchema = lib.effects; studio.gfxSchema = lib.graphics; studio.voiceProfiles = lib.castVoices || [];
   await studio.init3d();
   studio.setSize(540, 960);
 
@@ -703,15 +818,13 @@ async function init() {
   if ('speechSynthesis' in window) { fillDeviceVoices(); speechSynthesis.onvoiceschanged = fillDeviceVoices; } else { $('voiceMode').querySelector('[value="device"]').disabled = true; }
   syncVoiceUI();
   $('generateBtn').onclick = generate;
-  renderStyleGrid();
-  $('styleGrid').addEventListener('click', (e) => {
-    const b = e.target.closest('.style-card'); if (!b || b.disabled) return;
-    settings.styleId = b.dataset.id; saveSettings();
-    $('styleGrid').querySelectorAll('.style-card').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    $('styleHint').textContent = STYLE_BY_ID[settings.styleId].hint;
-    refresh();
-  });
-  if (settings.styleId.startsWith('3d') && !studio.has3d) { settings.styleId = '2d-day'; saveSettings(); renderStyleGrid(); toast('3D isn’t supported on this device, so the 2D designs are used.'); }
+  if (settings.dim === '3d' && !studio.has3d) { settings.dim = '2d'; saveSettings(); toast('3D isn’t supported on this device, so the 2D designs are used.'); }
+  renderStyleGrid(false);
+  const seg = (id, key) => $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) pickStyle(key, b.dataset.v); });
+  seg('dimSeg', 'dim'); seg('bodySeg', 'body'); seg('lightSeg', 'light');
+  $('styleGrid').addEventListener('click', (e) => { const b = e.target.closest('.style-card'); if (b) pickStyle('skin', b.dataset.i); });
+  let bodyTimer = null;     // on Auto, typing "roblox" or "stickman" changes the previews
+  $('idea').addEventListener('input', () => { if (settings.body !== 'auto') return; clearTimeout(bodyTimer); bodyTimer = setTimeout(() => { if (pickerBody() !== shownBody) renderStyleGrid(); }, 300); });
   wireScenes();
 
   // playback
@@ -745,7 +858,7 @@ async function init() {
 
   // project
   const saved = load(KEY_P);
-  try { project = saved && saved.scenes && saved.cast ? (await import('./ai.js')).sanitizeScript(saved, lib) : null; if (project) { project.idea = saved.idea; project.chat = chatClean(saved.chat); } } catch { project = null; }
+  try { project = saved && saved.scenes && saved.cast ? (await import('./ai.js')).sanitizeScript(saved, lib) : null; if (project) { project.idea = saved.idea; project.chat = chatClean(saved.chat); project.body = BODIES.includes(saved.body) ? saved.body : detectBody(saved.idea); } } catch { project = null; }
   if (!project) project = { ...clone(SAMPLE), sample: true };
   if (project.sample === undefined && project.title === SAMPLE.title && !saved) project.sample = true;
   if (!project.chat || !project.chat.length) project.chat = [{ role: 'ai', text: project.sample ? 'This is a sample video. Describe your own idea on the Create tab, or ask me for a change here, like “make it funnier”.' : 'Ask me to change anything about this video.' }];
@@ -765,7 +878,7 @@ async function init() {
   syncVoiceUI(); refresh();
   surprise();
   document.documentElement.dataset.ready = '1';
-  drawThumbs();
+  renderStyleGrid();
   resumeJobs();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
