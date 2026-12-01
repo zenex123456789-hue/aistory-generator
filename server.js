@@ -40,7 +40,7 @@ const CFG = {
   elevenKey: process.env.ELEVENLABS_API_KEY || '',
   elevenModel: process.env.ELEVENLABS_MODEL || 'eleven_flash_v2_5',
   elevenBase: (process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io').replace(/\/+$/, ''),
-  elevenCharsPerHour: Number(process.env.ELEVEN_CHARS_PER_HOUR) || 40000, // protects your ElevenLabs credits
+  elevenCharsPerHour: Number(process.env.ELEVEN_CHARS_PER_HOUR) || 10000, // protects your ElevenLabs credits
   reasoning: ['low', 'medium', 'high'].includes(String(process.env.OPENAI_COMPAT_REASONING_EFFORT || '').toLowerCase()) ? String(process.env.OPENAI_COMPAT_REASONING_EFFORT).toLowerCase() : '',   // optional: low = faster / cheaper thinking models
   perIp10min: Number(process.env.AI_RATE_PER_IP_10MIN) || 25,
   globalPerHour: Number(process.env.AI_GLOBAL_PER_HOUR) || 400,

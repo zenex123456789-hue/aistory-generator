@@ -34,7 +34,7 @@ Open the URL it gives you on a phone or PC. That URL is what you share.
 
 Optional tuning: `AI_RATE_PER_IP_10MIN` (default 25) and `AI_GLOBAL_PER_HOUR` (default 400) cap how much of your key the public can use. `TTS_MODEL` can override the Gemini voice model (default `gemini-2.5-flash-preview-tts`).
 
-**ElevenLabs credits:** every narrated line costs characters from your ElevenLabs plan. `ELEVEN_CHARS_PER_HOUR` (default 40000) caps what the whole app may spend per hour; when it is used up, or ElevenLabs errors, the app quietly switches to the Gemini voice. Repeated lines are cached on the server so replays don't cost twice. `ELEVENLABS_MODEL` (default `eleven_flash_v2_5`, the cheapest) can be changed, for example to `eleven_multilingual_v2` for higher quality.
+**ElevenLabs credits:** every narrated line costs characters from your ElevenLabs plan. `ELEVEN_CHARS_PER_HOUR` (default 10000) caps what the whole app may spend per hour; when it is used up, or ElevenLabs errors, the app quietly switches to the Gemini voice. Repeated lines are cached on the server so replays don't cost twice. `ELEVENLABS_MODEL` (default `eleven_flash_v2_5`, the cheapest) can be changed, for example to `eleven_multilingual_v2` for higher quality.
 
 ### Why the server sits in the middle
 The browser only talks to `/api/ideas`, `/api/script`, `/api/revise` and `/api/tts`. These are fixed-purpose endpoints with their own prompts, size limits and rate limits, not a generic chat proxy, so the shared key can't be used as a free general chatbot.
